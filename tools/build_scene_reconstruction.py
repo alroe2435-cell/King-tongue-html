@@ -1,119 +1,100 @@
 #!/usr/bin/env python3
-"""Build a conservative, traceable scene manifest from UnityPy's recovered object graph.
+"""Export a traceable reconstruction bundle from recovered Unity serialized objects.
 
-This is an extraction/validation artifact, not a Unity scene serializer or a playable port.
+The output is metadata for reconstruction, not a native Unity scene or a playable port.
 """
 from __future__ import annotations
 import argparse, json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--input", default="diagnostics/unity-hierarchy-physics.json")
-    ap.add_argument("--output", default="diagnostics/scene-reconstruction")
-    args = ap.parse_args()
-    src = json.loads(Path(args.input).read_text(encoding="utf-8"))
-    out = Path(args.output); out.mkdir(parents=True, exist_ok=True)
-    records = src.get("objects", [])
-    by_key = {}
-    for r in records:
-        if r.get("type") == "GameObject":
-            key = f'{r.get("serialized_file_key")}:{r.get("path_id")}'
-            by_key[key] = r
-    scenes = []
-    diagnostics = Counter()
-    roots = []
-    objects = []
-    parent_edges = []
-    for key, go in by_key.items():
-        comps = go.get("component_details", [])
-        transform = go.get("transform") or {}
-        parent = go.get("parent_game_object")
-        child_ids = [str(x.get("path_id")) for x in go.get("child_game_objects", [])]
-        component_rows = []
-        for c in comps:
-            typ = c.get("type", "Unknown")
-            diagnostics[typ] += 1
-            row = {"type": typ, "path_id": c.get("path_id")}
-            if typ in ("Transform", "RectTransform"):
-                for field in ("local_position", "local_scale", "local_rotation"):
-                    if field in c: row[field] = c[field]
-            elif typ == "SpriteRenderer":
-                row.update(sprite=c.get("sprite_asset"), sorting_layer=c.get("sorting_layer"),
-                           sorting_order=c.get("sorting_order"), color=c.get("color"))
-                if c.get("sprite") and not c.get("sprite_asset"):
-                    diagnostics["unresolved_sprite_reference"] += 1
-            elif typ == "Animator":
-                row.update(controller=c.get("controller_asset"),
-                           apply_root_motion=c.get("apply_root_motion"),
-                           update_mode=c.get("update_mode"), culling_mode=c.get("culling_mode"))
-                if c.get("controller") and not c.get("controller_asset"):
-                    diagnostics["unresolved_animator_controller"] += 1
-            elif typ == "Rigidbody2D":
-                row.update(body_type=c.get("body_type"), mass=c.get("mass"),
-                           gravity_scale=c.get("gravity_scale"), linear_damping=c.get("linear_damping"),
-                           angular_damping=c.get("angular_damping"), simulated=c.get("simulated"),
-                           constraints=c.get("constraints"))
-            elif typ in ("BoxCollider2D", "CircleCollider2D"):
-                row.update(enabled=c.get("enabled"), trigger=c.get("trigger"),
-                           offset=c.get("offset"), size=c.get("size"), radius=c.get("radius"))
-            elif typ == "HingeJoint2D":
-                row.update(connected_body=c.get("connected_body"), anchor=c.get("anchor"),
-                           connected_anchor=c.get("connected_anchor"), use_limits=c.get("use_limits"))
-            component_rows.append(row)
-        item = {
-            "stable_id": key, "path_id": go.get("path_id"),
-            "name": go.get("name", ""), "active": go.get("active", True),
-            "layer": go.get("layer"), "tag": go.get("tag"),
-            "parent": parent, "children": go.get("child_game_objects", []),
-            "components": component_rows,
-        }
-        objects.append(item)
-        if not parent: roots.append(key)
-        else: parent_edges.append((key, str(parent.get("path_id"))))
-    # Check cycles in the parent graph by path ID. The source file key is retained
-    # in stable_id; path IDs are used here only for a conservative warning pass.
-    parent_by_id = {str(o["path_id"]): str(o["parent"].get("path_id"))
-                    for o in objects if o.get("parent") and o.get("path_id") is not None}
-    cycle_nodes = set()
-    for start in parent_by_id:
-        seen, cur = set(), start
-        while cur in parent_by_id:
-            if cur in seen:
-                cycle_nodes.update(seen); break
-            seen.add(cur); cur = parent_by_id[cur]
-    for o in objects:
-        if str(o.get("path_id")) in cycle_nodes:
-            diagnostics["possible_parent_cycle"] += 1
-    objects.sort(key=lambda x: (x.get("name", ""), str(x["stable_id"])))
-    manifest = {
-        "format": "king-tongue-recovered-scene-manifest-v1",
-        "source": "UnityPy serialized-object graph from original Android release",
-        "scope_note": "Recovered metadata only; not a Unity .unity scene and not a playable WebGL build.",
-        "source_object_count": src.get("mapped_object_count"),
-        "game_object_count": len(objects),
-        "root_count": len(roots),
-        "roots": roots,
-        "objects": objects,
-        "component_counts": dict(diagnostics),
-        "source_scene_graph_validation": src.get("scene_graph_validation", {}),
-        "read_error_count": len(src.get("read_errors", [])),
-    }
-    (out / "scene-manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    summary = [
-        "# Recovered scene reconstruction manifest", "",
-        f"- GameObjects: **{len(objects)}**",
-        f"- Root objects: **{len(roots)}**",
-        f"- Serialized source read errors: **{manifest['read_error_count']}**",
-        "", "## Component and warning counts", ""
-    ]
-    summary += [f"- {k}: **{v}**" for k, v in diagnostics.most_common()]
-    summary += ["", "## Source reference validation", ""]
-    summary += [f"- {k}: **{v}**" for k, v in manifest["source_scene_graph_validation"].items()]
-    summary += ["", "This is a conservative reconstruction manifest. It preserves source IDs and extracted component values; it does not invent missing assets, scenes, scripts, or runtime behavior."]
-    (out / "scene-manifest.md").write_text("\n".join(summary) + "\n", encoding="utf-8")
-    print("\n".join(summary))
+def load_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8")) if path and Path(path).is_file() else {}
 
-if __name__ == "__main__":
-    main()
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--input",default="diagnostics/unity-hierarchy-physics.json")
+    ap.add_argument("--object-map",default="diagnostics/unity-object-map.json")
+    ap.add_argument("--output",default="diagnostics/scene-reconstruction")
+    args=ap.parse_args()
+    src=load_json(args.input); object_map=load_json(args.object_map)
+    out=Path(args.output); out.mkdir(parents=True,exist_ok=True)
+    records=src.get("objects",[])
+    by_key={(r.get("serialized_file_key"),r.get("path_id")):r for r in records}
+    by_type=defaultdict(list)
+    for r in records: by_type[r.get("type","Unknown")].append(r)
+    clip_by_id={r.get("path_id"):r for r in object_map.get("objects",[]) if r.get("type")=="AnimationClip"}
+    diagnostics=Counter(); objects=[]; roots=[]
+    for go in by_type["GameObject"]:
+        key=(go.get("serialized_file_key"),go.get("path_id"))
+        comps=[]
+        for c in go.get("component_details",[]):
+            typ=c.get("type","Unknown"); diagnostics["component:"+typ]+=1
+            item={"type":typ,"path_id":c.get("path_id")}
+            if typ in ("Transform","RectTransform"):
+                item.update({k:c.get(k) for k in ("local_position","local_scale","local_rotation")})
+            elif typ=="SpriteRenderer":
+                item.update(sprite=c.get("sprite_asset"),sorting_layer=c.get("sorting_layer"),
+                            sorting_order=c.get("sorting_order"),color=c.get("color"))
+                if c.get("sprite") and not c.get("sprite_asset"): diagnostics["unresolved_sprite"]+=1
+            elif typ=="Animator":
+                item.update(controller=c.get("controller_asset"),apply_root_motion=c.get("apply_root_motion"),
+                            update_mode=c.get("update_mode"),culling_mode=c.get("culling_mode"))
+                if c.get("controller") and not c.get("controller_asset"): diagnostics["unresolved_animator_controller"]+=1
+            elif typ=="Rigidbody2D":
+                item.update({k:c.get(k) for k in ("body_type","mass","gravity_scale","linear_damping",
+                            "angular_damping","simulated","constraints")})
+            elif typ in ("BoxCollider2D","CircleCollider2D"):
+                item.update({k:c.get(k) for k in ("enabled","trigger","offset","size","radius")})
+            elif typ=="HingeJoint2D":
+                item.update({k:c.get(k) for k in ("connected_body","anchor","connected_anchor","use_limits")})
+                if c.get("connected_body") and not tuple(c["connected_body"]) in by_key:
+                    diagnostics["unresolved_hinge_target"]+=1
+            comps.append(item)
+        parent=go.get("parent_game_object")
+        if parent is None: roots.append(key)
+        children=go.get("child_game_objects",[])
+        objects.append({"stable_id":f"{key[0]}:{key[1]}","path_id":go.get("path_id"),
+                        "name":go.get("name",""),"active":go.get("active",True),
+                        "layer":go.get("layer"),"tag":go.get("tag"),
+                        "parent":parent,"children":children,"components":comps})
+    # Serialized assets not attached to GameObjects are preserved separately.
+    assets=[]
+    for typ in ("Sprite","Texture2D","AnimationClip","Animator","AnimatorController",
+                "AnimatorOverrideController","RuntimeAnimatorController","AudioClip"):
+        for r in by_type[typ]:
+            assets.append({"type":typ,"path_id":r.get("path_id"),"name":r.get("name",""),
+                           "texture":r.get("texture"),"rect":r.get("rect"),"pivot":r.get("pivot"),
+                           "border":r.get("border"),"pixels_per_unit":r.get("pixels_per_unit"),
+                           "width":r.get("width"),"height":r.get("height"),
+                           "clip_metadata":clip_by_id.get(r.get("path_id"))})
+    objects.sort(key=lambda x:(x["name"],x["stable_id"]))
+    manifest={"format":"king-tongue-recovered-scene-manifest-v2",
+      "source":"Original Android Unity serialized data; IDs preserved from source",
+      "scope_note":"Reconstruction metadata only. This is not a Unity .unity scene or playable WebGL build.",
+      "game_object_count":len(objects),"root_count":len(roots),
+      "objects":objects,"assets":assets,"component_and_warning_counts":dict(diagnostics),
+      "source_validation":src.get("scene_graph_validation",{}),
+      "serialized_object_count":src.get("mapped_object_count"),
+      "source_read_error_count":len(src.get("read_errors",[])),
+      "animation_clip_object_count":len(by_type["AnimationClip"]),
+      "sprite_object_count":len(by_type["Sprite"]),
+      "texture2d_object_count":len(by_type["Texture2D"])}
+    (out/"scene-manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    lines=["# Recovered Unity reconstruction bundle","",
+      f"- GameObjects: **{len(objects)}**",f"- Root objects: **{len(roots)}**",
+      f"- Sprite objects: **{len(by_type['Sprite'])}**",f"- Texture2D objects: **{len(by_type['Texture2D'])}**",
+      f"- AnimationClip objects: **{len(by_type['AnimationClip'])}**",
+      f"- Source read errors: **{manifest['source_read_error_count']}**","","## Source validation",""]
+    lines += [f"- {k}: **{v}**" for k,v in manifest["source_validation"].items()]
+    lines += ["","## Component and warning counts",""]+[f"- {k}: **{v}**" for k,v in diagnostics.most_common()]
+    lines += ["","Missing external references remain explicitly unresolved; no substitute assets or gameplay values are fabricated."]
+    (out/"scene-manifest.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
+    # A machine-readable physics inventory supports the next runtime implementation stage.
+    physics=[{"object":o["stable_id"],"name":o["name"],"component":c}
+             for o in objects for c in o["components"]
+             if c["type"] in ("Rigidbody2D","BoxCollider2D","CircleCollider2D","HingeJoint2D")]
+    (out/"physics-inventory.json").write_text(json.dumps(physics,indent=2),encoding="utf-8")
+    print("\n".join(lines))
+
+if __name__=="__main__": main()
