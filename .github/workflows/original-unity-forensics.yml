@@ -38,6 +38,7 @@ jobs:
           set -euo pipefail
           python3 -m py_compile \
             tools/export_monobehaviour_data.py \
+            tools/export_il2cpp_field_layout.py \
             tools/build_scene_reconstruction.py \
             tools/audit_decompiled_gameplay.py \
             tools/generate_unity_reconstruction_project.py \
@@ -884,6 +885,17 @@ jobs:
             echo "animations=$(find "$PROJECT_ROOT/Assets" -type f -name '*.anim' | wc -l)"
           } > diagnostics/assetripper/status.txt
           cat diagnostics/assetripper/status.txt
+
+      - name: Extract serialized field layouts from AssetRipper IL2CPP classes
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -d diagnostics/assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp ]; then
+            python3 tools/export_il2cpp_field_layout.py
+            test -s diagnostics/il2cpp-serialized-field-layout.json
+          else
+            echo "AssetRipper Assembly-CSharp export unavailable; field layout extraction skipped." | tee diagnostics/il2cpp-field-layout-status.txt
+          fi
 
       - name: Upload original-runtime forensic report
         uses: actions/upload-artifact@v4
