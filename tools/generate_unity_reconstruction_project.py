@@ -306,8 +306,8 @@ def main():
     (ROOT/"reconstruction-project-status.json").write_text(json.dumps(status,indent=2)+"\n")
     (PROJECT/"RECONSTRUCTION_STATUS.md").write_text(
         "# King Tongue Unity reconstruction project\n\n"
-        "Inspectable recovered prefab hierarchies, native 2D physics components and original sprite art. Not a playable restoration.\n\n"
-        f"- Unity version: {version or 'not uniquely identified'}\n- Prefabs: {len(prefabs)}\n"
+        "Inspectable recovered level scenes, prefab hierarchies, native 2D physics/UI components and original sprite art. Not a playable restoration.\n\n"
+        f"- Unity version: {version or 'not uniquely identified'}\n- Prefabs: {len(prefabs)}\n- Recovered scenes: {len(scene_records)}\n"
         f"- Original sprite files: {len(sprite_guids)}\n- Playable: No\n\n"
         "MonoBehaviour serialized data is preserved under Assets/RecoveredMetadata. Missing source implementations are not fabricated.\n")
     print(json.dumps({k:v for k,v in status.items() if k!="prefabs"},indent=2))
