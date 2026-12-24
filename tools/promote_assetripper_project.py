@@ -51,6 +51,8 @@ def main():
         "il2cpp-game-api.json": "IL2CPPGameAPI.json",
         "native-gameplay-disassembly.json": "NativeGameplayDisassembly.json",
         "ghidra-gameplay-summary.json": "GhidraGameplaySummary.json",
+        "main-menu-serialized-fields.json": "MainMenuSerializedFields.json",
+        "menu-runtime-restoration.json": "MenuRuntimeRestoration.json",
     }
     for source_name, target_name in diagnostics_to_copy.items():
         source_path = Path("diagnostics") / source_name
@@ -71,6 +73,8 @@ def main():
         "animation_clip_count": animation_count,
         "animator_controller_count": controller_count,
         "script_count": script_count,
+        "main_menu_fields_restored": (Path("diagnostics/main-menu-serialized-fields.json").is_file()),
+        "main_menu_runtime_patched": (Path("diagnostics/menu-runtime-restoration.json").is_file()),
         "unitypy_backup_preserved": BACKUP.is_dir(),
         "playable": False,
         "blocker": (
