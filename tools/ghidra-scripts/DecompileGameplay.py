@@ -102,7 +102,28 @@ decompiler.openProgram(currentProgram)
 for item in prepared:
     function = item["function"]
     byte_span = item["byte_span"]
+    row = item["row"]
     try:
+        # Compare Ghidra's decoded instruction stream with the independently
+        # verified objdump count and preserve a short exact-address preview.
+        listing = currentProgram.getListing()
+        instruction_iterator = listing.getInstructions(function.getBody(), True)
+        ghidra_instruction_count = 0
+        instruction_preview = []
+        while instruction_iterator.hasNext():
+            instruction = instruction_iterator.next()
+            ghidra_instruction_count += 1
+            if len(instruction_preview) < 16:
+                operands = []
+                for operand_index in range(instruction.getNumOperands()):
+                    operands.append(instruction.getDefaultOperandRepresentation(operand_index))
+                instruction_preview.append({
+                    "address": str(instruction.getAddress()),
+                    "mnemonic": instruction.getMnemonicString(),
+                    "operands": operands
+                })
+
+        expected_instruction_count = int(row.get("instruction_count", 0) or 0)
         result = decompiler.decompileFunction(function, 180, monitor)
         if result is None or not result.decompileCompleted():
             error = result.getErrorMessage() if result is not None else "No decompiler result"
@@ -111,6 +132,10 @@ for item in prepared:
                             "address": str(item["address"]), "function_name": function.getName(),
                             "created_function": True, "byte_span": byte_span,
                             "function_body_bytes": function.getBody().getNumAddresses(),
+                            "expected_instruction_count": expected_instruction_count,
+                            "ghidra_instruction_count": ghidra_instruction_count,
+                            "instruction_count_matches": ghidra_instruction_count == expected_instruction_count,
+                            "ghidra_instruction_preview": instruction_preview,
                             "error": str(error)[:1000]})
             continue
 
@@ -124,18 +149,26 @@ for item in prepared:
                         "address": str(item["address"]), "function_name": function.getName(),
                         "created_function": True, "byte_span": byte_span,
                         "function_body_bytes": function.getBody().getNumAddresses(),
+                        "expected_instruction_count": expected_instruction_count,
+                        "ghidra_instruction_count": ghidra_instruction_count,
+                        "instruction_count_matches": ghidra_instruction_count == expected_instruction_count,
+                        "ghidra_instruction_preview": instruction_preview,
                         "output": filename, "c_bytes": len(c_text)})
     except Exception as exc:
         records.append({"class": item["class"], "signature": item["signature"],
                         "rva": item["rva"], "status": "decompile_error",
                         "address": str(item["address"]), "byte_span": byte_span,
                         "function_body_bytes": function.getBody().getNumAddresses(),
+                        "expected_instruction_count": expected_instruction_count,
+                        "ghidra_instruction_count": ghidra_instruction_count,
+                        "instruction_count_matches": ghidra_instruction_count == expected_instruction_count,
+                        "ghidra_instruction_preview": instruction_preview,
                         "error": str(exc)[:1000]})
 
 decompiler.dispose()
 
 summary = {
-    "format": "king-tongue-ghidra-gameplay-decompilation-v2-bounded-fresh-interface",
+    "format": "king-tongue-ghidra-gameplay-decompilation-v3-instruction-crosscheck",
     "program": currentProgram.getName(),
     "selected_method_count": len(methods),
     "prepared_function_count": len(prepared),
