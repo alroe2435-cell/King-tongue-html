@@ -280,6 +280,7 @@ def main():
                               "guid":scene_guid,"root_count":len(items),
                               "prefabs":[x["file"] for x in items]})
     if scene_records:
+        (PROJECT/"ProjectSettings").mkdir(parents=True,exist_ok=True)
         build_lines=["%YAML 1.1","%TAG !u! tag:unity3d.com,2011:","--- !u!1045 &1","EditorBuildSettings:",
             " m_ObjectHideFlags: 0"," serializedVersion: 2"," m_Scenes:"]
         for scene in scene_records:
