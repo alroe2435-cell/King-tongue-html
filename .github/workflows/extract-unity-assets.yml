@@ -1,0 +1,155 @@
+name: King Tongue - extract Unity game assets
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - King Tongue - inspect original game and prepare HTML port
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: king-tongue-unity-extraction
+  cancel-in-progress: false
+
+jobs:
+  extract-unity:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: Fun
+      ASSET_NAME: king-tongue-1-2-4.1.zip
+      EXPECTED_SHA256: 7036ccb8551cb808259f4036cb95316360306d3e2779126ba0bae2df456bde0f
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install extraction tools
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install UnityPy pillow
+
+      - name: Download and verify original package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p source package web/assets diagnostics
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "$ASSET_NAME" \
+            --dir source
+          echo "$EXPECTED_SHA256  source/$ASSET_NAME" | sha256sum --check -
+          unzip -q "source/$ASSET_NAME" -d package
+          test -s package/assets/bin/Data/data.unity3d
+
+      - name: Extract Unity textures, sprites, audio and text
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import json, traceback
+          import UnityPy
+
+          source = Path("package/assets/bin/Data/data.unity3d")
+          out = Path("web/assets")
+          out.mkdir(parents=True, exist_ok=True)
+          env = UnityPy.load(str(source))
+          counts = Counter()
+          errors = []
+          objects = []
+          for index, obj in enumerate(env.objects):
+              typ = obj.type.name
+              counts[typ] += 1
+              try:
+                  data = obj.read()
+                  name = getattr(data, "name", "") or f"{typ}_{obj.path_id}"
+                  safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in name)[:100]
+                  if typ == "Texture2D":
+                      image = data.image
+                      if image:
+                          image.save(out / f"texture_{obj.path_id}_{safe}.png")
+                  elif typ == "Sprite":
+                      image = data.image
+                      if image:
+                          image.save(out / f"sprite_{obj.path_id}_{safe}.png")
+                  elif typ == "AudioClip":
+                      samples = data.samples
+                      for sample_name, audio in samples.items():
+                          suffix = Path(sample_name).suffix or ".wav"
+                          dest = out / f"audio_{obj.path_id}_{safe}_{Path(sample_name).stem}{suffix}"
+                          dest.write_bytes(audio)
+                  elif typ == "TextAsset":
+                      script = data.script
+                      if isinstance(script, str):
+                          payload = script.encode("utf-8", "replace")
+                      else:
+                          payload = bytes(script)
+                      (out / f"text_{obj.path_id}_{safe}.txt").write_bytes(payload)
+                  if typ in ("GameObject", "Transform", "MonoBehaviour", "Scene", "AssetBundle", "Animator", "AnimationClip", "Sprite", "Texture2D", "AudioClip", "TextAsset", "Material", "Mesh"):
+                      objects.append({"type": typ, "name": name, "path_id": int(obj.path_id)})
+              except Exception as exc:
+                  errors.append({"type": typ, "path_id": int(obj.path_id), "error": str(exc)[:300]})
+
+          report = {
+              "source": str(source),
+              "total_objects": len(env.objects),
+              "type_counts": dict(counts.most_common()),
+              "exported_files": sorted(p.name for p in out.iterdir() if p.is_file()),
+              "exported_count": len(list(out.iterdir())),
+              "important_objects": objects,
+              "errors": errors[:250],
+          }
+          Path("diagnostics/unity-inspection.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+          md = ["# Unity asset extraction report", "", f"- Unity objects: **{len(env.objects)}**", f"- Exported files: **{report['exported_count']}**", f"- Export errors: **{len(errors)}**", "", "## Object types", ""]
+          md += [f"- {k}: {v}" for k, v in counts.most_common()]
+          md += ["", "## Exported files", ""] + [f"- `{p.name}`" for p in sorted(out.iterdir()) if p.is_file()]
+          Path("diagnostics/unity-inspection.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+          print("\n".join(md[:100]))
+          if not report["exported_count"]:
+              raise SystemExit("No Unity assets were exported; inspect the archive format before continuing.")
+          PY
+
+      - name: Build browser-ready asset package
+        run: |
+          set -euo pipefail
+          cat > web/ASSET-README.md <<'EOF'
+          # Extracted King Tongue assets
+
+          These files were exported from the original Android Unity data archive by UnityPy.
+          The HTML port must load these assets by their generated filenames; this package does not contain the Unity runtime or original executable game logic.
+          EOF
+          cat > web/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+            <meta name="theme-color" content="#111827">
+            <title>King Tongue — Web Port</title>
+            <style>
+              *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111827;color:#fff;font-family:system-ui,sans-serif}
+              main{height:100%;display:grid;place-items:center;padding:18px;text-align:center}
+              section{max-width:720px}h1{font-size:clamp(2rem,8vw,4rem);margin:.2em 0;color:#facc15}
+              p{line-height:1.55;color:#d1d5db}#status{font-weight:700;color:#86efac}
+            </style>
+          </head>
+          <body><main><section><h1>KING TONGUE</h1><p>Browser port foundation</p><p id="status">Original Unity assets are being prepared.</p><p>This page is a build shell, not the completed game. Gameplay will be implemented in browser code using the extracted game assets.</p></section></main></body>
+          </html>
+          EOF
+
+      - name: Upload extracted assets and browser foundation
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-tongue-unity-assets-and-web-foundation
+          path: |
+            web/
+            diagnostics/unity-inspection.json
+            diagnostics/unity-inspection.md
+          if-no-files-found: error
+          retention-days: 14
