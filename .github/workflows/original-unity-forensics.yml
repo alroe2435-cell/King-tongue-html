@@ -222,7 +222,7 @@ jobs:
               if value is None:
                   return None
               try:
-                  return {k: getattr(value, k) for k in ("x", "y", "z", "w") if hasattr(value, k)}
+                  return {k: getattr(value, k) for k in ("x", "y", "z", "w", "r", "g", "b", "a") if hasattr(value, k)}
               except Exception:
                   return str(value)
           pointer_info_cache = {}
@@ -286,7 +286,11 @@ jobs:
                                  sprite_target=pointer_info(getattr(d, "m_Sprite", None)),
                                  sorting_layer=getattr(d, "m_SortingLayerID", None),
                                  sorting_order=getattr(d, "m_SortingOrder", None),
-                                 color=vec(getattr(d, "m_Color", None)))
+                                 color=vec(getattr(d, "m_Color", None)),
+                                 flip_x=getattr(d, "m_FlipX", None),
+                                 flip_y=getattr(d, "m_FlipY", None),
+                                 draw_mode=getattr(d, "m_DrawMode", None),
+                                 size=vec(getattr(d, "m_Size", None)))
                   elif typ == "Rigidbody2D":
                       rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
                                  body_type=getattr(d, "m_BodyType", None),
