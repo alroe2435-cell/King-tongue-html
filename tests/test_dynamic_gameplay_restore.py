@@ -1,6 +1,21 @@
 import unittest
 
 from tools.restore_verified_gameplay_methods import METHODS, evidence_gated_candidates
+from tools.audit_decompiled_gameplay import method_parameters, normalize_parameters
+
+
+class ExactSignatureMappingTests(unittest.TestCase):
+    def test_extracts_parameters_from_api_signature(self):
+        self.assertEqual(
+            method_parameters("public void MoveController(float deltaTime, Vector2 direction)"),
+            "float deltaTime, Vector2 direction",
+        )
+
+    def test_normalizes_whitespace_without_merging_overloads(self):
+        first = normalize_parameters("float deltaTime")
+        second = normalize_parameters("Vector2 direction")
+        self.assertNotEqual(first, second)
+        self.assertEqual(normalize_parameters(" float   deltaTime "), "float deltaTime")
 
 
 class EvidenceGatedCandidateTests(unittest.TestCase):
