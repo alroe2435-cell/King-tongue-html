@@ -125,7 +125,7 @@ for item in prepared:
 
         expected_instruction_count = int(row.get("instruction_count", 0) or 0)
         objdump_text = str(row.get("disassembly", "") or "")
-        first_word_match = re.search(r"^\\s*[0-9a-fA-F]+:\\s+([0-9a-fA-F]{8})", objdump_text, re.MULTILINE)
+        first_word_match = re.search(r"^\s*[0-9a-fA-F]+:\s+([0-9a-fA-F]{8})", objdump_text, re.MULTILINE)
         objdump_first_bytes = []
         if first_word_match:
             word = first_word_match.group(1)
@@ -172,6 +172,11 @@ for item in prepared:
                         "expected_instruction_count": expected_instruction_count,
                         "ghidra_instruction_count": ghidra_instruction_count,
                         "instruction_count_matches": ghidra_instruction_count == expected_instruction_count,
+                        "objdump_first_instruction_bytes": objdump_first_bytes,
+                        "ghidra_first_memory_bytes": ghidra_first_bytes,
+                        "first_instruction_bytes_match": byte_match,
+                        "program_image_base": image_base,
+                        "memory_block_name": memory_block_name,
                         "ghidra_instruction_preview": instruction_preview,
                         "output": filename, "c_bytes": len(c_text)})
     except Exception as exc:
@@ -182,13 +187,18 @@ for item in prepared:
                         "expected_instruction_count": expected_instruction_count,
                         "ghidra_instruction_count": ghidra_instruction_count,
                         "instruction_count_matches": ghidra_instruction_count == expected_instruction_count,
+                        "objdump_first_instruction_bytes": objdump_first_bytes,
+                        "ghidra_first_memory_bytes": ghidra_first_bytes,
+                        "first_instruction_bytes_match": byte_match,
+                        "program_image_base": image_base,
+                        "memory_block_name": memory_block_name,
                         "ghidra_instruction_preview": instruction_preview,
                         "error": str(exc)[:1000]})
 
 decompiler.dispose()
 
 summary = {
-    "format": "king-tongue-ghidra-gameplay-decompilation-v4-byte-address-crosscheck",
+    "format": "king-tongue-ghidra-gameplay-decompilation-v5-byte-address-crosscheck",
     "program": currentProgram.getName(),
     "selected_method_count": len(methods),
     "prepared_function_count": len(prepared),
