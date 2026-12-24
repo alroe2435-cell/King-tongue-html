@@ -143,6 +143,12 @@ def extract_file(path: Path):
     source = path.read_text(encoding="utf-8", errors="replace")
     namespace_match = NAMESPACE_RE.search(source)
     namespace = namespace_match.group(1) if namespace_match else ""
+    meta_path = path.with_suffix(path.suffix + ".meta")
+    guid = None
+    if meta_path.is_file():
+        meta_text = meta_path.read_text(encoding="utf-8", errors="replace")
+        guid_match = re.search(r"(?m)^guid: ([0-9a-fA-F]+)$", meta_text)
+        guid = guid_match.group(1) if guid_match else None
     result = []
     for match in CLASS_RE.finditer(source):
         kind, name = match.group(1), match.group(2).lstrip("@")
@@ -173,6 +179,7 @@ def extract_file(path: Path):
                 "name": name,
                 "kind": kind,
                 "source_file": str(path.relative_to(SOURCE)),
+                "script_guid": guid,
                 "serialized_field_count": len(fields),
                 "fields": fields,
             })
@@ -191,6 +198,8 @@ def main():
         "class_count": len(classes),
         "serialized_field_count": sum(item["serialized_field_count"] for item in classes),
         "classes": classes,
+        "script_guid_map": {item["script_guid"]: item["name"]
+                            for item in classes if item.get("script_guid")},
     }
     (OUT / "il2cpp-serialized-field-layout.json").write_text(
         json.dumps(result, indent=2) + "\n", encoding="utf-8"
