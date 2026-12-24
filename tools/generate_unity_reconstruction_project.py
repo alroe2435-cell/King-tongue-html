@@ -290,7 +290,19 @@ def main():
         (PROJECT/"ProjectSettings/EditorBuildSettings.asset").write_text("\n".join(build_lines)+"\n",encoding="utf-8")
 
     shutil.copy2(MANIFEST,PROJECT/"Assets/RecoveredMetadata/SceneManifest.json")
+    animation_controller_manifest=Path("diagnostics/scene-reconstruction/animation-controller-manifest.json")
+    animation_clip_manifest=Path("diagnostics/scene-reconstruction/animation-clip-manifest.json")
+    if animation_controller_manifest.exists():
+        shutil.copy2(animation_controller_manifest,PROJECT/"Assets/RecoveredMetadata/AnimationControllerManifest.json")
+    if animation_clip_manifest.exists():
+        shutil.copy2(animation_clip_manifest,PROJECT/"Assets/RecoveredMetadata/AnimationClipManifest.json")
     if INVENTORY.exists(): shutil.copy2(INVENTORY,PROJECT/"Assets/RecoveredMetadata/MonoBehaviourInventory.json")
+    animation_controller_count=0
+    animation_clip_count=0
+    if animation_controller_manifest.exists():
+        animation_controller_count=iv(json.loads(animation_controller_manifest.read_text()).get("controller_count"))
+    if animation_clip_manifest.exists():
+        animation_clip_count=iv(json.loads(animation_clip_manifest.read_text()).get("clip_count"))
     if version:
         (PROJECT/"ProjectSettings").mkdir(parents=True,exist_ok=True)
         (PROJECT/"ProjectSettings/ProjectVersion.txt").write_text(f"m_EditorVersion: {version}\nm_EditorVersionWithRevision: {version}\n")
@@ -298,6 +310,8 @@ def main():
         "unity_version_candidates":versions,"prefab_count":len(prefabs),
         "prefab_game_object_count":sum(x["objects"] for x in prefabs),"original_sprite_count":len(sprite_guids),
         "scene_count":len(scene_records),"scenes":scene_records,
+        "animation_controller_count":animation_controller_count,
+        "animation_clip_count":animation_clip_count,
         "missing_child_references":missing_children,"missing_sprite_assignments":missing_sprites,
         "missing_hinge_connections":missing_hinges,"omitted_component_counts":dict(omitted),
         "playable":False,"playability_blockers":[
@@ -310,7 +324,10 @@ def main():
         "# King Tongue Unity reconstruction project\n\n"
         "Inspectable recovered level scenes, prefab hierarchies, native 2D physics/UI components and original sprite art. Not a playable restoration.\n\n"
         f"- Unity version: {version or 'not uniquely identified'}\n- Prefabs: {len(prefabs)}\n- Recovered scenes: {len(scene_records)}\n"
-        f"- Original sprite files: {len(sprite_guids)}\n- Playable: No\n\n"
-        "MonoBehaviour serialized data is preserved under Assets/RecoveredMetadata. Missing source implementations are not fabricated.\n")
+        f"- Original sprite files: {len(sprite_guids)}\n"
+        f"- Recovered Animator Controllers: {animation_controller_count}\n"
+        f"- Recovered Animation Clips: {animation_clip_count}\n- Playable: No\n\n"
+        "Original animation controller and clip metadata is preserved under Assets/RecoveredMetadata. "
+        "Missing gameplay implementations are not fabricated.\n")
     print(json.dumps({k:v for k,v in status.items() if k!="prefabs"},indent=2))
 if __name__=="__main__": main()
