@@ -34,10 +34,14 @@ if not os.path.isdir(out_dir):
     os.makedirs(out_dir)
 
 monitor = ConsoleTaskMonitor()
-decompiler = DecompInterface()
-decompiler.openProgram(currentProgram)
-
+function_manager = currentProgram.getFunctionManager()
+prepared = []
 records = []
+
+# Pass 1: create every selected function using the independently verified
+# next-method RVA boundaries. Do not open DecompInterface until all DB edits
+# are complete, otherwise the decompiler process may retain stale function
+# bodies from the pre-adjustment auto-analysis snapshot.
 for row in methods:
     rva_text = str(row.get("rva", "0"))
     class_name = str(row.get("class", "Unknown"))
@@ -45,7 +49,8 @@ for row in methods:
     try:
         address = toAddr(int(rva_text, 16))
     except Exception as exc:
-        records.append({"class": class_name, "rva": rva_text, "status": "invalid_rva", "error": str(exc)})
+        records.append({"class": class_name, "signature": signature, "rva": rva_text,
+                        "status": "invalid_rva", "error": str(exc)})
         continue
 
     safe_name = re.sub(r"[^A-Za-z0-9_]+", "_", class_name + "_" + signature).strip("_")
@@ -57,12 +62,8 @@ for row in methods:
                         "byte_span": byte_span})
         continue
 
-    # Auto-analysis can mistake IL2CPP method entries for tiny thunks or
-    # split a method into fragments. Rebuild the selected method function
-    # from the independently disassembled next-method boundary.
     end_address = address.add(byte_span - 1)
     method_body = AddressSet(address, end_address)
-    function_manager = currentProgram.getFunctionManager()
     overlapping = function_manager.getFunctionsOverlapping(method_body)
     remove_entries = []
     while overlapping.hasNext():
@@ -71,56 +72,73 @@ for row in methods:
     for entry in remove_entries:
         function_manager.removeFunction(entry)
 
-    function = None
-    created = False
     try:
         function = function_manager.createFunction(
             safe_name, address, method_body, SourceType.USER_DEFINED
         )
-        created = function is not None
+        if function is None:
+            raise Exception("FunctionManager returned null")
+        prepared.append({
+            "row": row,
+            "class": class_name,
+            "signature": signature,
+            "rva": rva_text,
+            "address": address,
+            "function": function,
+            "byte_span": byte_span,
+            "safe_name": safe_name
+        })
     except Exception as exc:
         records.append({"class": class_name, "signature": signature, "rva": rva_text,
                         "status": "bounded_function_create_failed", "address": str(address),
-                        "byte_span": byte_span, "byte_span": byte_span, "error": str(exc)[:1000]})
-        continue
+                        "byte_span": byte_span, "error": str(exc)[:1000]})
 
-    if function is None:
-        records.append({"class": class_name, "signature": signature, "rva": rva_text,
-                        "status": "function_not_found", "address": str(address),
-                        "byte_span": byte_span})
-        continue
+# Reopen the decompiler only after the program database contains all bounded
+# function bodies. This ensures it sees the updated function definitions.
+decompiler = DecompInterface()
+decompiler.openProgram(currentProgram)
 
+# Pass 2: decompile the updated function definitions.
+for item in prepared:
+    function = item["function"]
+    byte_span = item["byte_span"]
     try:
         result = decompiler.decompileFunction(function, 180, monitor)
         if result is None or not result.decompileCompleted():
             error = result.getErrorMessage() if result is not None else "No decompiler result"
-            records.append({"class": class_name, "signature": signature, "rva": rva_text,
-                            "status": "decompile_failed", "address": str(address),
-                            "function_name": function.getName(), "created_function": created, "byte_span": byte_span,
+            records.append({"class": item["class"], "signature": item["signature"],
+                            "rva": item["rva"], "status": "decompile_failed",
+                            "address": str(item["address"]), "function_name": function.getName(),
+                            "created_function": True, "byte_span": byte_span,
+                            "function_body_bytes": function.getBody().getNumAddresses(),
                             "error": str(error)[:1000]})
             continue
 
         c_text = result.getDecompiledFunction().getC()
-        filename = safe_name + ".c"
+        filename = item["safe_name"] + ".c"
         with open(os.path.join(out_dir, filename), "w") as output:
             output.write(c_text)
-            output.write("\n")
-        records.append({"class": class_name, "signature": signature, "rva": rva_text,
-                        "status": "decompiled", "address": str(address),
-                        "function_name": function.getName(), "created_function": created, "byte_span": byte_span,
+            output.write("\\n")
+        records.append({"class": item["class"], "signature": item["signature"],
+                        "rva": item["rva"], "status": "decompiled",
+                        "address": str(item["address"]), "function_name": function.getName(),
+                        "created_function": True, "byte_span": byte_span,
                         "function_body_bytes": function.getBody().getNumAddresses(),
                         "output": filename, "c_bytes": len(c_text)})
     except Exception as exc:
-        records.append({"class": class_name, "signature": signature, "rva": rva_text,
-                        "status": "decompile_error", "address": str(address),
+        records.append({"class": item["class"], "signature": item["signature"],
+                        "rva": item["rva"], "status": "decompile_error",
+                        "address": str(item["address"]), "byte_span": byte_span,
+                        "function_body_bytes": function.getBody().getNumAddresses(),
                         "error": str(exc)[:1000]})
 
 decompiler.dispose()
 
 summary = {
-    "format": "king-tongue-ghidra-gameplay-decompilation-v1",
+    "format": "king-tongue-ghidra-gameplay-decompilation-v2-bounded-fresh-interface",
     "program": currentProgram.getName(),
     "selected_method_count": len(methods),
+    "prepared_function_count": len(prepared),
     "decompiled_method_count": sum(1 for item in records if item.get("status") == "decompiled"),
     "failed_method_count": sum(1 for item in records if item.get("status") != "decompiled"),
     "methods": records
