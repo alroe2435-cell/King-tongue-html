@@ -12,6 +12,7 @@ on:
       - "tools/generate_unity_reconstruction_project.py"
       - "tools/disassemble_gameplay_methods.py"
       - "tools/check_webgl_readiness.py"
+      - "tools/ghidra-scripts/DecompileGameplay.py"
       - "tools/validate_unity_reconstruction_project.py"
 
 permissions:
@@ -247,7 +248,7 @@ jobs:
           "$HEADLESS" "$PWD/tools/ghidra-project" KingTongueOriginal \
             -import "$PWD/apk-root/lib/arm64-v8a/libil2cpp.so" \
             -scriptPath "$PWD/tools/ghidra-scripts" \
-            -postScript DecompileGameplay.py "$PWD/diagnostics/il2cpp-game-api.json" "$PWD/diagnostics/ghidra-gameplay" \
+            -postScript DecompileGameplay.py "$PWD/diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json" \
             -analysisTimeoutPerFile 900 -deleteProject \
             > diagnostics/ghidra-gameplay/run.log 2>&1
           test -s diagnostics/ghidra-gameplay/ghidra-gameplay-summary.json
