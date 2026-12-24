@@ -342,6 +342,115 @@ def main():
     main_path.write_text(main, encoding="utf-8")
     PATCHED.append({"file": "KingTongueMain.cs", "methods": ["Initialize", "Start", "ResetTimeScale", "timeScale"]})
 
+    # Restore the FMOD event path attribute and event playback helpers. The
+    # original enum values and event paths are preserved in Sounds.cs.
+    path_attribute_path = SOURCE / "PathAttribute.cs"
+    path_attribute = path_attribute_path.read_text(encoding="utf-8", errors="replace")
+    path_attribute = replace_method(path_attribute, "PathAttribute", """
+        this.path = path;
+        """)
+    path_attribute_path.write_text(path_attribute, encoding="utf-8")
+    PATCHED.append({"file": "PathAttribute.cs", "methods": ["PathAttribute"]})
+
+    sound_extensions_path = SOURCE / "SoundExtensions.cs"
+    sound_extensions = sound_extensions_path.read_text(encoding="utf-8", errors="replace")
+    sound_extensions = sound_extensions.replace("using Cpp2ILInjected;\\n", "")
+    sound_extensions = replace_method(sound_extensions, "GetPath", """
+        System.Reflection.FieldInfo field = typeof(Sounds).GetField(sound.ToString());
+        if (field == null) throw new System.ArgumentOutOfRangeException(nameof(sound));
+        PathAttribute attribute = System.Attribute.GetCustomAttribute(field, typeof(PathAttribute)) as PathAttribute;
+        if (attribute == null || string.IsNullOrEmpty(attribute.path))
+            throw new System.InvalidOperationException("Missing FMOD event path for " + sound);
+        return attribute.path;
+        """)
+    sound_extensions_path.write_text(sound_extensions, encoding="utf-8")
+    PATCHED.append({"file": "SoundExtensions.cs", "methods": ["GetPath"]})
+
+    emitter_path = SOURCE / "FMODOneShotEventEmitter.cs"
+    emitter = emitter_path.read_text(encoding="utf-8", errors="replace")
+    if "using FMODUnity;" not in emitter:
+        emitter = emitter.replace("using FMOD.Studio;", "using FMOD.Studio;\\nusing FMODUnity;", 1)
+    for method_name, body in [
+        ("Init", """
+        this.evt = evt;
+        if (evt.isValid())
+        {
+            evt.set3DAttributes(RuntimeUtils.To3DAttributes(transform.position));
+            evt.start();
+        }
+        """),
+        ("Update", """
+        if (evt.isValid())
+            evt.set3DAttributes(RuntimeUtils.To3DAttributes(transform.position));
+        """),
+        ("OnDestroy", """
+        if (evt.isValid())
+        {
+            evt.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+            evt.release();
+        }
+        """),
+    ]:
+        emitter = replace_method(emitter, method_name, body)
+    emitter_path.write_text(emitter, encoding="utf-8")
+    PATCHED.append({"file": "FMODOneShotEventEmitter.cs", "methods": ["Init", "Update", "OnDestroy"]})
+
+    fmod_path = SOURCE / "FMODUtils.cs"
+    fmod = fmod_path.read_text(encoding="utf-8", errors="replace")
+    if "using FMODUnity;" not in fmod:
+        fmod = fmod.replace("using FMOD.Studio;", "using FMOD.Studio;\\nusing FMODUnity;", 1)
+    fmod_bodies = [
+        ("Play", """
+        EventInstance instance = RuntimeManager.CreateInstance(SoundExtensions.GetPath(sound));
+        if (parameters != null)
+            foreach (KeyValuePair<string, float> parameter in parameters)
+                instance.setParameterByName(parameter.Key, parameter.Value);
+        if (transform != null && update3DAttributes)
+        {
+            FMODOneShotEventEmitter emitter = transform.GetComponent<FMODOneShotEventEmitter>();
+            if (emitter == null) emitter = transform.gameObject.AddComponent<FMODOneShotEventEmitter>();
+            emitter.Init(instance);
+            return instance;
+        }
+        if (transform != null)
+            instance.set3DAttributes(RuntimeUtils.To3DAttributes(transform.position));
+        instance.start();
+        instance.release();
+        return instance;
+        """),
+        ("Play", """
+        return Play(sound, update3DAttributes, null, transform);
+        """),
+        ("Play", """
+        return Play(sound, update3DAttributes,
+            new Dictionary<string, float> { { paramName, paramValue } }, transform);
+        """),
+        ("Play", """
+        return Play(sound, update3DAttributes,
+            new Dictionary<string, float> { { param1Name, param1Value }, { param2Name, param2Value } }, transform);
+        """),
+        ("Play", """
+        return Play(sound, update3DAttributes,
+            new Dictionary<string, float> { { param1Name, param1Value }, { param2Name, param2Value },
+                                            { param3Name, param3Value } }, transform);
+        """),
+        ("Play", """
+        return Play(sound, update3DAttributes,
+            new Dictionary<string, float> { { param1Name, param1Value }, { param2Name, param2Value },
+                                            { param3Name, param3Value }, { param4Name, param4Value } }, transform);
+        """),
+        ("Play", """
+        return Play(sound, update3DAttributes,
+            new Dictionary<string, float> { { param1Name, param1Value }, { param2Name, param2Value },
+                                            { param3Name, param3Value }, { param4Name, param4Value },
+                                            { param5Name, param5Value } }, transform);
+        """),
+    ]
+    for occurrence, (method_name, body) in enumerate(fmod_bodies):
+        fmod = replace_method(fmod, method_name, body, occurrence=occurrence)
+    fmod_path.write_text(fmod, encoding="utf-8")
+    PATCHED.append({"file": "FMODUtils.cs", "methods": ["Play overloads 0-5 parameters"]})
+
     report = {
         "status": "partial_menu_runtime_restored",
         "patched_scripts": PATCHED,
