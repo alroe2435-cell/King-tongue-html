@@ -60,11 +60,18 @@ if not projects:
         "The latest successful forensics artifact did not provide a Unity Editor project."
     )
 elif not playable:
-    report["blockers"].extend([
-        "The original AssetRipper Unity project and its real Main, LevelSelect, Credits, and gameplay level scenes are available.",
-        "The original IL2CPP MonoBehaviour method bodies and serialized component values are not yet restored; the recovered C# declarations still contain empty method stubs.",
-        "A verified GameplayRuntimeStatus.json is required before a WebGL build can be attempted. No placeholder gameplay code is treated as a playable port.",
-    ])
+    if primary_project:
+        report["blockers"].extend([
+            "The original AssetRipper Unity project and its real Main, LevelSelect, Credits, and gameplay level scenes are available.",
+            "The original IL2CPP MonoBehaviour method bodies and serialized component values are not yet restored; the recovered C# declarations still contain empty method stubs.",
+        ])
+    else:
+        report["blockers"].append(
+            "Only the conservative UnityPy reconstruction is available; the original AssetRipper scene and prefab project has not yet been promoted."
+        )
+    report["blockers"].append(
+        "A verified GameplayRuntimeStatus.json is required before a WebGL build can be attempted. No placeholder gameplay code is treated as a playable port."
+    )
 else:
     report["blockers"].append(
         "A valid Unity license/activation secret must be configured in GitHub Actions."
