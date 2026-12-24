@@ -199,7 +199,8 @@ for item in prepared:
             error = result.getErrorMessage() if result is not None else "No decompiler result"
             records.append({"class": item["class"], "signature": item["signature"],
                             "rva": item["rva"], "status": "decompile_failed",
-                            "address": str(item["address"]), "function_name": function.getName(),
+                            "address": str(item["address"]),
+                            "address_source": item["address_source"], "function_name": function.getName(),
                             "created_function": True, "byte_span": byte_span,
                             "function_body_bytes": function.getBody().getNumAddresses(),
                             "expected_instruction_count": expected_instruction_count,
