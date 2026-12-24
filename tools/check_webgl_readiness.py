@@ -46,12 +46,18 @@ elif projects:
 else:
     status = "blocked_missing_unity_project"
 
+main_menu_runtime_restored = bool(
+    primary_project
+    and (primary_project / "Assets/RecoveredMetadata/MenuRuntimeRestoration.json").is_file()
+    and (primary_project / "Assets/RecoveredMetadata/MainMenuSerializedFields.json").is_file()
+)
 report = {
     "status": status,
     "unity_project_candidates": [str(path) for path in projects],
     "project_path": str(playable[0]) if playable else (str(primary_project) if primary_project else None),
     "primary_project_candidate": str(primary_project) if primary_project else None,
     "playable_project_candidates": [str(path) for path in playable],
+    "main_menu_runtime_restored": main_menu_runtime_restored,
     "webgl_build_created": False,
     "blockers": [],
 }
@@ -65,6 +71,10 @@ elif not playable:
             "The original AssetRipper Unity project and its real Main, LevelSelect, Credits, and gameplay level scenes are available.",
             "The original IL2CPP MonoBehaviour method bodies and serialized component values are not yet restored; the recovered C# declarations still contain empty method stubs.",
         ])
+        if main_menu_runtime_restored:
+            report["blockers"].append(
+                "Main menu navigation and sound-button wiring have been partially reconstructed; this does not restore the actual Player, Shoot, GameState, Level, or Mob gameplay systems."
+            )
     else:
         report["blockers"].append(
             "Only the conservative UnityPy reconstruction is available; the original AssetRipper scene and prefab project has not yet been promoted."
@@ -86,6 +96,7 @@ Path("diagnostics/webgl-readiness.md").write_text(
     f"- Status: **{status}**\n"
     f"- Unity project found: **{bool(projects)}**\n"
     f"- Playable project found: **{bool(playable)}**\n"
+    f"- Main menu runtime restored: **{main_menu_runtime_restored}**\n"
     "- WebGL build created: **false**\n\n"
     "## Blockers\n"
     + "".join(f"- {item}\n" for item in report["blockers"]),
