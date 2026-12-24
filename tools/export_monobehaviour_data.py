@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Export MonoBehaviour serialized fields and MonoScript identities from original Unity data.
+"""Export MonoBehaviour typetrees and MonoScript identities from original Unity data.
 
-This is an evidence export for scene reconstruction. It does not reconstruct C#
-implementations or claim that missing script source has been recovered.
+Uses raw Unity typetrees first: UnityPy's typed MonoBehaviour parser can fail on
+version-specific fields even when the serialized typetree is readable.
 """
 from __future__ import annotations
 import json
+import re
 from collections import Counter
 from pathlib import Path
 import UnityPy
@@ -19,20 +20,32 @@ def stable_file_key(assets_file):
     path = str(getattr(assets_file, "path", "") or "")
     return name + "|" + path
 
-def ptr_key(value):
-    if value is None:
+def pointer_key(pointer, owner_obj):
+    if pointer is None:
         return None
+    if isinstance(pointer, dict):
+        path_id = pointer.get("m_PathID", pointer.get("path_id", 0))
+        file_id = pointer.get("m_FileID", pointer.get("file_id", 0))
+    else:
+        path_id = getattr(pointer, "path_id", 0)
+        file_id = getattr(pointer, "file_id", 0)
     try:
-        value = getattr(value, "component", value)
-        path_id = int(value.path_id)
-        if not path_id:
-            return None
-        return (stable_file_key(value.assetsfile), path_id)
+        path_id = int(path_id or 0)
+        file_id = int(file_id or 0)
     except Exception:
         return None
+    if not path_id:
+        return None
+    file_key = stable_file_key(owner_obj.assets_file)
+    if file_id:
+        externals = getattr(owner_obj.assets_file, "externals", []) or []
+        if 0 < file_id <= len(externals):
+            ext = externals[file_id - 1]
+            file_key = str(getattr(ext, "path", "") or getattr(ext, "name", "") or file_key)
+    return (file_key, path_id)
 
 def safe(value, depth=0):
-    if depth > 10:
+    if depth > 12:
         return "<max-depth>"
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
@@ -58,40 +71,38 @@ def safe(value, depth=0):
                 fields[name] = safe(getattr(value, name), depth + 1)
         except Exception:
             pass
-    if fields:
-        return fields
-    return str(value)[:500]
+    return fields if fields else str(value)[:500]
 
 env = UnityPy.load(str(SOURCE))
-import re
 version_candidates = set()
-def collect_version(value):
-    if value is None: return
-    text = str(value)
-    for match in re.findall(r"\\b20\\d{2}\\.\\d+\\.\\d+[abfp]\\d+\\b", text):
-        version_candidates.add(match)
 for holder in [env] + [getattr(obj, "assets_file", None) for obj in env.objects[:20]]:
-    if holder is None: continue
+    if holder is None:
+        continue
     for attr in ("unity_version", "version", "m_Version", "version_string"):
-        try: collect_version(getattr(holder, attr, None))
-        except Exception: pass
+        try:
+            for match in re.findall(r"\b20\d{2}\.\d+\.\d+[abfp]\d+\b", str(getattr(holder, attr, "") or "")):
+                version_candidates.add(match)
+        except Exception:
+            pass
+
 script_objects = {}
 script_records = []
 for obj in env.objects:
     if obj.type.name != "MonoScript":
         continue
     try:
-        data = obj.read()
+        tree = obj.read_typetree()
         record = {
             "path_id": int(obj.path_id),
             "serialized_file_key": stable_file_key(obj.assets_file),
-            "class_name": getattr(data, "m_ClassName", "") or "",
-            "namespace": getattr(data, "m_Namespace", "") or "",
-            "assembly_name": getattr(data, "m_AssemblyName", "") or "",
-            "execution_order": getattr(data, "m_ExecutionOrder", None),
-            "is_editor_script": getattr(data, "m_IsEditorScript", None),
+            "class_name": tree.get("m_ClassName", "") or "",
+            "namespace": tree.get("m_Namespace", "") or "",
+            "assembly_name": tree.get("m_AssemblyName", "") or "",
+            "execution_order": tree.get("m_ExecutionOrder"),
+            "is_editor_script": tree.get("m_IsEditorScript"),
+            "name": tree.get("m_Name", "") or "",
         }
-        script_objects[(id(obj.assets_file), int(obj.path_id))] = record
+        script_objects[(record["serialized_file_key"], record["path_id"])] = record
         script_records.append(record)
     except Exception as exc:
         script_records.append({"path_id": int(obj.path_id), "read_error": str(exc)[:240]})
@@ -104,22 +115,15 @@ for obj in env.objects:
     if obj.type.name != "MonoBehaviour":
         continue
     try:
-        data = obj.read()
-        go_key = ptr_key(getattr(data, "m_GameObject", None))
-        script_key = ptr_key(getattr(data, "m_Script", None))
+        tree = obj.read_typetree()
+        go_key = pointer_key(tree.get("m_GameObject"), obj)
+        script_key = pointer_key(tree.get("m_Script"), obj)
         script = script_objects.get(script_key) if script_key else None
-        try:
-            tree = obj.read_typetree()
-        except Exception as exc:
-            tree = None
-            typetree_error = str(exc)[:240]
-        else:
-            typetree_error = None
-        fields = safe(tree) if tree is not None else {}
-        if isinstance(fields, dict):
-            fields.pop("m_GameObject", None)
-            fields.pop("m_Script", None)
-            fields.pop("m_ObjectHideFlags", None)
+        fields = dict(tree)
+        for key in ("m_GameObject", "m_Script", "m_ObjectHideFlags",
+                    "m_CorrespondingSourceObject", "m_PrefabInstance", "m_PrefabAsset"):
+            fields.pop(key, None)
+        fields = safe(fields)
         class_name = (script or {}).get("class_name") or "<unresolved-script>"
         class_counts[class_name] += 1
         if isinstance(fields, dict):
@@ -127,27 +131,27 @@ for obj in env.objects:
                 field_counts[name] += 1
         behaviours.append({
             "path_id": int(obj.path_id),
-            "serialized_file_key": id(obj.assets_file),
+            "serialized_file_key": stable_file_key(obj.assets_file),
             "game_object": ({"serialized_file_key": go_key[0], "path_id": go_key[1]} if go_key else None),
             "script": ({"serialized_file_key": script_key[0], "path_id": script_key[1]} if script_key else None),
             "script_asset": script,
             "class_name": class_name,
-            "enabled": getattr(data, "m_Enabled", None),
-            "object_name": getattr(data, "m_Name", "") or "",
+            "enabled": tree.get("m_Enabled"),
+            "object_name": tree.get("m_Name", "") or "",
             "serialized_fields": fields,
-            "typetree_error": typetree_error,
+            "typetree_error": None,
         })
     except Exception as exc:
         errors.append({"path_id": int(obj.path_id), "error": str(exc)[:300]})
 
 result = {
-    "format": "king-tongue-monobehaviour-inventory-v1",
+    "format": "king-tongue-monobehaviour-inventory-v2-typetree",
     "source": str(SOURCE),
     "unity_version_candidates": sorted(version_candidates),
-    "mono_behaviour_count": len(behaviours),
+    "mono_behaviour_count": len(behaviours) + len(errors),
     "mono_script_count": len(script_records),
     "resolved_script_count": sum(bool(x.get("script_asset")) for x in behaviours),
-    "typetree_success_count": sum(x.get("typetree_error") is None for x in behaviours),
+    "typetree_success_count": len(behaviours),
     "class_counts": dict(class_counts.most_common()),
     "field_name_counts": dict(field_counts.most_common()),
     "scripts": script_records,
@@ -159,8 +163,8 @@ result = {
 lines = [
     "# Original Unity MonoBehaviour inventory", "",
     f"- Unity version candidates: **{', '.join(sorted(version_candidates)) or 'not detected'}**",
-    f"- MonoBehaviours: **{len(behaviours)}**",
-    f"- MonoScripts: **{len(script_records)}**",
+    f"- MonoBehaviours read: **{len(behaviours)}**",
+    f"- MonoScripts read: **{len(script_records) - sum('read_error' in x for x in script_records)}**",
     f"- Script references resolved: **{result['resolved_script_count']}**",
     f"- Serialized typetrees read: **{result['typetree_success_count']}**",
     f"- Read errors: **{len(errors)}**", "",
