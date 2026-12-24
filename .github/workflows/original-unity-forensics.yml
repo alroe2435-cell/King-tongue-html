@@ -185,13 +185,24 @@ jobs:
           def object_key(obj):
               # Unity path IDs are only unique within one SerializedFile.
               return (id(obj.assets_file), int(obj.path_id))
+          pointer_debug = []
           def ptr_key(value):
               if value is None:
                   return None
+              # GameObject.m_Components entries are ComponentPair wrappers.
+              value = getattr(value, "component", value)
               try:
                   target = value.read()
                   return object_key(target)
-              except Exception:
+              except Exception as e:
+                  if len(pointer_debug) < 40:
+                      pointer_debug.append({
+                          "pointer_type": type(value).__name__,
+                          "pointer_repr": repr(value)[:240],
+                          "path_id": str(getattr(value, "path_id", None)),
+                          "file_id": str(getattr(value, "file_id", None)),
+                          "error": str(e)[:240],
+                      })
                   return None
           def vec(value):
               if value is None:
@@ -260,6 +271,7 @@ jobs:
           for go in game_objects:
               go["component_details"] = [by_id[c] for c in go.get("components", []) if c in by_id]
               go["transform"] = next((v for v in go["component_details"] if v["type"] in {"Transform","RectTransform"}), None)
+          Path("diagnostics/unity-pointer-debug.json").write_text(json.dumps(pointer_debug, indent=2), encoding="utf-8")
           result = {"source": str(data_file), "mapped_component_count": len(objects),
                     "game_object_count": len(game_objects), "objects": list(objects.values()),
                     "read_errors": errors[:500]}
