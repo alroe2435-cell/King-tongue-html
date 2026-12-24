@@ -7,7 +7,7 @@ extern "C" __attribute__((used)) int kt_player_allow_last_punch(
     unsigned char* player_object,
     unsigned int object_size
 ) {
-    constexpr std::uint32_t kAllowLastPunchOffset = 0xB8;
+    constexpr unsigned int kAllowLastPunchOffset = 0xB8;
     if (player_object == nullptr || object_size <= kAllowLastPunchOffset) {
         return 0;
     }
