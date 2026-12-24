@@ -802,6 +802,83 @@ jobs:
           test -s diagnostics/webgl-readiness.json
           grep -q '"webgl_build_created": false' diagnostics/webgl-readiness.json
 
+      - name: Independently export the original game with AssetRipper
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          mkdir -p tools/assetripper diagnostics/assetripper-export
+          echo "status=starting" > diagnostics/assetripper/status.txt
+          if ! curl -fL --retry 3 --retry-delay 5 \
+            "https://github.com/AssetRipper/AssetRipper/releases/download/2.0.0/AssetRipper_linux_x64.tar.xz" \
+            -o tools/assetripper/AssetRipper_linux_x64.tar.xz; then
+            echo "status=blocked_download_failed" > diagnostics/assetripper/status.txt
+            exit 0
+          fi
+          tar -xJf tools/assetripper/AssetRipper_linux_x64.tar.xz -C tools/assetripper
+          BIN="$(find tools/assetripper -type f -name 'AssetRipper*' -perm /111 | head -n 1)"
+          if [ -z "$BIN" ]; then
+            echo "status=blocked_executable_missing" > diagnostics/assetripper/status.txt
+            find tools/assetripper -maxdepth 3 -type f -printf '%p %s bytes\\n' > diagnostics/assetripper/files.txt
+            exit 0
+          fi
+          "$BIN" --headless --port 8765 --log true \
+            --log-path "$PWD/diagnostics/assetripper/assetripper.log" \
+            > diagnostics/assetripper/console.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          READY=0
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:8765/ >/dev/null; then READY=1; break; fi
+            sleep 2
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "status=blocked_server_not_ready" > diagnostics/assetripper/status.txt
+            tail -n 120 diagnostics/assetripper/console.log || true
+            exit 0
+          fi
+          APK="$(find unpacked -type f -name '*.apk' -print -quit)"
+          if [ -n "$APK" ]; then
+            INPUT="$PWD/$APK"
+            ENDPOINT="LoadFile"
+          else
+            INPUT="$PWD/apk-root"
+            ENDPOINT="LoadFolder"
+          fi
+          if ! curl --fail --silent --show-error --max-time 3600 \
+            -X POST --data-urlencode "Path=$INPUT" \
+            "http://127.0.0.1:8765/$ENDPOINT" \
+            -o diagnostics/assetripper/load-response.txt; then
+            echo "status=blocked_original_load_failed" > diagnostics/assetripper/status.txt
+            tail -n 160 diagnostics/assetripper/console.log || true
+            exit 0
+          fi
+          if ! curl --fail --silent --show-error --max-time 3600 \
+            -X POST --data-urlencode "Path=$PWD/diagnostics/assetripper-export" \
+            --data-urlencode "CreateSubfolder=false" \
+            http://127.0.0.1:8765/Export/UnityProject \
+            -o diagnostics/assetripper/export-response.txt; then
+            echo "status=blocked_project_export_failed" > diagnostics/assetripper/status.txt
+            tail -n 160 diagnostics/assetripper/console.log || true
+            exit 0
+          fi
+          PROJECT_VERSION="$(find diagnostics/assetripper-export -type f -path '*/ProjectSettings/ProjectVersion.txt' -print -quit)"
+          if [ -z "$PROJECT_VERSION" ]; then
+            echo "status=blocked_project_version_missing" > diagnostics/assetripper/status.txt
+            tail -n 160 diagnostics/assetripper/assetripper.log 2>/dev/null || true
+            exit 0
+          fi
+          PROJECT_ROOT="$(dirname "$(dirname "$PROJECT_VERSION")")"
+          {
+            echo "status=success"
+            echo "project_root=$PROJECT_ROOT"
+            echo "unity_version_file=$PROJECT_VERSION"
+            echo "scenes=$(find "$PROJECT_ROOT/Assets" -type f -name '*.unity' | wc -l)"
+            echo "prefabs=$(find "$PROJECT_ROOT/Assets" -type f -name '*.prefab' | wc -l)"
+            echo "scripts=$(find "$PROJECT_ROOT/Assets" -type f -name '*.cs' | wc -l)"
+            echo "animations=$(find "$PROJECT_ROOT/Assets" -type f -name '*.anim' | wc -l)"
+          } > diagnostics/assetripper/status.txt
+          cat diagnostics/assetripper/status.txt
+
       - name: Upload original-runtime forensic report
         uses: actions/upload-artifact@v4
         with:
