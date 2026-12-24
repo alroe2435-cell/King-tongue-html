@@ -54,13 +54,13 @@ MANUAL_NATIVE_RESTORATIONS = {
         }
 
         Rigidbody2D body = base.r2D;
-        if (body == null)
+        if ((object)body == null)
         {
             throw new System.NullReferenceException();
         }
 
         body.isKinematic = true;
-        if (body == null)
+        if ((object)body == null)
         {
             throw new System.NullReferenceException();
         }
@@ -104,13 +104,13 @@ MANUAL_NATIVE_RESTORATIONS = {
         }
 
         Rigidbody2D body = base.r2D;
-        if (body == null)
+        if ((object)body == null)
         {
             throw new System.NullReferenceException();
         }
 
         body.isKinematic = false;
-        if (body == null)
+        if ((object)body == null)
         {
             throw new System.NullReferenceException();
         }
@@ -147,10 +147,10 @@ MANUAL_NATIVE_RESTORATIONS = {
             return middlePoints[0];
         }
 
-        if (source != null)
+        if ((object)source != null)
         {
             Transform sourceTransform = source.transform;
-            if (sourceTransform != null)
+            if ((object)sourceTransform != null)
             {
                 return sourceTransform.position;
             }
