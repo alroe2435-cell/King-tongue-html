@@ -821,7 +821,7 @@ jobs:
             find tools/assetripper -maxdepth 3 -type f -printf '%p %s bytes\\n' > diagnostics/assetripper/files.txt
             exit 0
           fi
-          "$BIN" --headless --port 8765 --log true \
+          "$BIN" --headless --port 8765 \
             --log-path "$PWD/diagnostics/assetripper/assetripper.log" \
             > diagnostics/assetripper/console.log 2>&1 &
           PID=$!
@@ -829,11 +829,17 @@ jobs:
           READY=0
           for attempt in $(seq 1 90); do
             if curl --silent --fail http://127.0.0.1:8765/ >/dev/null; then READY=1; break; fi
+            if ! kill -0 "$PID" 2>/dev/null; then
+              echo "status=blocked_process_exited" > diagnostics/assetripper/status.txt
+              tail -n 200 diagnostics/assetripper/console.log || true
+              exit 0
+            fi
             sleep 2
           done
           if [ "$READY" -ne 1 ]; then
             echo "status=blocked_server_not_ready" > diagnostics/assetripper/status.txt
-            tail -n 120 diagnostics/assetripper/console.log || true
+            tail -n 200 diagnostics/assetripper/console.log || true
+            tail -n 200 diagnostics/assetripper/assetripper.log || true
             exit 0
           fi
           APK="$(find unpacked -type f -name '*.apk' -print -quit)"
