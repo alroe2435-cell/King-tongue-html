@@ -368,6 +368,13 @@ jobs:
           print("\n".join(summary))
           PY
 
+      - name: Export original MonoBehaviour fields and MonoScript identities
+        run: |
+          set -euo pipefail
+          python3 tools/export_monobehaviour_data.py
+          test -s diagnostics/unity-monobehaviour-inventory.json
+          test -s diagnostics/unity-monobehaviour-inventory.md
+
       - name: Build a conservative recovered scene reconstruction manifest
         run: |
           set -euo pipefail
