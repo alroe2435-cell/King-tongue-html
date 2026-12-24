@@ -192,14 +192,19 @@ def main():
     classes = []
     for path in sorted(SOURCE.rglob("*.cs")):
         classes.extend(extract_file(path))
+    script_guid_map = {}
+    for meta_path in SOURCE.rglob("*.cs.meta"):
+        meta_text = meta_path.read_text(encoding="utf-8", errors="replace")
+        guid_match = re.search(r"(?m)^guid: ([0-9a-fA-F]+)$", meta_text)
+        if guid_match:
+            script_guid_map[guid_match.group(1)] = meta_path.name[:-8]
     result = {
         "format": "king-tongue-il2cpp-serialized-field-layout-v1",
         "source": str(SOURCE),
         "class_count": len(classes),
         "serialized_field_count": sum(item["serialized_field_count"] for item in classes),
         "classes": classes,
-        "script_guid_map": {item["script_guid"]: item["name"]
-                            for item in classes if item.get("script_guid")},
+        "script_guid_map": script_guid_map,
     }
     (OUT / "il2cpp-serialized-field-layout.json").write_text(
         json.dumps(result, indent=2) + "\n", encoding="utf-8"
