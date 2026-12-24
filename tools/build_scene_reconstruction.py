@@ -49,7 +49,8 @@ def main():
                 item.update({k:c.get(k) for k in ("local_position","local_scale","local_rotation","anchor_min","anchor_max","anchored_position","size_delta","pivot","offset_min","offset_max")})
             elif typ=="SpriteRenderer":
                 item.update(sprite=c.get("sprite_asset"),sorting_layer=c.get("sorting_layer"),
-                            sorting_order=c.get("sorting_order"),color=c.get("color"))
+                            sorting_order=c.get("sorting_order"),color=c.get("color"),
+                            flip_x=c.get("flip_x"),flip_y=c.get("flip_y"),draw_mode=c.get("draw_mode"),size=c.get("size"))
                 if c.get("sprite") and not c.get("sprite_asset"): diagnostics["unresolved_sprite"]+=1
             elif typ=="Animator":
                 item.update(controller=c.get("controller_asset"),apply_root_motion=c.get("apply_root_motion"),
