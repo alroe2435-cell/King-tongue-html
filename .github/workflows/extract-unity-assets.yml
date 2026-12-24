@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - ".github/workflows/extract-unity-assets.yml"
   workflow_dispatch:
   workflow_run:
     workflows:
