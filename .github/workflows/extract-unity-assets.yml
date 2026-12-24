@@ -72,8 +72,15 @@ jobs:
               counts[typ] += 1
               try:
                   data = obj.read()
-                  name = getattr(data, "name", "") or f"{typ}_{obj.path_id}"
+                  name = getattr(data, "m_Name", "") or getattr(data, "name", "") or f"{typ}_{obj.path_id}"
                   safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in name)[:100]
+                  if typ == "AnimationClip":
+                      objects.append({
+                          "type": typ, "name": name, "path_id": int(obj.path_id),
+                          "length": getattr(data, "m_SampleRate", None),
+                          "sample_rate": getattr(data, "m_SampleRate", None),
+                          "curve_count": len(getattr(data, "m_FloatCurves", []) or []) + len(getattr(data, "m_PPtrCurves", []) or []),
+                      })
                   if typ == "Texture2D":
                       image = data.image
                       if image:
@@ -149,17 +156,21 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Configure GitHub Pages
+      - name: Configure GitHub Pages (optional)
+        id: pages
+        continue-on-error: true
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
       - name: Upload browser game for Pages
+        if: steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: web
 
       - name: Deploy browser game to GitHub Pages
+        if: steps.pages.outcome == 'success'
         id: deployment
         uses: actions/deploy-pages@v4
 
