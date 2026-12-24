@@ -63,6 +63,18 @@ def safe(value, depth=0):
     return str(value)[:500]
 
 env = UnityPy.load(str(SOURCE))
+import re
+version_candidates = set()
+def collect_version(value):
+    if value is None: return
+    text = str(value)
+    for match in re.findall(r"\\b20\\d{2}\\.\\d+\\.\\d+[abfp]\\d+\\b", text):
+        version_candidates.add(match)
+for holder in [env] + [getattr(obj, "assets_file", None) for obj in env.objects[:20]]:
+    if holder is None: continue
+    for attr in ("unity_version", "version", "m_Version", "version_string"):
+        try: collect_version(getattr(holder, attr, None))
+        except Exception: pass
 script_objects = {}
 script_records = []
 for obj in env.objects:
@@ -131,6 +143,7 @@ for obj in env.objects:
 result = {
     "format": "king-tongue-monobehaviour-inventory-v1",
     "source": str(SOURCE),
+    "unity_version_candidates": sorted(version_candidates),
     "mono_behaviour_count": len(behaviours),
     "mono_script_count": len(script_records),
     "resolved_script_count": sum(bool(x.get("script_asset")) for x in behaviours),
@@ -145,6 +158,7 @@ result = {
     json.dumps(result, indent=2, default=str) + "\n", encoding="utf-8")
 lines = [
     "# Original Unity MonoBehaviour inventory", "",
+    f"- Unity version candidates: **{', '.join(sorted(version_candidates)) or 'not detected'}**",
     f"- MonoBehaviours: **{len(behaviours)}**",
     f"- MonoScripts: **{len(script_records)}**",
     f"- Script references resolved: **{result['resolved_script_count']}**",
