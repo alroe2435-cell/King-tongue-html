@@ -111,6 +111,8 @@ def main():
       f"- Source read errors: **{manifest['source_read_error_count']}**","","## Source validation",""]
     lines += [f"- {k}: **{v}**" for k,v in manifest["source_validation"].items()]
     lines += ["","## Component and warning counts",""]+[f"- {k}: **{v}**" for k,v in diagnostics.most_common()]
+    lines += ["","## Most common serialized gameplay scripts",""]
+    lines += [f"- {k}: {v}" for k,v in Counter(manifest["mono_behaviour_class_counts"]).most_common(60)]
     lines += ["","Missing external references remain explicitly unresolved; no substitute assets or gameplay values are fabricated."]
     (out/"scene-manifest.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
     # A machine-readable physics inventory supports the next runtime implementation stage.
