@@ -677,28 +677,10 @@ jobs:
 
       - name: Determine whether a real Unity WebGL build can be produced
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import json
-          root = Path("apk-root")
-          unity_projects = [p for p in root.rglob("ProjectSettings/ProjectVersion.txt")]
-          source_indicators = [p for p in root.rglob("*.cs") if "il2cpp" not in str(p).lower()]
-          result = {
-              "unity_project_found": bool(unity_projects),
-              "unity_project_version_files": [str(p) for p in unity_projects[:20]],
-              "managed_csharp_source_files_found": len(source_indicators),
-              "libil2cpp_found": bool(list(root.rglob("libil2cpp.so"))),
-              "global_metadata_found": bool(list(root.rglob("global-metadata.dat"))),
-              "data_unity3d_found": bool(list(root.rglob("data.unity3d"))),
-              "webgl_build_readiness": "SOURCE_PROJECT_REQUIRED" if not unity_projects else "UNITY_PROJECT_PRESENT_REQUIRES_LICENSED_BUILD_ENVIRONMENT",
-              "finding": "An Android IL2CPP package is not a Unity editor project. Native libraries and metadata can support reverse engineering, but they do not restore the original Unity source project or prove a WebGL build is possible."
-          }
-          Path("diagnostics/webgl-readiness.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-          lines = ["# Real Unity WebGL build readiness", ""]
-          lines += [f"- {k}: `{v}`" for k,v in result.items()]
-          Path("diagnostics/webgl-readiness.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-          print("\n".join(lines))
-          PY
+          set -euo pipefail
+          python3 tools/check_webgl_readiness.py
+          test -s diagnostics/webgl-readiness.json
+          grep -q '"webgl_build_created": false' diagnostics/webgl-readiness.json
 
       - name: Upload original-runtime forensic report
         uses: actions/upload-artifact@v4
