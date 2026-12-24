@@ -102,6 +102,20 @@ def method_parameters(signature: str) -> str:
 def normalize_parameters(parameters: str) -> str:
     return re.sub(r"\s+", " ", parameters.strip())
 
+def build_api_method_index(api: dict) -> dict:
+    """Index IL2CPP methods by exact class, name, and normalized parameter signature."""
+    indexed = {}
+    for type_row in api.get("types", []):
+        class_name = str(type_row.get("name", "")).split(".")[-1]
+        for item in type_row.get("methods", []):
+            signature = str(item.get("signature", ""))
+            name = method_name(signature)
+            if not name:
+                continue
+            key = (class_name, name, method_parameters(signature))
+            indexed.setdefault(key, []).append(item.get("rva"))
+    return indexed
+
 def read_methods(path: Path) -> list[dict]:
     text = path.read_text(encoding="utf-8", errors="replace")
     rows = []
@@ -144,15 +158,7 @@ def main() -> None:
     output.mkdir(parents=True, exist_ok=True)
     api = load_json(Path(args.api))
     disassembly = load_json(Path(args.disassembly))
-    api_methods = {}
-    for type_row in api.get("types", []):
-        class_name = str(type_row.get("name", "")).split(".")[-1]
-        for item in type_row.get("methods", []):
-            signature = str(item.get("signature", ""))
-            name = method_name(signature)
-            if name:
-                params = method_parameters(signature)
-                api_methods.setdefault((class_name, name, params), []).append(item.get("rva"))
+    api_methods = build_api_method_index(api)
     native_methods = {}
     for item in disassembly.get("methods", []):
         name = method_name(str(item.get("signature", "")))
