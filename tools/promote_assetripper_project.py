@@ -53,6 +53,8 @@ def main():
         "ghidra-gameplay-summary.json": "GhidraGameplaySummary.json",
         "main-menu-serialized-fields.json": "MainMenuSerializedFields.json",
         "menu-runtime-restoration.json": "MenuRuntimeRestoration.json",
+        "fmod-bank-inventory.json": "FMODBankInventory.json",
+        "fmod-bank-strings.txt": "FMODBankStrings.txt",
     }
     for source_name, target_name in diagnostics_to_copy.items():
         source_path = Path("diagnostics") / source_name
