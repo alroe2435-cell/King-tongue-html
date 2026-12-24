@@ -31,6 +31,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate reconstruction tooling syntax
+        run: |
+          set -euo pipefail
+          python3 -m py_compile \
+            tools/export_monobehaviour_data.py \
+            tools/build_scene_reconstruction.py \
+            tools/audit_decompiled_gameplay.py \
+            tools/generate_unity_reconstruction_project.py \
+            tools/disassemble_gameplay_methods.py \
+            tools/check_webgl_readiness.py
+
       - name: Download and verify the exact original release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
