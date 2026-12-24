@@ -9,6 +9,7 @@ DOC=re.compile(r"^--- !u!\d+ &(\d+)\s*$",re.M)
 FILE_REF=re.compile(r"\{fileID:\s*(\d+)")
 GUID_REF=re.compile(r"guid:\s*([0-9a-f]{32})")
 BUILTIN={0,10001,10754,21300000,9223372036854775807}
+BUILTIN_GUIDS={"0000000000000000f000000000000000"}
 
 def inspect(path):
     text=path.read_text(encoding="utf-8",errors="replace")
@@ -36,7 +37,7 @@ def main():
             errors.append(f"{row['path']}: duplicate YAML document IDs")
         if row["unresolved_local_file_ids"]:
             errors.append(f"{row['path']}: unresolved fileIDs {row['unresolved_local_file_ids'][:12]}")
-        missing_guids=sorted(set(row["guid_references"])-known_guids)
+        missing_guids=sorted(set(row["guid_references"])-known_guids-BUILTIN_GUIDS)
         if missing_guids:
             errors.append(f"{row['path']}: missing GUID metadata {missing_guids[:8]}")
     version_file=PROJECT/"ProjectSettings/ProjectVersion.txt"
