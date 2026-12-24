@@ -42,6 +42,7 @@ jobs:
             tools/audit_assetripper_scene_scripts.py \
             tools/promote_assetripper_project.py \
             tools/restore_main_menu_serialized_fields.py \
+            tools/patch_assetripper_menu_runtime.py \
             tools/build_scene_reconstruction.py \
             tools/audit_decompiled_gameplay.py \
             tools/generate_unity_reconstruction_project.py \
@@ -898,6 +899,18 @@ jobs:
             test -s diagnostics/main-menu-serialized-fields.json
           else
             echo "Original Main scene unavailable; menu reference restoration skipped." | tee diagnostics/main-menu-restoration-status.txt
+          fi
+
+      - name: Restore original Main menu navigation and settings methods
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          if [ -f diagnostics/assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp/Home.cs ]; then
+            python3 tools/patch_assetripper_menu_runtime.py
+            test -s diagnostics/menu-runtime-restoration.json
+          else
+            echo "AssetRipper C# sources unavailable; menu runtime patch skipped." | tee diagnostics/menu-runtime-restoration-status.txt
           fi
 
       - name: Extract serialized field layouts from AssetRipper IL2CPP classes
