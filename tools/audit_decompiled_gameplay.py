@@ -69,13 +69,13 @@ def block_end(text: str, opening: int) -> int:
         elif state == "block_comment":
             if ch == "*" and nxt == "/": state = "code"; i += 1
         elif state == "string":
-            if ch == "\\\\": i += 1
+            if ch == "\\": i += 1
             elif ch == '"': state = "code"
         elif state == "verbatim":
             if ch == '"' and nxt == '"': i += 1
             elif ch == '"': state = "code"
         elif state == "char":
-            if ch == "\\\\": i += 1
+            if ch == "\\": i += 1
             elif ch == "'": state = "code"
         else:
             if ch == "/" and nxt == "/": state = "line_comment"; i += 1
