@@ -15,7 +15,7 @@ CORE = [
     "Level.cs", "Mob.cs", "Camera2D.cs", "Banana.cs",
 ]
 PATTERNS = {
-    "decompiler_issue_calls": r"Cpp2ILHelpers\\.NoteDecompilerIssue\\s*\\(",
+    "decompiler_issue_calls": r"Cpp2ILHelpers\.NoteDecompilerIssue\s*\(",
     "unmanaged_memory_loads": r"Unmanaged memory load:",
     "unresolved_methods": r"Method not found @",
     "unresolved_indirect_calls": r"Indirect call:",
@@ -23,7 +23,7 @@ PATTERNS = {
     "unsupported_instructions": r"Not implemented instruction:",
     "unknown_il_types": r"Unknown result type",
     "not_supported_exceptions": r"NotSupportedException",
-    "zero_placeholder_returns": r"return\\s*\\([^;]+\\)0\\s*;",
+    "zero_placeholder_returns": r"return\s*\([^;]+\)0\s*;",
 }
 
 def inspect(path: Path) -> dict:
@@ -83,7 +83,7 @@ def main() -> None:
         ]
     }
     (output / "gameplay-source-audit.json").write_text(
-        json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+        json.dumps(report, indent=2) + "\n", encoding="utf-8")
     lines = [
         "# Decompiled gameplay source audit", "",
         f"- Core files found: **{len(rows)}/{len(CORE)}**",
@@ -107,8 +107,8 @@ def main() -> None:
     if missing:
         lines += ["", "## Missing expected files", ""] + [f"- {name}" for name in missing]
     (output / "gameplay-source-audit.md").write_text(
-        "\\n".join(lines) + "\\n", encoding="utf-8")
-    print("\\n".join(lines))
+        "\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
 
 if __name__ == "__main__":
     main()
