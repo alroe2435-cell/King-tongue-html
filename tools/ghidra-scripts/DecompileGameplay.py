@@ -6,7 +6,6 @@
 import json
 import os
 import re
-from jarray import array as jarray_array
 from ghidra.app.decompiler import DecompInterface
 from ghidra.util.task import ConsoleTaskMonitor
 from ghidra.program.model.address import AddressSet
@@ -54,8 +53,7 @@ def locate_original_code(row):
     raw = original_instruction_bytes(row)
     if len(raw) < 8:
         return None, "insufficient_objdump_bytes"
-    signed = [value if value < 128 else value - 256 for value in raw]
-    pattern = jarray_array(signed, 'b')
+    pattern = bytes(raw)
     memory = currentProgram.getMemory()
     matches = []
     for block in memory.getBlocks():
