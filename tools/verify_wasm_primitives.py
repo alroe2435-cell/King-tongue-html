@@ -40,8 +40,8 @@ def main() -> None:
     evidence = {}
     dump = DUMP.read_text(encoding="utf-8", errors="replace") if DUMP.is_file() else ""
     summary = json.loads(SUMMARY.read_text(encoding="utf-8")) if SUMMARY.is_file() else {}
-    player_layout = class_body(dump, "Player")
-    camera_layout = class_body(dump, "Camera2D")
+    player_layout = class_body(dump, "Player", "allowLastPunch")
+    camera_layout = class_body(dump, "Camera2D", "aspectRatio")
     player_source_path = SOURCE / "Player.cs"
     camera_source_path = SOURCE / "Camera2D.cs"
     player_source = player_source_path.read_text(encoding="utf-8", errors="replace") if player_source_path.is_file() else ""
