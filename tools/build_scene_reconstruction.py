@@ -65,6 +65,12 @@ def main():
                 item.update({k:c.get(k) for k in ("connected_body","anchor","connected_anchor","use_limits")})
                 if c.get("connected_body") and not tuple(c["connected_body"]) in by_key:
                     diagnostics["unresolved_hinge_target"]+=1
+            elif typ=="Camera":
+                item.update({k:c.get(k) for k in ("orthographic","orthographic_size","near_clip","far_clip","depth","clear_flags","background_color","culling_mask","viewport_rect")})
+            elif typ=="Canvas":
+                item.update({k:c.get(k) for k in ("render_mode","pixel_perfect","plane_distance","sorting_layer_id","sorting_order","target_display")})
+            elif typ=="CanvasRenderer":
+                item.update(cull_transparent_mesh=c.get("cull_transparent_mesh"))
             comps.append(item)
         parent=go.get("parent_game_object")
         if parent is None: roots.append(key)
