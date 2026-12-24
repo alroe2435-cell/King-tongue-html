@@ -177,9 +177,10 @@ jobs:
 
           data_file = next(Path("apk-root").rglob("data.unity3d"))
           env = UnityPy.load(str(data_file))
-          wanted = {"GameObject", "Transform", "RectTransform", "SpriteRenderer",
-                    "Animator", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D",
-                    "HingeJoint2D", "Camera", "Canvas", "AudioSource"}
+          wanted = {"GameObject", "Transform", "RectTransform", "SpriteRenderer", "Sprite",
+                    "Animator", "AnimationClip", "AnimatorController", "AnimatorOverrideController",
+                    "RuntimeAnimatorController", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D",
+                    "HingeJoint2D", "Camera", "Canvas", "AudioSource", "Texture2D"}
           objects = {}
           errors = []
           def object_key(obj):
@@ -263,6 +264,27 @@ jobs:
                                  anchor=vec(getattr(d, "m_Anchor", None)),
                                  connected_anchor=vec(getattr(d, "m_ConnectedAnchor", None)),
                                  use_limits=getattr(d, "m_UseLimits", None))
+                  elif typ == "Sprite":
+                      rd = getattr(d, "m_RD", None)
+                      rec.update(name=getattr(d, "m_Name", ""),
+                                 texture=ptr_key(getattr(rd, "texture", None)) if rd else None,
+                                 rect=vec(getattr(d, "m_Rect", None)),
+                                 pivot=vec(getattr(d, "m_Pivot", None)),
+                                 border=vec(getattr(d, "m_Border", None)),
+                                 pixels_per_unit=getattr(d, "m_PixelsToUnits", None))
+                  elif typ == "Animator":
+                      rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
+                                 controller=ptr_key(getattr(d, "m_Controller", None)),
+                                 avatar=ptr_key(getattr(d, "m_Avatar", None)),
+                                 apply_root_motion=getattr(d, "m_ApplyRootMotion", None),
+                                 update_mode=getattr(d, "m_UpdateMode", None),
+                                 culling_mode=getattr(d, "m_CullingMode", None))
+                  elif typ == "Texture2D":
+                      rec.update(name=getattr(d, "m_Name", ""),
+                                 width=getattr(d, "m_Width", None),
+                                 height=getattr(d, "m_Height", None))
+                  elif typ in {"AnimationClip", "AnimatorController", "AnimatorOverrideController", "RuntimeAnimatorController"}:
+                      rec.update(name=getattr(d, "m_Name", ""))
                   else:
                       rec["game_object"] = ptr_key(getattr(d, "m_GameObject", None))
                       rec["name"] = getattr(d, "m_Name", "")
@@ -275,6 +297,38 @@ jobs:
           for go in game_objects:
               go["component_details"] = [by_id[c] for c in go.get("components", []) if c in by_id]
               go["transform"] = next((v for v in go["component_details"] if v["type"] in {"Transform","RectTransform"}), None)
+          # Resolve Transform parent/child pointers to their owning GameObjects.
+          component_owner = {}
+          for go in game_objects:
+              for component in go["component_details"]:
+                  component_owner[(go["serialized_file_key"], component["path_id"])] = go
+          for go in game_objects:
+              transform = go.get("transform")
+              if not transform:
+                  go["parent_game_object"] = None
+                  go["child_game_objects"] = []
+                  continue
+              parent_key = tuple(transform["parent"]) if transform.get("parent") else None
+              parent_go = component_owner.get(parent_key) if parent_key else None
+              go["parent_game_object"] = ({"path_id": parent_go["path_id"], "name": parent_go["name"]}
+                                          if parent_go else None)
+              children = []
+              for child_key in transform.get("children", []):
+                  child_go = component_owner.get(tuple(child_key))
+                  if child_go:
+                      children.append({"path_id": child_go["path_id"], "name": child_go["name"]})
+              go["child_game_objects"] = children
+          # Resolve sprite and animator references to named serialized assets.
+          for go in game_objects:
+              for component in go["component_details"]:
+                  if component["type"] == "SpriteRenderer" and component.get("sprite"):
+                      sprite = by_id.get(tuple(component["sprite"]))
+                      component["sprite_asset"] = ({"path_id": sprite["path_id"], "name": sprite.get("name", "")}
+                                                    if sprite else None)
+                  if component["type"] == "Animator" and component.get("controller"):
+                      controller = by_id.get(tuple(component["controller"]))
+                      component["controller_asset"] = ({"type": controller["type"], "path_id": controller["path_id"], "name": controller.get("name", "")}
+                                                        if controller else None)
           Path("diagnostics/unity-pointer-debug.json").write_text(json.dumps(pointer_debug, indent=2), encoding="utf-8")
           result = {"source": str(data_file), "mapped_component_count": len(objects),
                     "game_object_count": len(game_objects), "objects": list(objects.values()),
