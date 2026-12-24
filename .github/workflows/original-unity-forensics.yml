@@ -271,6 +271,14 @@ jobs:
                                  local_position=vec(getattr(d, "m_LocalPosition", None)),
                                  local_scale=vec(getattr(d, "m_LocalScale", None)),
                                  local_rotation=vec(getattr(d, "m_LocalRotation", None)))
+                      if typ == "RectTransform":
+                          rec.update(anchor_min=vec(getattr(d, "m_AnchorMin", None)),
+                                     anchor_max=vec(getattr(d, "m_AnchorMax", None)),
+                                     anchored_position=vec(getattr(d, "m_AnchoredPosition", None)),
+                                     size_delta=vec(getattr(d, "m_SizeDelta", None)),
+                                     pivot=vec(getattr(d, "m_Pivot", None)),
+                                     offset_min=vec(getattr(d, "m_OffsetMin", None)),
+                                     offset_max=vec(getattr(d, "m_OffsetMax", None)))
                   elif typ == "SpriteRenderer":
                       rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
                                  sprite=ptr_key(getattr(d, "m_Sprite", None)),
