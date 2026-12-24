@@ -368,7 +368,7 @@ jobs:
                                  depth=getattr(d, "m_Depth", None),
                                  clear_flags=getattr(d, "m_ClearFlags", None),
                                  background_color=vec(getattr(d, "m_BackGroundColor", None)),
-                                 culling_mask=getattr(d, "m_CullingMask", None),
+                                 culling_mask=str(getattr(d, "m_CullingMask", None)),
                                  viewport_rect=vec(getattr(d, "m_NormalizedViewPortRect", None)))
                   elif typ == "Canvas":
                       rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
