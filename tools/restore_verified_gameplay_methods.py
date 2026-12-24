@@ -40,6 +40,7 @@ METHODS = [
     ("Mob", "Unfreeze", ""),
     ("Shoot", "FirstPoint", ""),
     ("Player", "StartBall", ""),
+    ("Player", "FootStep", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
@@ -208,6 +209,24 @@ MANUAL_NATIVE_RESTORATIONS = {
         },
         "dump_fragments": [
             "public const Sounds ktTransform = 47;",
+        ],
+    },
+    ("Player", "FootStep"): {
+        "body": """
+        Transform playerTransform = base.transform;
+        FMODUtils.Play(Sounds.ktHitWall, update3DAttributes: false, playerTransform);
+    """,
+        "source_fragments": [
+            "FMODUtils.Play(Sounds.ktHitWall, update3DAttributes: false, transform)",
+        ],
+        "native_fragments": [
+            "FUN_019d4dcc",
+            "FUN_009c9b24",
+            "0x30",
+        ],
+        "field_offsets": {},
+        "dump_fragments": [
+            "public const Sounds ktHitWall = 48;",
         ],
     },
 }
