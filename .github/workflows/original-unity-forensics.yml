@@ -68,7 +68,7 @@ jobs:
             tools/restore_verified_gameplay_methods.py \
             tools/validate_unity_reconstruction_project.py \
             tests/test_dynamic_gameplay_restore.py
-          python3 -m unittest tests.test_dynamic_gameplay_restore
+          python3 -m unittest discover -s tests -p 'test_dynamic_gameplay_restore.py'
 
       - name: Download and verify the exact original release
         env:
