@@ -55,6 +55,7 @@ def main():
         "menu-runtime-restoration.json": "MenuRuntimeRestoration.json",
         "fmod-bank-inventory.json": "FMODBankInventory.json",
         "fmod-bank-strings.txt": "FMODBankStrings.txt",
+        "verified-gameplay-restoration.json": "VerifiedGameplayMethodRestoration.json",
     }
     for source_name, target_name in diagnostics_to_copy.items():
         source_path = Path("diagnostics") / source_name
@@ -66,6 +67,9 @@ def main():
     animation_count = count_files(assets, ".anim")
     controller_count = count_files(assets, ".controller")
     script_count = count_files(assets / "Scripts", ".cs")
+    restoration_path = Path("diagnostics/verified-gameplay-restoration.json")
+    restoration = json.loads(restoration_path.read_text(encoding="utf-8")) if restoration_path.is_file() else {}
+    restored_method_count = int(restoration.get("restored_or_already_present_count", 0))
     status = {
         "format": "king-tongue-assetripper-primary-unity-project-v1",
         "source": str(SOURCE),
@@ -75,14 +79,15 @@ def main():
         "animation_clip_count": animation_count,
         "animator_controller_count": controller_count,
         "script_count": script_count,
+        "verified_gameplay_methods_restored": restored_method_count,
         "main_menu_fields_restored": (Path("diagnostics/main-menu-serialized-fields.json").is_file()),
         "main_menu_runtime_patched": (Path("diagnostics/menu-runtime-restoration.json").is_file()),
         "unitypy_backup_preserved": BACKUP.is_dir(),
         "playable": False,
         "blocker": (
-            "Original IL2CPP MonoBehaviour method bodies and serialized component values "
-            "are not yet restored. The AssetRipper C# files provide recovered class and "
-            "field metadata, but empty method stubs are not treated as working gameplay."
+            f"{restored_method_count} evidence-gated gameplay method bodies have been restored. "
+            "Most original IL2CPP gameplay methods, Unity runtime integrations, and serialized "
+            "component links still require recovery and runtime validation; this project is not playable yet."
         ),
     }
     (metadata / "PrimaryProjectStatus.json").write_text(
@@ -96,6 +101,7 @@ def main():
         f"- Original animation clips: {animation_count}\n"
         f"- Original Animator Controllers: {controller_count}\n"
         f"- Recovered C# script files: {script_count}\n"
+        f"- Evidence-verified gameplay methods restored: {restored_method_count}\n"
         "- Playable: **No — gameplay restoration is still in progress.**\n\n"
         f"{status['blocker']}\n\n"
         "This project uses AssetRipper's original scene, prefab, sprite, animation, and "
