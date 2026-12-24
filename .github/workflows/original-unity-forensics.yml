@@ -43,6 +43,7 @@ jobs:
             tools/promote_assetripper_project.py \
             tools/restore_main_menu_serialized_fields.py \
             tools/patch_assetripper_menu_runtime.py \
+            tools/scan_fmod_bank_strings.py \
             tools/build_scene_reconstruction.py \
             tools/audit_decompiled_gameplay.py \
             tools/generate_unity_reconstruction_project.py \
@@ -889,6 +890,16 @@ jobs:
             echo "animations=$(find "$PROJECT_ROOT/Assets" -type f -name '*.anim' | wc -l)"
           } > diagnostics/assetripper/status.txt
           cat diagnostics/assetripper/status.txt
+
+      - name: Preserve original FMOD StreamingAssets and inspect bank identifiers
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -d apk-root ] && [ -d diagnostics/assetripper-export/ExportedProject ]; then
+            python3 tools/scan_fmod_bank_strings.py
+          else
+            echo "Original FMOD bank extraction prerequisites unavailable; skipped." | tee diagnostics/fmod-bank-scan-status.txt
+          fi
 
       - name: Restore known original Main menu component references
         if: always()
