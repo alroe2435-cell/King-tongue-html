@@ -1,0 +1,136 @@
+name: King Tongue - AssetRipper full project recovery
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/assetripper-recovery.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RELEASE_TAG: Fun
+      ASSET_NAME: king-tongue-1-2-4.1.zip
+      EXPECTED_SHA256: 7036ccb8551cb808259f4036cb95316360306d3e2779126ba0bae2df456bde0f
+      ASSETRIPPER_VERSION: 2.0.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and verify the exact original release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p source unpacked apk-root diagnostics tools/assetripper
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET_NAME" --dir source
+          echo "$EXPECTED_SHA256  source/$ASSET_NAME" | sha256sum --check -
+          unzip -q "source/$ASSET_NAME" -d unpacked
+          APK="$(find unpacked -type f -name '*.apk' -print -quit || true)"
+          if [ -n "$APK" ]; then
+            unzip -q "$APK" -d apk-root
+            echo "ORIGINAL_APK=$PWD/$APK" >> "$GITHUB_ENV"
+          else
+            cp -a unpacked/. apk-root/
+            echo "ORIGINAL_APK=" >> "$GITHUB_ENV"
+          fi
+          test -n "$(find apk-root -type f -name 'data.unity3d' -print -quit)"
+
+      - name: Download AssetRipper release
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://github.com/AssetRipper/AssetRipper/releases/download/$ASSETRIPPER_VERSION/AssetRipper_linux_x64.tar.xz" \
+            -o tools/assetripper/AssetRipper_linux_x64.tar.xz
+          tar -xJf tools/assetripper/AssetRipper_linux_x64.tar.xz -C tools/assetripper
+          ASSETRIPPER_BIN="$(find tools/assetripper -type f -name 'AssetRipper*' -perm /111 | head -n 1)"
+          if [ -z "$ASSETRIPPER_BIN" ]; then
+            find tools/assetripper -maxdepth 3 -type f -printf '%p %s bytes\\n'
+            echo "AssetRipper executable was not found in the official Linux archive."
+            exit 1
+          fi
+          echo "ASSETRIPPER_BIN=$PWD/$ASSETRIPPER_BIN" >> "$GITHUB_ENV"
+
+      - name: Load original APK and export a complete Unity project
+        run: |
+          set -euo pipefail
+          mkdir -p diagnostics/assetripper-export
+          "$ASSETRIPPER_BIN" --headless --port 8080 --log true \
+            --log-path "$PWD/diagnostics/assetripper.log" \
+            > diagnostics/assetripper-console.log 2>&1 &
+          ASSETRIPPER_PID=$!
+          echo "$ASSETRIPPER_PID" > diagnostics/assetripper.pid
+          cleanup() { kill "$ASSETRIPPER_PID" 2>/dev/null || true; }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:8080/ >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" -eq 1
+
+          if [ -n "$ORIGINAL_APK" ]; then
+            INPUT_PATH="$ORIGINAL_APK"
+            LOAD_ENDPOINT="LoadFile"
+          else
+            INPUT_PATH="$PWD/apk-root/assets/bin/Data/data.unity3d"
+            LOAD_ENDPOINT="LoadFile"
+          fi
+          curl --fail --silent --show-error --max-time 3600 \
+            -X POST --data-urlencode "Path=$INPUT_PATH" \
+            "http://127.0.0.1:8080/$LOAD_ENDPOINT" \
+            -o diagnostics/assetripper-load-response.txt
+
+          curl --fail --silent --show-error --max-time 3600 \
+            -X POST --data-urlencode "Path=$PWD/diagnostics/assetripper-export" \
+            --data-urlencode "CreateSubfolder=false" \
+            http://127.0.0.1:8080/Export/UnityProject \
+            -o diagnostics/assetripper-export-response.txt
+
+          PROJECT_VERSION="$(find diagnostics/assetripper-export -type f -path '*/ProjectSettings/ProjectVersion.txt' -print -quit)"
+          if [ -z "$PROJECT_VERSION" ]; then
+            echo "AssetRipper did not create a Unity Editor project."
+            tail -n 160 diagnostics/assetripper.log || true
+            tail -n 160 diagnostics/assetripper-console.log || true
+            exit 1
+          fi
+          PROJECT_ROOT="$(dirname "$(dirname "$PROJECT_VERSION")")"
+          SCENE_COUNT="$(find "$PROJECT_ROOT/Assets" -type f -name '*.unity' | wc -l)"
+          PREFAB_COUNT="$(find "$PROJECT_ROOT/Assets" -type f -name '*.prefab' | wc -l)"
+          SCRIPT_COUNT="$(find "$PROJECT_ROOT/Assets" -type f -name '*.cs' | wc -l)"
+          ANIMATION_COUNT="$(find "$PROJECT_ROOT/Assets" -type f -name '*.anim' | wc -l)"
+          cat > diagnostics/assetripper-report.md <<EOF
+          # AssetRipper original Unity project recovery
+
+          - AssetRipper version: $ASSETRIPPER_VERSION
+          - Input: verified original King Tongue release
+          - Unity project: $PROJECT_ROOT
+          - Unity version file: $PROJECT_VERSION
+          - Scenes: $SCENE_COUNT
+          - Prefabs: $PREFAB_COUNT
+          - C# files: $SCRIPT_COUNT
+          - Animation clips: $ANIMATION_COUNT
+
+          This is an independent extraction for comparison with the conservative UnityPy reconstruction.
+          The export is not considered playable until original gameplay scripts, serialized fields, and scene entry points are verified.
+          EOF
+          cat diagnostics/assetripper-report.md
+
+      - name: Upload independent AssetRipper export
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-tongue-assetripper-original-unity-project
+          path: |
+            diagnostics/assetripper-export
+            diagnostics/assetripper-report.md
+            diagnostics/assetripper.log
+            diagnostics/assetripper-console.log
+          if-no-files-found: error
