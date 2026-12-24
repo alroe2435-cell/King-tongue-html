@@ -1,0 +1,62 @@
+name: King Tongue - genuine Unity WebGL build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  webgl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for a real Unity Editor project
+        id: readiness
+        run: |
+          set -euo pipefail
+          python3 tools/check_webgl_readiness.py
+          if [ ! -f diagnostics/webgl-readiness.json ]; then
+            echo "Readiness report was not created."
+            exit 1
+          fi
+          STATUS="$(python3 -c 'import json; print(json.load(open("diagnostics/webgl-readiness.json"))["status"])')"
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          if [ "$STATUS" != "ready_for_unity_builder" ]; then
+            echo "::notice::No original/reconstructed Unity Editor project is available. No placeholder WASM will be generated."
+          fi
+
+      - name: Build WebGL with Unity
+        if: steps.readiness.outputs.status == 'ready_for_unity_builder'
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: UnityProject
+          targetPlatform: WebGL
+          buildName: KingTongue
+          buildsPath: build
+          allowDirtyBuild: true
+
+      - name: Verify real WebGL output
+        if: steps.readiness.outputs.status == 'ready_for_unity_builder'
+        run: |
+          set -euo pipefail
+          test -n "$(find build -type f -name '*.wasm' -print -quit)"
+          test -n "$(find build -type f -name '*.loader.js' -print -quit)"
+          test -n "$(find build -type f -name '*.data' -print -quit)"
+          echo "Verified Unity WebGL WASM, loader and data payload."
+
+      - name: Upload readiness report or WebGL build
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-tongue-webgl-readiness
+          path: |
+            diagnostics/webgl-readiness.json
+            diagnostics/webgl-readiness.md
+            build
+          if-no-files-found: warn
