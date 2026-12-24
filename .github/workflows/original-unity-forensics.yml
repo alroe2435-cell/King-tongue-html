@@ -13,6 +13,8 @@ on:
       - "tools/disassemble_gameplay_methods.py"
       - "tools/check_webgl_readiness.py"
       - "tools/build_wasm_recovery_manifest.py"
+      - "wasm/test_recovered_core.js"
+      - "wasm/recovered_core.cpp"
       - "tools/ghidra-scripts/DecompileGameplay.py"
       - "tools/validate_unity_reconstruction_project.py"
 
@@ -806,6 +808,49 @@ jobs:
           python3 tools/build_wasm_recovery_manifest.py
           test -s diagnostics/wasm-recovery/wasm-recovery-manifest.json
           test -s diagnostics/wasm-recovery/wasm-recovery-manifest.md
+
+      - name: Compile and test evidence-backed gameplay primitives as WebAssembly
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' > "$RUNNER_TEMP/wasm-evidence-gate.txt"
+          import json
+          from pathlib import Path
+          p = Path("diagnostics/wasm-recovery/wasm-recovery-manifest.json")
+          data = json.loads(p.read_text()) if p.is_file() else {}
+          required = {
+              ("Player", "public void AllowLastPunch() { }"),
+              ("Camera2D", "public void SetOrthoSize(float size) { }"),
+          }
+          rows = {(x.get("class"), x.get("method")): x for x in data.get("functions", [])}
+          ready = all(
+              key in rows
+              and rows[key].get("native_bytes_verified") is True
+              and rows[key].get("recovered_native_pseudocode") is True
+              and rows[key].get("decompiled_csharp_file_present") is True
+              for key in required
+          )
+          print("ready" if ready else "skip")
+          PY
+          if ! grep -qx ready "$RUNNER_TEMP/wasm-evidence-gate.txt"; then
+            echo "Skipped WASM compilation: required original-method evidence did not pass all gates." | tee diagnostics/wasm-recovery/wasm-build-status.txt
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y emscripten nodejs
+          emcc --version
+          mkdir -p diagnostics/wasm-recovery
+          emcc wasm/recovered_core.cpp -O2 -std=c++17 \
+            -s MODULARIZE=1 \
+            -s EXPORT_NAME=createKingTongueCore \
+            -s ENVIRONMENT=node \
+            -s EXPORTED_FUNCTIONS='["_kt_player_allow_last_punch","_kt_camera2d_orthographic_size","_malloc","_free"]' \
+            -s EXPORTED_RUNTIME_METHODS='["cwrap"]' \
+            -o diagnostics/wasm-recovery/king_tongue_recovered_core.js
+          node --check wasm/test_recovered_core.js
+          node wasm/test_recovered_core.js
+          test -s diagnostics/wasm-recovery/king_tongue_recovered_core.wasm
+          echo "status=success" | tee diagnostics/wasm-recovery/wasm-build-status.txt
 
       - name: Remove temporary forensic APK container
         if: always()
