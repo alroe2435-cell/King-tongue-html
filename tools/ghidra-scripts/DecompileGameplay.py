@@ -6,6 +6,7 @@
 import json
 import os
 import re
+from jarray import array as jarray_array
 from ghidra.app.decompiler import DecompInterface
 from ghidra.util.task import ConsoleTaskMonitor
 from ghidra.program.model.address import AddressSet
@@ -38,19 +39,54 @@ function_manager = currentProgram.getFunctionManager()
 prepared = []
 records = []
 
-# Pass 1: create every selected function using the independently verified
-# next-method RVA boundaries. Do not open DecompInterface until all DB edits
-# are complete, otherwise the decompiler process may retain stale function
-# bodies from the pre-adjustment auto-analysis snapshot.
+def original_instruction_bytes(row, minimum=16):
+    text = str(row.get("disassembly", "") or "")
+    result = []
+    for match in re.finditer(r"^\\s*[0-9a-fA-F]+:\\s+([0-9a-fA-F]{8})\\s+", text, re.MULTILINE):
+        word = match.group(1)
+        result.extend([int(word[index:index + 2], 16) for index in (6, 4, 2, 0)])
+        if len(result) >= minimum:
+            break
+    return result[:minimum]
+
+
+def locate_original_code(row):
+    raw = original_instruction_bytes(row)
+    if len(raw) < 8:
+        return None, "insufficient_objdump_bytes"
+    signed = [value if value < 128 else value - 256 for value in raw]
+    pattern = jarray_array(signed, 'b')
+    memory = currentProgram.getMemory()
+    matches = []
+    for block in memory.getBlocks():
+        if not block.isInitialized() or not block.isExecute():
+            continue
+        found = memory.findBytes(block.getStart(), block.getEnd(),
+                                 pattern, None, True, monitor)
+        if found is not None:
+            matches.append((found, block.getName()))
+    if len(matches) == 1:
+        return matches[0][0], matches[0][1]
+    if len(matches) > 1:
+        return None, "ambiguous_byte_pattern:" + ",".join(str(item[0]) for item in matches[:8])
+    return None, "original_bytes_not_found_in_executable_memory"
+
+
+# Pass 1: locate each method by its exact original ARM64 instruction bytes,
+# rather than assuming objdump RVAs equal Ghidra's loaded memory addresses.
 for row in methods:
     rva_text = str(row.get("rva", "0"))
     class_name = str(row.get("class", "Unknown"))
     signature = str(row.get("signature", "method"))
     try:
-        address = toAddr(int(rva_text, 16))
+        address, address_source = locate_original_code(row)
+        if address is None:
+            records.append({"class": class_name, "signature": signature, "rva": rva_text,
+                            "status": "original_bytes_not_located", "address_diagnostic": address_source})
+            continue
     except Exception as exc:
         records.append({"class": class_name, "signature": signature, "rva": rva_text,
-                        "status": "invalid_rva", "error": str(exc)})
+                        "status": "byte_location_error", "error": str(exc)[:1000]})
         continue
 
     safe_name = re.sub(r"[^A-Za-z0-9_]+", "_", class_name + "_" + signature).strip("_")
@@ -84,6 +120,7 @@ for row in methods:
             "signature": signature,
             "rva": rva_text,
             "address": address,
+            "address_source": address_source,
             "function": function,
             "byte_span": byte_span,
             "safe_name": safe_name
@@ -198,7 +235,7 @@ for item in prepared:
 decompiler.dispose()
 
 summary = {
-    "format": "king-tongue-ghidra-gameplay-decompilation-v5-byte-address-crosscheck",
+    "format": "king-tongue-ghidra-gameplay-decompilation-v6-exact-byte-location",
     "program": currentProgram.getName(),
     "selected_method_count": len(methods),
     "prepared_function_count": len(prepared),
