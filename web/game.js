@@ -47,18 +47,37 @@ function shootAt(x,y){
   if(player.rope){player.rope=null;player.shoot=null;return;}
   let target=null, best=Infinity;
   for(const a of anchors){const d=Math.hypot(a.x-x,a.y-y);if(d<best&&d<125){best=d;target=a;}}
-  for(const en of enemies){if(!en.alive)continue;const d=Math.hypot(en.x-x,en.y-en.y+en.y-player.y);if(d<best&&d<105){best=d;target=en;}}
+  for(const en of enemies){if(!en.alive)continue;const d=Math.hypot(en.x-x,en.y-y);if(d<best&&d<105){best=d;target=en;}}
   const end=target?{x:target.x,y:target.y}: {x:Math.max(player.x+70,Math.min(player.x+420,x)),y:Math.max(55,Math.min(390,y))};
   player.rope={x:end.x,y:end.y,len:Math.max(75,Math.hypot(end.x-player.x,end.y-player.y)),target};
   player.shoot=null;
 }
+let activePointer=null;
+function setTouchControl(p,down){
+  const x=(p.x-offsetX)/scale, y=(p.y-offsetY)/scale;
+  if(y>H-112){
+    if(x<150)input.left=down;
+    else if(x<300)input.right=down;
+    else if(x>W-155)input.jump=down;
+    return true;
+  }
+  return false;
+}
 canvas.addEventListener("pointerdown",e=>{
-  e.preventDefault();const p=screenPoint(e);
+  e.preventDefault();const p=screenPoint(e);activePointer=e.pointerId;
+  canvas.setPointerCapture(e.pointerId);
   if(world.mode!=="play"){start();return;}
-  const wp=worldPoint(p.x,p.y);
-  if(p.y>H*scale+offsetY-105){return;}
-  shootAt(wp.x,wp.y);
+  if(setTouchControl(p,true))return;
+  const wp=worldPoint(p.x,p.y);shootAt(wp.x,wp.y);
 });
+canvas.addEventListener("pointermove",e=>{
+  if(activePointer!==e.pointerId||world.mode!=="play")return;
+  setTouchControl(screenPoint(e),true);
+});
+function clearTouch(){input.left=false;input.right=false;input.jump=false;activePointer=null;}
+canvas.addEventListener("pointerup",e=>{if(activePointer===e.pointerId)clearTouch();});
+canvas.addEventListener("pointercancel",clearTouch);
+window.addEventListener("blur",clearTouch);
 function key(e,on){const k=e.key.toLowerCase();if(["arrowleft","a"].includes(k))input.left=on;if(["arrowright","d"].includes(k))input.right=on;if([" ","arrowup","w"].includes(k))input.jump=on;if(k==="enter"&&on&&world.mode!=="play")start();if(k===" "||k.startsWith("arrow"))e.preventDefault();}
 window.addEventListener("keydown",e=>key(e,true));window.addEventListener("keyup",e=>key(e,false));
 function bindButton(id,prop){const el=document.getElementById(id);if(!el)return;el.addEventListener("pointerdown",e=>{e.preventDefault();input[prop]=true;el.setPointerCapture(e.pointerId);});for(const ev of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(ev,()=>input[prop]=false);}
@@ -111,6 +130,11 @@ function draw(){
   for(const p of particles){ctx.globalAlpha=clamp(p.life/.7,0,1);ctx.fillStyle="#fde68a";ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();ctx.globalAlpha=1;}
   if(!(player.invuln>0&&Math.floor(world.time*15)%2===0)){const key=assets.hero?"hero":"heroCard";if(!drawImage(key,player.x-35,player.y-39,70,78,player.face<0)){ctx.fillStyle="#fb7185";ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,7);ctx.fill();}}
   ctx.restore();
+  // Mobile controls
+  ctx.globalAlpha=.72;
+  const controls=[{x:24,label:"◀"},{x:112,label:"▶"},{x:W-104,label:"JUMP"}];
+  for(const c of controls){ctx.fillStyle="#0b1224";roundRect(c.x,H-91,c.label==="JUMP"?82:76,68,18);ctx.fill();ctx.strokeStyle="#93c5fd";ctx.lineWidth=2;ctx.stroke();ctx.fillStyle="#fff";ctx.font=c.label==="JUMP"?"bold 13px system-ui":"bold 30px system-ui";ctx.textAlign="center";ctx.fillText(c.label,c.x+(c.label==="JUMP"?41:38),H-48);}
+  ctx.textAlign="left";ctx.globalAlpha=1;
   // HUD
   ctx.fillStyle="#0b1224cc";roundRect(18,16,245,54,13);ctx.fill();ctx.strokeStyle="#64748b";ctx.stroke();
   ctx.fillStyle="#fff";ctx.font="bold 18px system-ui";ctx.fillText("KING TONGUE",32,39);ctx.font="13px system-ui";ctx.fillStyle="#fde68a";ctx.fillText("SCORE "+world.score+"   LIVES "+ "♥".repeat(Math.max(0,world.lives)),32,58);
