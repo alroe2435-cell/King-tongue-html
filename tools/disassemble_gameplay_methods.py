@@ -95,9 +95,14 @@ def main():
                 stderr=subprocess.STDOUT, check=False,
             )
             disassembly = process.stdout
-            instruction_count = len(re.findall(
-                r"^\s*[0-9a-f]+:\s+[0-9a-f]{8}\s+", disassembly, re.M
-            ))
+            # GNU objdump may emit variable-width addresses. Count the
+            # fixed-width ARM64 opcode column rather than assuming 8-digit RVAs.
+            instruction_rows = re.findall(
+                r"^\s*[0-9a-f]{6,16}:\s*[0-9a-f]{8}\s+\S+",
+                disassembly,
+                re.M | re.I,
+            )
+            instruction_count = len(instruction_rows)
             rows.append({
                 **item,
                 "start": hex(start),
