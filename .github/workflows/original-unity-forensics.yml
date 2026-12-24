@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: king-tongue-original-forensics-ghidra-v2
+  group: king-tongue-original-forensics-ghidra-v3
   cancel-in-progress: false
 
 jobs:
