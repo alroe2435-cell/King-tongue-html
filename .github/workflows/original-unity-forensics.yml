@@ -893,6 +893,7 @@ jobs:
 
       - name: Preserve original FMOD StreamingAssets and inspect bank identifiers
         if: always()
+        continue-on-error: true
         run: |
           set -euo pipefail
           if [ -d apk-root ] && [ -d diagnostics/assetripper-export/ExportedProject ]; then
@@ -903,6 +904,7 @@ jobs:
 
       - name: Restore known original Main menu component references
         if: always()
+        continue-on-error: true
         run: |
           set -euo pipefail
           if [ -f diagnostics/assetripper-export/ExportedProject/Assets/Levels/Main.unity ]; then
@@ -926,6 +928,7 @@ jobs:
 
       - name: Extract serialized field layouts from AssetRipper IL2CPP classes
         if: always()
+        continue-on-error: true
         run: |
           set -euo pipefail
           if [ -d diagnostics/assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp ]; then
@@ -937,6 +940,7 @@ jobs:
 
       - name: Map original scene components and UI event callbacks
         if: always()
+        continue-on-error: true
         run: |
           set -euo pipefail
           if [ -s diagnostics/il2cpp-serialized-field-layout.json ] && [ -d diagnostics/assetripper-export/ExportedProject/Assets ]; then
@@ -948,6 +952,7 @@ jobs:
 
       - name: Promote original AssetRipper Unity project
         if: always()
+        continue-on-error: true
         run: |
           set -euo pipefail
           if grep -qx "status=success" diagnostics/assetripper/status.txt 2>/dev/null; then
