@@ -149,7 +149,7 @@ def main():
                 if typ=="SpriteRenderer":
                     sprite=c.get("sprite") or {}; file=Path(sprite.get("exported_file","")).name
                     sg=sprite_guids.get(file)
-                    if not sg: missing_sprites+=1
+                    if sprite and sprite.get("exported_file") and not sg: missing_sprites+=1
                     color=c.get("color") or {"r":1,"g":1,"b":1,"a":1}
                     body += ["m_CastShadows: 0","m_ReceiveShadows: 0","m_DynamicOccludee: 1",
                         "m_StaticShadowCaster: 0","m_MotionVectors: 1","m_LightProbeUsage: 1",
