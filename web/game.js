@@ -15,12 +15,15 @@ function resize(){
 }
 window.addEventListener("resize",resize);resize();
 const assets={};
-function loadSpriteId(key,id){const im=new Image();assets[key]=im;return fetch("./assets/asset-index.json").then(r=>{if(!r.ok)throw new Error("Sprite index unavailable");return r.json();}).then(index=>{const file=index.sprites[String(id)];if(!file)throw new Error("Missing sprite ID "+id);im.src="./assets/"+file;}).catch(err=>console.error("Asset load:",err));}
+const spriteIndex=fetch("./assets/asset-index.json").then(r=>{if(!r.ok)throw new Error("Sprite index unavailable");return r.json();});
+function loadSpriteName(key,name,last=true){const im=new Image();assets[key]=im;return spriteIndex.then(index=>{const found=index.sprite_names[name];const file=Array.isArray(found)?found[last?found.length-1:0]:found;if(!file)throw new Error("Missing sprite "+name);im.src="./assets/"+file;}).catch(err=>console.error("Asset load:",err));}
 Promise.all([
-  loadSpriteId("hero",282),loadSpriteId("heroCard",327),
-  loadSpriteId("enemy",345),loadSpriteId("enemy2",480),
-  loadSpriteId("coin",363),loadSpriteId("block",982),
-  loadSpriteId("spark",426)
+  loadSpriteName("heroIdle","kt"),loadSpriteName("heroShoot","kt_shoot"),
+  loadSpriteName("heroKick","kt_kick"),loadSpriteName("heroPunch","kt_punch"),
+  loadSpriteName("heroDeath","kt_death"),loadSpriteName("heroTracted","kt_tracted"),
+  loadSpriteName("logo","Logo"),loadSpriteName("enemy","banatak03"),
+  loadSpriteName("coin","banana"),loadSpriteName("tongue","tongue"),
+  loadSpriteName("background","background_0")
 ]);
 const input={left:false,right:false,jump:false};
 const world={gravity:1450,ground:472,camX:0,score:0,lives:3,level:1,mode:"title",time:0,shake:0};
@@ -127,7 +130,7 @@ function draw(){
   for(const c of coins){if(c.taken)continue;ctx.save();ctx.translate(c.x,c.y);ctx.rotate(Math.sin(world.time*5+c.x)*.15);drawImage("coin",-18,-18,36,36);ctx.restore();}
   for(const en of enemies){if(!en.alive)continue;const key=en.type?"enemy2":"enemy";if(!drawImage(key,en.x-34,en.y-36,68,72)) {ctx.fillStyle="#facc15";ctx.beginPath();ctx.arc(en.x,en.y,25,0,7);ctx.fill();}}
   for(const p of particles){ctx.globalAlpha=clamp(p.life/.7,0,1);ctx.fillStyle="#fde68a";ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();ctx.globalAlpha=1;}
-  if(!(player.invuln>0&&Math.floor(world.time*15)%2===0)){const key=assets.hero?"hero":"heroCard";if(!drawImage(key,player.x-35,player.y-39,70,78,player.face<0)){ctx.fillStyle="#fb7185";ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,7);ctx.fill();}}
+  if(!(player.invuln>0&&Math.floor(world.time*15)%2===0)){const key=player.invuln>0&&world.lives<=0?"heroDeath":player.rope?"heroShoot":Math.abs(player.vx)>180?"heroKick":"heroIdle";if(!drawImage(key,player.x-38,player.y-42,76,84,player.face<0)){ctx.fillStyle="#fb7185";ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,7);ctx.fill();}}
   ctx.restore();
   // Mobile controls
   ctx.globalAlpha=.72;
@@ -140,7 +143,7 @@ function draw(){
   ctx.fillStyle="#dbeafe";ctx.font="bold 15px system-ui";ctx.textAlign="right";ctx.fillText("WORLD "+world.level, W-24,34);ctx.textAlign="left";
   if(world.mode==="title"||world.mode==="over"){
     ctx.fillStyle="#070d1dcc";ctx.fillRect(0,0,W,H);ctx.textAlign="center";
-    if(world.mode==="title"){drawImage("heroCard",W/2-100,95,200,195);ctx.fillStyle="#facc15";ctx.font="900 54px system-ui";ctx.fillText("KING TONGUE",W/2,340);ctx.fillStyle="#fff";ctx.font="18px system-ui";ctx.fillText("Swing. Launch. Smash.",W/2,374);ctx.fillStyle="#86efac";ctx.font="bold 20px system-ui";ctx.fillText("TAP TO START",W/2,435);}
+    if(world.mode==="title"){drawImage("logo",W/2-210,90,420,150);drawImage("heroIdle",W/2-60,235,120,132);ctx.fillStyle="#facc15";ctx.font="900 44px system-ui";ctx.fillText("BROWSER PORT",W/2,395);ctx.fillStyle="#fff";ctx.font="18px system-ui";ctx.fillText("Swing. Launch. Smash.",W/2,374);ctx.fillStyle="#86efac";ctx.font="bold 20px system-ui";ctx.fillText("TAP TO START",W/2,435);}
     else{ctx.fillStyle="#fb7185";ctx.font="900 48px system-ui";ctx.fillText("GAME OVER",W/2,250);ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText("Score: "+world.score,W/2,292);ctx.fillStyle="#86efac";ctx.fillText("TAP TO TRY AGAIN",W/2,350);}
     ctx.textAlign="left";
   }
