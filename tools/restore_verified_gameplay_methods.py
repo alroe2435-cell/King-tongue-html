@@ -39,6 +39,7 @@ METHODS = [
     ("Mob", "Freeze", ""),
     ("Mob", "Unfreeze", ""),
     ("Shoot", "FirstPoint", ""),
+    ("Player", "StartBall", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
@@ -180,6 +181,35 @@ MANUAL_NATIVE_RESTORATIONS = {
             },
         },
     },
+    ("Player", "StartBall"): {
+        "body": """
+        if (!ball)
+        {
+            Transform playerTransform = base.transform;
+            FMODUtils.Play(Sounds.ktTransform, update3DAttributes: true, playerTransform);
+            ball = true;
+        }
+    """,
+        "source_fragments": [
+            "ball",
+            "FMODUtils.Play(Sounds.ktTransform, update3DAttributes: true, transform)",
+            "ball = true;",
+        ],
+        "native_fragments": [
+            "param_1 + 0xb9",
+            "FUN_019d4dcc",
+            "FUN_009c9b24",
+            "0x2f",
+        ],
+        "field_offsets": {
+            "Player": {
+                "ball": "0xB9",
+            },
+        },
+        "dump_fragments": [
+            "public const Sounds ktTransform = 47;",
+        ],
+    },
 }
 
 
@@ -199,7 +229,10 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
     if any(fragment not in native_text for fragment in spec["native_fragments"]):
         failures.append("Ghidra native field offsets or Unity call sites do not match the reviewed method.")
     dump = DUMP_PATH.read_text(encoding="utf-8", errors="replace") if DUMP_PATH.is_file() else ""
-    bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour"}
+    bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour", "Player": "MonoBehaviour"}
+    for fragment in spec.get("dump_fragments", []):
+        if fragment not in dump:
+            failures.append(f"IL2CPP constant evidence missing: {fragment}.")
     for class_name, fields in spec["field_offsets"].items():
         class_text = dump_class_body(dump, class_name, bases[class_name])
         if not class_text:
