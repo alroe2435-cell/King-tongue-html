@@ -118,7 +118,7 @@ for item in prepared:
         filename = item["safe_name"] + ".c"
         with open(os.path.join(out_dir, filename), "w") as output:
             output.write(c_text)
-            output.write("\\n")
+            output.write("\n")
         records.append({"class": item["class"], "signature": item["signature"],
                         "rva": item["rva"], "status": "decompiled",
                         "address": str(item["address"]), "function_name": function.getName(),
