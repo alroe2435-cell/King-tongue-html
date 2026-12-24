@@ -67,6 +67,7 @@ jobs:
           counts = Counter()
           errors = []
           objects = []
+          sprite_map = {}
           for index, obj in enumerate(env.objects):
               typ = obj.type.name
               counts[typ] += 1
@@ -81,7 +82,9 @@ jobs:
                   elif typ == "Sprite":
                       image = data.image
                       if image:
-                          image.save(out / f"sprite_{obj.path_id}_{safe}.png")
+                          filename = f"sprite_{obj.path_id}_{safe}.png"
+                          image.save(out / filename)
+                          sprite_map[str(obj.path_id)] = filename
                   elif typ == "AudioClip":
                       samples = data.samples
                       for sample_name, audio in samples.items():
@@ -106,6 +109,7 @@ jobs:
               except Exception as exc:
                   errors.append({"type": typ, "path_id": int(obj.path_id), "error": str(exc)[:300]})
 
+          (out / "asset-index.json").write_text(json.dumps({"sprites": sprite_map}, indent=2), encoding="utf-8")
           report = {
               "source": str(source),
               "total_objects": len(env.objects),
@@ -139,8 +143,17 @@ jobs:
           EOF
           test -s web/index.html
           test -s web/game.js
-          test -s web/assets/sprite_282_Sprite_282.png
-          test -s web/assets/sprite_327_Sprite_327.png
+          test -s web/assets/asset-index.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          sprites = json.loads(Path("web/assets/asset-index.json").read_text())["sprites"]
+          required = ["282", "327", "345", "480", "363", "982", "426"]
+          missing = [key for key in required if key not in sprites]
+          if missing:
+              raise SystemExit(f"Required original sprites missing from extraction: {missing}")
+          print(f"Validated {len(sprites)} sprite mappings")
+          PY
           node --check web/game.js
           echo "Browser package validated: $(find web/assets -type f | wc -l) assets"
 
