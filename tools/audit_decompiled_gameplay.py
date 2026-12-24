@@ -27,9 +27,10 @@ PATTERNS = {
     "zero_placeholder_returns": r"return\s*\([^;]+\)0\s*;",
 }
 METHOD_RE = re.compile(
-    r"(?m)^\s*(?:public|private|protected|internal)\s+"
+    r"(?m)^\s*(?P<signature>(?:public|private|protected|internal)\s+"
     r"(?:(?:static|virtual|override|async|new|sealed|extern|unsafe)\s+)*"
-    r"[\w<>\[\],.?]+\s+(?P<name>\w+)\s*\([^;\n]*\)\s*(?P<tail>\{|=>)"
+    r"[\w<>\[\],.?]+\s+(?P<name>\w+)\s*\((?P<params>[^;\n]*)\)\s*)"
+    r"(?P<tail>\{|=>)"
 )
 
 def inspect(path: Path) -> dict:
@@ -110,6 +111,8 @@ def read_methods(path: Path) -> list[dict]:
         il_warnings = len(re.findall(r"(?m)^\s*//IL_[0-9A-Fa-f]+:", body))
         rows.append({
             "name": match.group("name"),
+            "signature": match.group("signature").strip(),
+            "parameters": match.group("params").strip(),
             "line": text.count("\n", 0, match.start()) + 1,
             "source_warning_counts": counts,
             "source_warning_total": sum(counts.values()) + il_warnings,
