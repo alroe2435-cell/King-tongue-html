@@ -279,12 +279,17 @@ jobs:
           chmod +x "$BIN"
           "$BIN" --list-output-formats > diagnostics/cpp2il/output-formats.txt 2>&1 || true
           "$BIN" --list-processors > diagnostics/cpp2il/processors.txt 2>&1 || true
+          APK="$(find unpacked -type f -name '*.apk' -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "No APK was present; Cpp2IL needs the actual APK package, not the extracted directory." | tee diagnostics/cpp2il/status.txt
+            exit 0
+          fi
           set +e
-          "$BIN" --game-path="$PWD/apk-root" --output-as dll_il_recovery --output-to "$PWD/diagnostics/cpp2il/recovered" --verbose > diagnostics/cpp2il/run.log 2>&1
+          "$BIN" --game-path="$PWD/$APK" --output-as dll_il_recovery --output-to "$PWD/diagnostics/cpp2il/recovered" --verbose > diagnostics/cpp2il/run.log 2>&1
           CODE=$?
           set -e
-          echo "Cpp2IL exit code: $CODE" | tee diagnostics/cpp2il/status.txt
-          tail -n 120 diagnostics/cpp2il/run.log || true
+          echo "Cpp2IL APK-mode exit code: $CODE" | tee diagnostics/cpp2il/status.txt
+          tail -n 160 diagnostics/cpp2il/run.log || true
           find diagnostics/cpp2il/recovered -type f -printf '%p %s bytes\\n' 2>/dev/null | head -n 500 > diagnostics/cpp2il/recovered-files.txt || true
 
       - name: Determine whether a real Unity WebGL build can be produced
