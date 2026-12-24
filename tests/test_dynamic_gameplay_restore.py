@@ -1,7 +1,7 @@
 import unittest
 
 from tools.restore_verified_gameplay_methods import METHODS, evidence_gated_candidates
-from tools.audit_decompiled_gameplay import method_parameters, normalize_parameters
+from tools.audit_decompiled_gameplay import build_api_method_index, method_parameters, normalize_parameters
 
 
 class ExactSignatureMappingTests(unittest.TestCase):
@@ -16,6 +16,18 @@ class ExactSignatureMappingTests(unittest.TestCase):
         second = normalize_parameters("Vector2 direction")
         self.assertNotEqual(first, second)
         self.assertEqual(normalize_parameters(" float   deltaTime "), "float deltaTime")
+
+    def test_api_index_keeps_same_name_overloads_separate(self):
+        api = {"types": [{
+            "name": "Game.Player",
+            "methods": [
+                {"signature": "public void Move(float deltaTime)", "rva": "0x1000"},
+                {"signature": "public void Move(Vector2 direction)", "rva": "0x2000"},
+            ],
+        }]}
+        indexed = build_api_method_index(api)
+        self.assertEqual(indexed[("Player", "Move", "float deltaTime")], ["0x1000"])
+        self.assertEqual(indexed[("Player", "Move", "Vector2 direction")], ["0x2000"])
 
 
 class EvidenceGatedCandidateTests(unittest.TestCase):
