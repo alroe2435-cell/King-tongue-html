@@ -82,6 +82,33 @@ jobs:
           counts = Counter()
           records = []
           errors = []
+
+          def compact(value, depth=0):
+              if depth > 3:
+                  return "<depth-limit>"
+              if value is None or isinstance(value, (str, int, float, bool)):
+                  return value
+              if isinstance(value, (list, tuple)):
+                  return [compact(item, depth + 1) for item in value[:80]]
+              try:
+                  if hasattr(value, "path_id"):
+                      return {"path_id": int(value.path_id),
+                              "file_id": int(getattr(value, "file_id", 0) or 0)}
+              except Exception:
+                  pass
+              fields = {}
+              for field in dir(value):
+                  if not field.startswith("m_"):
+                      continue
+                  try:
+                      item = getattr(value, field)
+                      if callable(item):
+                          continue
+                      fields[field] = compact(item, depth + 1)
+                  except Exception:
+                      continue
+              return fields if fields else str(value)[:240]
+
           wanted = {"GameObject", "Transform", "RectTransform", "MonoBehaviour", "Scene",
                     "Animator", "Animation", "AnimationClip", "AnimatorController",
                     "AnimatorOverrideController", "RuntimeAnimatorController", "PrefabInstance",
@@ -95,7 +122,15 @@ jobs:
               try:
                   data = obj.read()
                   name = (getattr(data, "m_Name", "") or getattr(data, "name", "") or "").strip()
-                  rec = {"type": typ, "path_id": int(obj.path_id), "name": name}
+                  assets_file = obj.assets_file
+                  file_key = str(getattr(assets_file, "name", "") or "") + "|" + str(getattr(assets_file, "path", "") or "")
+                  rec = {"type": typ, "path_id": int(obj.path_id),
+                         "serialized_file_key": file_key, "name": name}
+                  if typ in ("AnimatorController", "AnimationClip"):
+                      rec["available_m_fields"] = [field for field in dir(data)
+                                                   if field.startswith("m_") and not callable(getattr(data, field, None))]
+                  if typ == "AnimatorController":
+                      rec["serialized_controller_graph"] = compact(data)
                   for attr in ("m_IsActive", "m_TagString", "m_Layer", "m_SampleRate",
                                "m_AnimationClipSettings", "m_AnimatorParameters",
                                "m_ApplyRootMotion", "m_UpdateMode", "m_CullingMode"):
