@@ -105,6 +105,9 @@ def main():
       "mono_behaviour_count":len(behaviour_data.get("behaviours",[])),
       "mono_script_count":len(behaviour_data.get("scripts",[])),
       "mono_behaviour_typetree_success_count":behaviour_data.get("typetree_success_count",0),
+      "mono_behaviour_base_only_typetree_count":behaviour_data.get("base_only_typetree_count",0),
+      "mono_behaviour_custom_field_count":behaviour_data.get("custom_field_behaviour_count",0),
+      "mono_behaviour_custom_field_coverage_status":behaviour_data.get("custom_field_coverage_status","unknown"),
       "mono_behaviour_class_counts":behaviour_data.get("class_counts",{}),
       "mono_behaviour_read_error_count":len(behaviour_data.get("read_errors",[]))}
     (out/"scene-manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
