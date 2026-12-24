@@ -6,6 +6,7 @@ version-specific fields even when the serialized typetree is readable.
 """
 from __future__ import annotations
 import json
+import os
 import re
 from collections import Counter
 from pathlib import Path
@@ -38,10 +39,7 @@ def pointer_key(pointer, owner_obj):
         return None
     file_key = stable_file_key(owner_obj.assets_file)
     if file_id:
-        externals = getattr(owner_obj.assets_file, "externals", []) or []
-        if 0 < file_id <= len(externals):
-            ext = externals[file_id - 1]
-            file_key = str(getattr(ext, "path", "") or getattr(ext, "name", "") or file_key)
+        file_key = resolve_external_file_key(owner_obj, file_id)
     return (file_key, path_id)
 
 def safe(value, depth=0):
@@ -74,6 +72,45 @@ def safe(value, depth=0):
     return fields if fields else str(value)[:500]
 
 env = UnityPy.load(str(SOURCE))
+
+# Build unambiguous aliases for every serialized file loaded by UnityPy. A
+# MonoBehaviour's m_Script PPtr often targets a different serialized file;
+# comparing the external path string directly with stable_file_key() silently
+# loses those links.
+assets_file_aliases = {}
+for loaded_obj in env.objects:
+    assets_file = loaded_obj.assets_file
+    stable_key = stable_file_key(assets_file)
+    for attr in ("name", "path", "original_path", "file_path"):
+        value = getattr(assets_file, attr, None)
+        if not value:
+            continue
+        value = str(value).replace("\\\\", "/")
+        aliases = {value, os.path.basename(value)}
+        for alias in aliases:
+            if alias:
+                assets_file_aliases.setdefault(alias.casefold(), set()).add(stable_key)
+
+def resolve_external_file_key(owner_obj, file_id):
+    externals = getattr(owner_obj.assets_file, "externals", []) or []
+    if not (0 < file_id <= len(externals)):
+        return stable_file_key(owner_obj.assets_file)
+    external = externals[file_id - 1]
+    values = []
+    if isinstance(external, str):
+        values.append(external)
+    else:
+        for attr in ("path", "name", "original_path", "file_path"):
+            value = getattr(external, attr, None)
+            if value:
+                values.append(str(value))
+    for value in values:
+        value = value.replace("\\\\", "/")
+        for alias in (value, os.path.basename(value)):
+            matches = assets_file_aliases.get(alias.casefold(), set())
+            if len(matches) == 1:
+                return next(iter(matches))
+    return values[0] if values else stable_file_key(owner_obj.assets_file)
 version_candidates = set()
 for holder in [env] + [getattr(obj, "assets_file", None) for obj in env.objects[:20]]:
     if holder is None:
