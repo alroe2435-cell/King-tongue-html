@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: king-tongue-original-forensics
+  group: king-tongue-original-forensics-ghidra-v2
   cancel-in-progress: false
 
 jobs:
