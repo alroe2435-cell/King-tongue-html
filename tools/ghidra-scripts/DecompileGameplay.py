@@ -41,7 +41,7 @@ records = []
 def original_instruction_bytes(row, minimum=16):
     text = str(row.get("disassembly", "") or "")
     result = []
-    for match in re.finditer(r"^\\s*[0-9a-fA-F]+:\\s+([0-9a-fA-F]{8})\\s+", text, re.MULTILINE):
+    for match in re.finditer(r"^\s*[0-9a-fA-F]+:\s+([0-9a-fA-F]{8})\s+", text, re.MULTILINE):
         word = match.group(1)
         result.extend([int(word[index:index + 2], 16) for index in (6, 4, 2, 0)])
         if len(result) >= minimum:
