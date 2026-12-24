@@ -12,13 +12,15 @@ SOURCE = ROOT / "decompiled-gameplay"
 OUT = ROOT / "wasm-recovery"
 OUT.mkdir(parents=True, exist_ok=True)
 
-def class_body(text: str, name: str) -> str:
-    matches = list(re.finditer(r"(?m)^public class " + re.escape(name) + r"\b[^\n]*", text))
-    if not matches:
-        return ""
-    start = matches[-1].start()
-    end = text.find("\n// Namespace:", start + 1)
-    return text[start:end if end >= 0 else len(text)]
+def class_body(text: str, name: str, field_name: str) -> str:
+    matches = list(re.finditer(r"(?m)^public class " + re.escape(name) + r"\\b[^\\n]*", text))
+    for match in matches:
+        start = match.start()
+        end = text.find("\\n// Namespace:", start + 1)
+        body = text[start:end if end >= 0 else len(text)]
+        if field_name in body:
+            return body
+    return ""
 
 def method_body(text: str, name: str) -> str:
     match = re.search(r"(?m)^\s*public void " + re.escape(name) + r"\s*\([^\n]*\)\s*\{", text)
