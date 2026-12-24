@@ -304,8 +304,13 @@ def main():
         if (initialized) return;
         initialized = true;
         defaultFixedDeltaTime = Time.fixedDeltaTime;
+        defaultTimeScale = Time.timeScale;
         Application.targetFrameRate = 60;
         Save.Init();
+        """),
+        ("ResetTimeScale", """
+        Time.timeScale = defaultTimeScale;
+        Time.fixedDeltaTime = defaultFixedDeltaTime;
         """),
         ("Start", """
         Initialize();
@@ -316,8 +321,26 @@ def main():
         """),
     ]:
         main = replace_method(main, method_name, body)
+    time_scale_old = """public static float timeScale
+	{
+		get
+		{
+			return 0f;
+		}
+		set
+		{
+		}
+	}"""
+    time_scale_new = """public static float timeScale
+	{
+		get { return Time.timeScale; }
+		set { Time.timeScale = value; }
+	}"""
+    if time_scale_old not in main:
+        raise RuntimeError("KingTongueMain.timeScale property stub was not found")
+    main = main.replace(time_scale_old, time_scale_new, 1)
     main_path.write_text(main, encoding="utf-8")
-    PATCHED.append({"file": "KingTongueMain.cs", "methods": ["Initialize", "Start"]})
+    PATCHED.append({"file": "KingTongueMain.cs", "methods": ["Initialize", "Start", "ResetTimeScale", "timeScale"]})
 
     report = {
         "status": "partial_menu_runtime_restored",
