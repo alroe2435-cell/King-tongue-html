@@ -36,7 +36,7 @@ def safe(value, depth=0):
         return "<max-depth>"
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
-    if isinstance(value, bytes):
+    if isinstance(value, (bytes, bytearray, memoryview)):
         return {"__bytes__": len(value)}
     if isinstance(value, (list, tuple)):
         values = [safe(v, depth + 1) for v in value[:250]]
