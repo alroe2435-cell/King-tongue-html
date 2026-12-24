@@ -13,10 +13,10 @@ OUT = ROOT / "wasm-recovery"
 OUT.mkdir(parents=True, exist_ok=True)
 
 def class_body(text: str, name: str, field_name: str) -> str:
-    matches = list(re.finditer(r"(?m)^public class " + re.escape(name) + r"\\b[^\\n]*", text))
+    matches = list(re.finditer(r"(?m)^public class " + re.escape(name) + r"\b[^\n]*", text))
     for match in matches:
         start = match.start()
-        end = text.find("\\n// Namespace:", start + 1)
+        end = text.find("\n// Namespace:", start + 1)
         body = text[start:end if end >= 0 else len(text)]
         if field_name in body:
             return body
