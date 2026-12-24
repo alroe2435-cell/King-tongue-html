@@ -116,9 +116,9 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#10182b";ctx.fillRect(0,0,innerWidth,innerHeight);
   ctx.save();ctx.translate(offsetX,offsetY);ctx.scale(scale,scale);
   const shake=world.shake?((Math.random()-.5)*world.shake*18):0;ctx.translate(shake,0);
-  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#172a50");g.addColorStop(.7,"#304c76");g.addColorStop(1,"#192b45");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-  // Distant skyline
-  for(let i=0;i<16;i++){const x=((i*105-world.camX*.22)%1750+1750)%1750-100;const h=100+(i*47%135);ctx.fillStyle=i%2?"#203c61":"#24466b";ctx.fillRect(x,310-h,70,h);ctx.fillStyle="#6b9bc0";for(let y=325-h;y<300;y+=24)for(let xx=x+12;xx<x+60;xx+=22)ctx.fillRect(xx,y,7,9);}
+  if(!drawImage("background",0,0,W,H)){
+    const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#172a50");g.addColorStop(.7,"#304c76");g.addColorStop(1,"#192b45");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  }
   // Level floor
   ctx.fillStyle="#1d2d43";ctx.fillRect(0,world.ground,W,H-world.ground);ctx.fillStyle="#facc15";ctx.fillRect(0,world.ground,W,8);
   ctx.fillStyle="#344e6b";for(let x=-((world.camX*1.0)%80);x<W;x+=80){ctx.fillRect(x,world.ground+18,58,8);ctx.fillRect(x+18,world.ground+42,44,5);}
