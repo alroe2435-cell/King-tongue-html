@@ -83,7 +83,7 @@ jobs:
           records = []
           errors = []
 
-          def compact(value, depth=0):
+          def compact(value, depth=0, item_limit=100):
               if depth > 14:
                   return "<depth-limit>"
               if value is None or isinstance(value, (bool, int, float)):
@@ -91,10 +91,10 @@ jobs:
               if isinstance(value, str):
                   return value[:500]
               if isinstance(value, dict):
-                  return {str(key): compact(item, depth + 1)
-                          for key, item in list(value.items())[:100]}
+                  return {str(key): compact(item, depth + 1, item_limit)
+                          for key, item in list(value.items())[:item_limit]}
               if isinstance(value, (list, tuple)):
-                  return [compact(item, depth + 1) for item in value[:100]]
+                  return [compact(item, depth + 1, item_limit) for item in value[:item_limit]]
               try:
                   if hasattr(value, "path_id"):
                       return {"__type__": value.__class__.__name__,
@@ -110,7 +110,7 @@ jobs:
                       item = getattr(value, field)
                       if callable(item):
                           continue
-                      fields[field] = compact(item, depth + 1)
+                      fields[field] = compact(item, depth + 1, item_limit)
                   except Exception:
                       continue
               return ({"__type__": value.__class__.__name__, "fields": fields}
@@ -139,7 +139,7 @@ jobs:
                   if typ == "AnimatorController":
                       rec["serialized_controller_graph"] = compact(data)
                   elif typ == "AnimationClip":
-                      rec["serialized_animation_clip_graph"] = compact(data)
+                      rec["serialized_animation_clip_graph"] = compact(data, item_limit=5000)
                   for attr in ("m_IsActive", "m_TagString", "m_Layer", "m_SampleRate",
                                "m_AnimationClipSettings", "m_AnimatorParameters",
                                "m_ApplyRootMotion", "m_UpdateMode", "m_CullingMode"):
