@@ -313,6 +313,27 @@ jobs:
           tail -n 160 diagnostics/cpp2il/run.log || true
           find diagnostics/cpp2il/recovered -type f -printf '%p %s bytes\\n' 2>/dev/null | head -n 500 > diagnostics/cpp2il/recovered-files.txt || true
 
+      - name: Decompile recovered Assembly-CSharp DLL to inspect gameplay logic
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          DLL="diagnostics/cpp2il/recovered/Assembly-CSharp.dll"
+          if [ ! -s "$DLL" ]; then
+            echo "Cpp2IL did not produce Assembly-CSharp.dll; skipping ILSpy source export." | tee diagnostics/cpp2il/ilspy-status.txt
+            exit 0
+          fi
+          dotnet tool install ilspycmd --tool-path tools/ilspy
+          tools/ilspy/ilspycmd --project --outputdir diagnostics/decompiled-gameplay "$DLL"
+          COUNT="$(find diagnostics/decompiled-gameplay -type f -name '*.cs' | wc -l)"
+          echo "ILSpy C# source files: $COUNT" | tee diagnostics/cpp2il/ilspy-status.txt
+          test "$COUNT" -gt 0
+          grep -R -n -E 'class (KingTongueMain|GameState|Player|Shoot|Level|Mob)' diagnostics/decompiled-gameplay > diagnostics/cpp2il/gameplay-type-locations.txt
+          test -s diagnostics/cpp2il/gameplay-type-locations.txt
+
+      - name: Remove temporary forensic APK container
+        if: always()
+        run: rm -f diagnostics/cpp2il/king-tongue-forensic.apk
+
       - name: Determine whether a real Unity WebGL build can be produced
         run: |
           python3 - <<'PY'
