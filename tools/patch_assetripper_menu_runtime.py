@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Patch evidence-backed Main menu wiring into the AssetRipper Unity project.
+
+This restores menu navigation and mute toggles only. It does not claim that the
+IL2CPP gameplay systems (Player, Shoot, GameState, Level, Mob) are playable.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+SOURCE = Path("diagnostics/assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp")
+OUT = Path("diagnostics")
+PATCHED = []
+
+
+def replace_method(text: str, name: str, body: str, *, occurrence: int = 0) -> str:
+    pattern = re.compile(
+        r"(?m)^\s*(?:public|private|protected|internal)\s+"
+        r"(?:(?:static|virtual|override|async|new|unsafe)\s+)*"
+        r"[^;{}\n]+\b" + re.escape(name) + r"\s*\([^;{}\n]*\)\s*\{"
+    )
+    matches = list(pattern.finditer(text))
+    if len(matches) <= occurrence:
+        raise RuntimeError(f"Method {name} occurrence {occurrence} not found")
+    match = matches[occurrence]
+    open_brace = text.find("{", match.start())
+    depth = 0
+    quote = None
+    escaped = False
+    line_comment = False
+    block_comment = False
+    end = None
+    for index in range(open_brace, len(text)):
+        char = text[index]
+        nxt = text[index + 1] if index + 1 < len(text) else ""
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+            continue
+        if block_comment:
+            if char == "*" and nxt == "/":
+                block_comment = False
+            continue
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            continue
+        if char == "/" and nxt == "/":
+            line_comment = True
+            continue
+        if char == "/" and nxt == "*":
+            block_comment = True
+            continue
+        if char in ("'", '"'):
+            quote = char
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                end = index + 1
+                break
+    if end is None:
+        raise RuntimeError(f"Unbalanced method body for {name}")
+    return text[:open_brace] + "{\n" + body.strip("\n") + "\n\t}" + text[end:]
+
+
+def replace_property(text: str, old: str, new: str) -> str:
+    if old not in text:
+        raise RuntimeError(f"Property anchor not found: {old}")
+    return text.replace(old, new, 1)
+
+
+def patch_file(name: str, operations):
+    path = SOURCE / name
+    if not path.is_file():
+        raise RuntimeError(f"AssetRipper source file missing: {path}")
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for method_name, body in operations:
+        text = replace_method(text, method_name, body)
+    path.write_text(text, encoding="utf-8")
+    PATCHED.append({"file": name, "methods": [item[0] for item in operations]})
+
+
+def main():
+    if not SOURCE.is_dir():
+        raise SystemExit(f"AssetRipper Assembly-CSharp source missing: {SOURCE}")
+
+    home = [
+        ("Start", """
+        Save.Init();
+        if (playButton == null) playButton = GameObject.Find("Play")?.GetComponent<Button>();
+        if (levelButton == null) levelButton = GameObject.Find("Levels")?.GetComponent<Button>();
+        if (gameCenterButton == null) gameCenterButton = GameObject.Find("GameCenter")?.GetComponent<Button>();
+        if (iapButton == null) iapButton = GameObject.Find("IAP")?.GetComponent<Button>();
+        if (restoreButton == null) restoreButton = GameObject.Find("Restore")?.GetComponent<Button>();
+        if (creditsButton == null) creditsButton = GameObject.Find("Credits")?.GetComponent<Button>();
+        if (musicButton == null) musicButton = GameObject.Find("Music")?.GetComponent<Button>();
+        if (sfxButton == null) sfxButton = GameObject.Find("Sfx")?.GetComponent<Button>();
+        if (kingTongue == null && GameObject.Find("KingTongue") != null)
+            kingTongue = GameObject.Find("KingTongue").GetComponent<RectTransform>();
+        if (achievementGoal == null && GameObject.Find("Goal") != null)
+            achievementGoal = GameObject.Find("Goal").GetComponent<RectTransform>();
+
+        if (playButton != null) { playButton.onClick.RemoveListener(OnPlay); playButton.onClick.AddListener(OnPlay); }
+        if (levelButton != null) { levelButton.onClick.RemoveListener(OnLevels); levelButton.onClick.AddListener(OnLevels); }
+        if (gameCenterButton != null) { gameCenterButton.onClick.RemoveListener(OnGameCenter); gameCenterButton.onClick.AddListener(OnGameCenter); }
+        if (iapButton != null) { iapButton.onClick.RemoveListener(OnBuyIAP); iapButton.onClick.AddListener(OnBuyIAP); }
+        if (restoreButton != null) { restoreButton.gameObject.SetActive(false); restoreButton.onClick.RemoveListener(OnRestore); restoreButton.onClick.AddListener(OnRestore); }
+        if (creditsButton != null) { creditsButton.onClick.RemoveListener(OnCredits); creditsButton.onClick.AddListener(OnCredits); }
+        """),
+        ("Offset", """
+        if (btn == null) return;
+        RectTransform rect = btn.GetComponent<RectTransform>();
+        if (rect == null) return;
+        Vector2 position = rect.anchoredPosition;
+        position.x += offset;
+        rect.anchoredPosition = position;
+        """),
+        ("Update", """
+        // Original menu animation/achievement polling is not yet reconstructed.
+        """),
+        ("OnPlay", """
+        Save.Init();
+        if (playButton != null) FMODUtils.Play(Sounds.uiBtnStart, false, playButton.transform);
+        int nextLevel = Save.instance.GetNextLevel();
+        LoadingScreen.instance.Load("level" + nextLevel.ToString());
+        KPI.ClickStart();
+        """),
+        ("OnLevels", """
+        if (levelButton != null) FMODUtils.Play(Sounds.uiBtnStart, false, levelButton.transform);
+        LoadingScreen.instance.Load("LevelSelect");
+        KPI.ClickLevelMenu();
+        """),
+        ("OnGameCenter", """
+        if (gameCenterButton != null) FMODUtils.Play(Sounds.uiBtnGameCenter, false, gameCenterButton.transform);
+        try { Social.ShowAchievementsUI(); } catch (System.Exception exception) { Debug.LogWarning(exception); }
+        KPI.ScreenVisit(ScreenName.Achievements);
+        """),
+        ("OnCredits", """
+        if (creditsButton != null) FMODUtils.Play(Sounds.uiBtnStart, false, creditsButton.transform);
+        LoadingScreen.instance.Load("Credits");
+        KPI.ScreenVisit(ScreenName.Credits);
+        """),
+        ("OnBuyIAP", """
+        if (iapButton != null) FMODUtils.Play(Sounds.uiBtnValidation, false, iapButton.transform);
+        if (IAP.instance != null) IAP.instance.BuyIAP();
+        """),
+        ("OnRestore", """
+        if (restoreButton != null) FMODUtils.Play(Sounds.uiBtnScroll, false, restoreButton.transform);
+        if (IAP.instance != null) IAP.instance.RestorePurchases();
+        """),
+    ]
+    patch_file("Home.cs", home)
+
+    sound = [
+        ("Start", """
+        image = GetComponent<Image>();
+        button = GetComponent<Button>();
+        if (button != null) { button.onClick.RemoveListener(Toggle); button.onClick.AddListener(Toggle); }
+        UpdateSprite();
+        """),
+        ("Toggle", """
+        Save.Init();
+        if (type == ButtonType.Music) Save.instance.ToggleMuteMusic();
+        else Save.instance.ToggleMuteSfx();
+        UpdateSprite();
+        """),
+        ("UpdateSprite", """
+        if (image == null) image = GetComponent<Image>();
+        if (image == null || Save.instance == null) return;
+        bool muted = type == ButtonType.Music
+            ? Save.instance.IsMusicMuted()
+            : Save.instance.IsSfxMuted();
+        Sprite selected = muted ? offSprite : onSprite;
+        if (selected != null) image.sprite = selected;
+        """),
+    ]
+    patch_file("SoundButton.cs", sound)
+
+    save_path = SOURCE / "Save.cs"
+    save = save_path.read_text(encoding="utf-8", errors="replace")
+    save = replace_property(
+        save,
+        "public static Save instance => null;",
+        "public static Save instance { get { return s_intance; } }",
+    )
+    save_ops = [
+        ("Save", """
+        data = new Data();
+        data.availablePlayers = new List<int> { 0 };
+        data.levels = new List<LevelData>();
+        for (int index = 1; index <= TOTAL_LEVEL; index++)
+        {
+            LevelData level = new LevelData(index);
+            level.id = index;
+            data.levels.Add(level);
+        }
+        muteSfx = UnityEngine.PlayerPrefs.GetInt("KingTongue_MuteSfx", 0) != 0;
+        muteMusic = UnityEngine.PlayerPrefs.GetInt("KingTongue_MuteMusic", 0) != 0;
+        preferredPlayer = UnityEngine.PlayerPrefs.GetInt("KingTongue_PreferredPlayer", 0);
+        """),
+        ("Init", """
+        if (s_intance == null) s_intance = new Save();
+        """),
+        ("GetNextLevel", """
+        if (data == null) return 1;
+        return UnityEngine.Mathf.Clamp(data.levelCompletedCount + 1, 1, TOTAL_LEVEL);
+        """),
+        ("IsSfxMuted", """
+        return muteSfx;
+        """),
+        ("IsMusicMuted", """
+        return muteMusic;
+        """),
+        ("ToggleMuteSfx", """
+        muteSfx = !muteSfx;
+        needSerialize = true;
+        UnityEngine.PlayerPrefs.SetInt("KingTongue_MuteSfx", muteSfx ? 1 : 0);
+        UpdateSound();
+        """),
+        ("ToggleMuteMusic", """
+        muteMusic = !muteMusic;
+        needSerialize = true;
+        UnityEngine.PlayerPrefs.SetInt("KingTongue_MuteMusic", muteMusic ? 1 : 0);
+        UpdateSound();
+        """),
+        ("GetPreferredPlayer", """
+        return preferredPlayer;
+        """),
+        ("SetPreferredPlayer", """
+        this.preferredPlayer = preferredPlayer;
+        needSerialize = true;
+        UnityEngine.PlayerPrefs.SetInt("KingTongue_PreferredPlayer", preferredPlayer);
+        """),
+        ("IsPlayerAvailable", """
+        return data != null && data.availablePlayers != null && data.availablePlayers.Contains(player);
+        """),
+        ("UpdateSound", """
+        // FMOD VCA routing is restored separately from the menu/gameplay runtime.
+        """),
+    ]
+    for method_name, body in save_ops:
+        save = replace_method(save, method_name, body)
+    if "using UnityEngine;" not in save:
+        save = "using UnityEngine;\n" + save
+    save_path.write_text(save, encoding="utf-8")
+    PATCHED.append({"file": "Save.cs", "methods": [item[0] for item in save_ops]})
+
+    loading_path = SOURCE / "LoadingScreen.cs"
+    loading = loading_path.read_text(encoding="utf-8", errors="replace")
+    loading = loading.replace("using UnityEngine;","using UnityEngine;\nusing UnityEngine.SceneManagement;",1)
+    loading = replace_property(
+        loading,
+        "public static LoadingScreen instance => null;",
+        """public static LoadingScreen instance
+    {
+        get
+        {
+            if (_instance == null) _instance = FindObjectOfType<LoadingScreen>();
+            if (_instance == null)
+            {
+                GameObject host = new GameObject("LoadingScreen");
+                _instance = host.AddComponent<LoadingScreen>();
+            }
+            return _instance;
+        }
+    }""",
+    )
+    for method_name, body in [
+        ("Awake", """
+        if (_instance != null && _instance != this) { Destroy(gameObject); return; }
+        _instance = this;
+        DontDestroyOnLoad(gameObject);
+        """),
+        ("Load", """
+        if (string.IsNullOrEmpty(levelName) || loading) return false;
+        loading = true;
+        SceneManager.LoadScene(levelName);
+        return true;
+        """),
+    ]:
+        loading = replace_method(loading, method_name, body)
+    loading_path.write_text(loading, encoding="utf-8")
+    PATCHED.append({"file": "LoadingScreen.cs", "methods": ["instance", "Awake", "Load"]})
+
+    main_path = SOURCE / "KingTongueMain.cs"
+    main = main_path.read_text(encoding="utf-8", errors="replace")
+    for method_name, body in [
+        ("Initialize", """
+        if (initialized) return;
+        initialized = true;
+        defaultFixedDeltaTime = Time.fixedDeltaTime;
+        Application.targetFrameRate = 60;
+        Save.Init();
+        """),
+        ("Start", """
+        Initialize();
+        Save.Init();
+        if (instanceCount > 0) { Destroy(gameObject); return; }
+        instanceCount++;
+        DontDestroyOnLoad(gameObject);
+        """),
+    ]:
+        main = replace_method(main, method_name, body)
+    main_path.write_text(main, encoding="utf-8")
+    PATCHED.append({"file": "KingTongueMain.cs", "methods": ["Initialize", "Start"]})
+
+    report = {
+        "status": "partial_menu_runtime_restored",
+        "patched_scripts": PATCHED,
+        "scope": [
+            "Main menu button wiring",
+            "Main, LevelSelect and Credits scene navigation",
+            "Music/SFX mute toggles and PlayerPrefs persistence",
+            "LoadingScreen scene transition fallback",
+        ],
+        "not_restored": [
+            "Player and Shoot physics",
+            "GameState waves and enemy spawning",
+            "Mob behaviours and collision logic",
+            "Original FMOD VCA/audio routing",
+            "Level serialized wave values",
+        ],
+        "playable": False,
+    }
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "menu-runtime-restoration.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
