@@ -101,9 +101,32 @@ def build_animation_controller_manifest(records):
                 selectors.append({"full_path":tos.get(int(selector.get("m_FullPathID",0) or 0),""),
                                   "is_entry":selector.get("m_IsEntry"),
                                   "transitions":selector_transitions})
+            any_state_transitions=[]
+            for transition_pointer in machine.get("m_AnyStateTransitionConstantArray",[]) or []:
+                transition=offset_data(transition_pointer)
+                conditions=[]
+                for condition_pointer in transition.get("m_ConditionConstantArray",[]) or []:
+                    condition=offset_data(condition_pointer)
+                    event_id=int(condition.get("m_EventID",0) or 0)
+                    conditions.append({"parameter":tos.get(event_id,str(event_id)),
+                                       "event_id":event_id,
+                                       "mode":condition.get("m_ConditionMode"),
+                                       "threshold":condition.get("m_EventThreshold")})
+                destination=transition.get("m_DestinationState")
+                state_name=None
+                if isinstance(destination,int) and 0<=destination<len(raw_states):
+                    destination_state=offset_data(raw_states[destination])
+                    state_name=tos.get(int(destination_state.get("m_NameID",0) or 0),str(destination))
+                any_state_transitions.append({"destination_index":destination,
+                                              "destination_name":state_name,
+                                              "conditions":conditions,
+                                              "has_exit_time":transition.get("m_HasExitTime"),
+                                              "exit_time":transition.get("m_ExitTime"),
+                                              "duration":transition.get("m_TransitionDuration")})
             state_machines.append({"index":machine_index,
                                    "default_state_index":machine.get("m_DefaultState"),
-                                   "states":states,"selectors":selectors})
+                                   "states":states,"selectors":selectors,
+                                   "any_state_transitions":any_state_transitions})
         parameter_values=offset_data(controller.get("m_Values")).get("m_ValueArray",[]) or []
         parameters=[]
         for value_pointer in parameter_values:
