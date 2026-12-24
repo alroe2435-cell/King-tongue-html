@@ -264,6 +264,40 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
     return failures
 
 
+def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str, str]]:
+    """Add only uniquely mapped, clean methods from the audited original core classes."""
+    explicit = {(cls, name) for cls, name, _ in METHODS}
+    allowed_classes = {
+        "KingTongueMain", "GameState", "Player", "Shoot",
+        "Level", "Mob", "Camera2D", "Banana",
+    }
+    native_rows = native.get("methods", [])
+    candidates = []
+    for row in audit.get("methods", []):
+        cls = row.get("class")
+        name = row.get("name")
+        params = row.get("parameters")
+        if cls not in allowed_classes or not name or params is None:
+            continue
+        if (cls, name) in explicit or row.get("triage") != "no_decompiler_markers":
+            continue
+        rvas = sorted(set(str(x) for x in row.get("api_rvas", []) if x))
+        if len(rvas) != 1:
+            continue
+        matches = [
+            item for item in native_rows
+            if item.get("class") == cls
+            and str(item.get("rva")) == rvas[0]
+            and item.get("status") == "decompiled"
+            and item.get("first_instruction_bytes_match") is True
+            and item.get("instruction_count_matches") is True
+        ]
+        if len(matches) != 1:
+            continue
+        candidates.append((cls, name, params))
+    return sorted(candidates, key=lambda item: (item[0], item[1], item[2]))
+
+
 UNSAFE_MARKERS = (
     "Cpp2ILHelpers.NoteDecompilerIssue",
     "Unmanaged memory load:",
@@ -322,10 +356,12 @@ def main() -> None:
     native = json.loads(NATIVE_PATH.read_text(encoding="utf-8")) if NATIVE_PATH.is_file() else {}
     audit_rows = {(x.get("class"), x.get("name")): x for x in audit.get("methods", [])}
     native_rows = native.get("methods", [])
+    dynamic_methods = evidence_gated_candidates(audit, native)
+    candidate_methods = list(METHODS) + dynamic_methods
     results = []
     errors = []
 
-    for class_name, method_name, params in METHODS:
+    for class_name, method_name, params in candidate_methods:
         key = (class_name, method_name)
         audit_row = audit_rows.get(key)
         manual_spec = MANUAL_NATIVE_RESTORATIONS.get(key)
@@ -402,6 +438,7 @@ def main() -> None:
 
         results.append({
             "class": class_name, "method": method_name, "parameters": params,
+            "source_signature": audit_row.get("signature"),
             "status": status, "native_rva": native_row.get("rva"),
             "native_instruction_count": native_row.get("expected_instruction_count"),
             "first_instruction_bytes_match": native_row.get("first_instruction_bytes_match"),
@@ -414,7 +451,9 @@ def main() -> None:
     report = {
         "format": "king-tongue-verified-gameplay-method-restoration-v1",
         "status": "success" if restored == len(METHODS) and not errors else "partial",
-        "candidate_count": len(METHODS),
+        "explicit_candidate_count": len(METHODS),
+        "dynamic_evidence_gated_candidate_count": len(dynamic_methods),
+        "candidate_count": len(candidate_methods),
         "restored_or_already_present_count": restored,
         "errors": errors,
         "methods": results,
@@ -424,7 +463,9 @@ def main() -> None:
     lines = [
         "# Verified gameplay method restoration", "",
         f"- Status: **{report['status']}**",
-        f"- Methods restored or already present: **{restored}/{len(METHODS)}**", "",
+        f"- Explicit candidates: **{len(METHODS)}**",
+        f"- Additional unique evidence-gated candidates: **{len(dynamic_methods)}**",
+        f"- Methods restored or already present: **{restored}/{len(candidate_methods)}**", "",
         "| Method | Status | Native RVA | Instructions |",
         "|---|---|---|---:|",
     ]
