@@ -200,11 +200,14 @@ def main() -> None:
         "note": "Each primitive is checked against the recovered C# body, original IL2CPP field offset, and exact Ghidra native method bytes/instruction count. Unity-dependent systems remain outside this portable core.",
     }
     (OUT / "verified-wasm-primitives.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    player_offsets = ", ".join(
+        f"{item['field']}=0x{item['offset']:X}" for item in PLAYER_METHODS
+    )
     lines = [
         "# Verified WASM primitive evidence", "",
         f"- Status: **{report['status']}**",
         f"- Verified primitives: **{len(verified)}/{len(PLAYER_METHODS) + 1}**",
-        f"- Player field offsets: **{', '.join(f'{x[\"field\"]}=0x{x[\"offset\"]:X}' for x in PLAYER_METHODS)}**",
+        f"- Player field offsets: **{player_offsets}**",
         f"- Camera2D.aspectRatio field offset: **0x{CAMERA_METHOD['offset']:X}**",
         "- Primitive methods: **" + (", ".join(verified) if verified else "none") + "**", "",
     ]
