@@ -230,7 +230,7 @@ jobs:
           print("Preparing Ghidra for", data["disassembled_method_count"], "ARM64 methods")
           PY
           sudo apt-get update
-          sudo apt-get install -y unzip openjdk-21-jdk
+          sudo apt-get install -y unzip openjdk-21-jdk python3-venv
           if ! command -v gh >/dev/null 2>&1; then
             echo "status=blocked_missing_gh_cli" | tee diagnostics/ghidra-gameplay/status.txt
             exit 0
@@ -245,12 +245,19 @@ jobs:
             exit 0
           fi
           unzip -oq "$ARCHIVE" -d tools/ghidra
-          HEADLESS="$(find tools/ghidra -type f -path '*/support/analyzeHeadless' -print -quit)"
-          if [ -z "$HEADLESS" ]; then
-            echo "status=blocked_headless_launcher_missing" | tee diagnostics/ghidra-gameplay/status.txt
+          PYGHIDRA_RUN="$(find tools/ghidra -type f -path '*/support/pyghidraRun' -print -quit)"
+          if [ -z "$PYGHIDRA_RUN" ]; then
+            echo "status=blocked_pyghidra_launcher_missing" | tee diagnostics/ghidra-gameplay/status.txt
             exit 0
           fi
-          if ! "$HEADLESS" "$PWD/tools/ghidra-project" KingTongueOriginal \
+          GHIDRA_HOME="$(dirname "$(dirname "$PYGHIDRA_RUN")")"
+          PYGHIDRA_VENV="$RUNNER_TEMP/pyghidra-venv"
+          python3 -m venv "$PYGHIDRA_VENV"
+          if ! "$PYGHIDRA_VENV/bin/python" -m pip install --no-index --find-links "$GHIDRA_HOME/Ghidra/Features/PyGhidra/pypkg/dist" pyghidra; then
+            echo "status=blocked_pyghidra_install" | tee diagnostics/ghidra-gameplay/status.txt
+            exit 0
+          fi
+          if ! "$PYGHIDRA_VENV/bin/python" -m pyghidra.ghidra_launch --install-dir "$GHIDRA_HOME" ghidra.app.util.headless.AnalyzeHeadless "$PWD/tools/ghidra-project" KingTongueOriginal \
             -import "$PWD/apk-root/lib/arm64-v8a/libil2cpp.so" \
             -scriptPath "$PWD/tools/ghidra-scripts" \
             -postScript DecompileGameplay.py "$PWD/diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json" "$PWD/diagnostics/ghidra-gameplay" \
