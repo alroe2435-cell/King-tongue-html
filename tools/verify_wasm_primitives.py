@@ -72,12 +72,30 @@ METHOD_RE = re.compile(
 )
 
 def class_body(text: str, name: str) -> str:
-    matches = list(re.finditer(r"(?m)^public class " + re.escape(name) + r"\b[^\n]*", text))
+    # Match the exact class declaration, not a nested type such as
+    # "Camera2D.ShakeData" that shares the same name prefix.
+    pattern = r"(?m)^public class " + re.escape(name) + r"(?=\s*(?::|\{))[^\n]*"
+    matches = list(re.finditer(pattern, text))
     for match in matches:
         start = match.start()
         end = text.find("\n// Namespace:", start + 1)
         return text[start:end if end >= 0 else len(text)]
     return ""
+
+
+def validate_class_body_parser() -> None:
+    # Regression guard: a nested class must not shadow the exact class.
+    sample = (
+        "// Namespace:\n"
+        "public class Camera2D.ShakeData // TypeDefIndex: 1\n"
+        "{\n public float timer; // 0x2C\n}\n"
+        "// Namespace:\n"
+        "public class Camera2D : MonoBehaviour // TypeDefIndex: 2\n"
+        "{\n private float aspectRatio; // 0x80\n}\n"
+    )
+    layout = class_body(sample, "Camera2D")
+    if "private float aspectRatio; // 0x80" not in layout or "public float timer" in layout:
+        raise AssertionError("Exact class matching failed for a class with a nested type prefix.")
 
 def method_body(text: str, name: str, params: str) -> str:
     for match in METHOD_RE.finditer(text):
@@ -118,6 +136,7 @@ def method_body(text: str, name: str, params: str) -> str:
     return ""
 
 def main() -> None:
+    validate_class_body_parser()
     errors = []
     warnings = []
     camera_errors = []
