@@ -165,7 +165,8 @@ for obj in env.objects:
         file_key = stable_file_key(obj.assets_file)
         file_label = re.sub(r"[^A-Za-z0-9._-]+", "_",
                             str(getattr(obj.assets_file, "name", "") or "serialized"))
-        raw_name = f"{file_label}_{int(obj.path_id)}.bin"
+        file_token = hashlib.sha256(file_key.encode("utf-8")).hexdigest()[:10]
+        raw_name = f"{file_label}_{file_token}_{int(obj.path_id)}.bin"
         raw_path = RAW_OUT / raw_name
         raw_path.write_bytes(raw)
         raw_records.append({
