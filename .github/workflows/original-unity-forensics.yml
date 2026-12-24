@@ -40,6 +40,7 @@ jobs:
             tools/export_monobehaviour_data.py \
             tools/export_il2cpp_field_layout.py \
             tools/audit_assetripper_scene_scripts.py \
+            tools/promote_assetripper_project.py \
             tools/build_scene_reconstruction.py \
             tools/audit_decompiled_gameplay.py \
             tools/generate_unity_reconstruction_project.py \
@@ -907,6 +908,17 @@ jobs:
             test -s diagnostics/assetripper-scene-script-inventory.json
           else
             echo "Scene-script inventory prerequisites are unavailable; audit skipped." | tee diagnostics/assetripper-scene-script-audit-status.txt
+          fi
+
+      - name: Promote original AssetRipper Unity project
+        if: always()
+        run: |
+          set -euo pipefail
+          if grep -qx "status=success" diagnostics/assetripper/status.txt 2>/dev/null; then
+            python3 tools/promote_assetripper_project.py
+            test -s diagnostics/reconstructed-project/UnityProject/ProjectSettings/ProjectVersion.txt
+          else
+            echo "AssetRipper export not verified; keeping the conservative UnityPy project." | tee diagnostics/assetripper-promotion-status.txt
           fi
 
       - name: Upload original-runtime forensic report
