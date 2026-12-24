@@ -165,8 +165,8 @@ def main():
                         "m_MaskInteraction: 0","m_AdditionalVertexStreams: {fileID: 0}",
                         (f"m_Sprite: {{fileID: 21300000, guid: {sg}, type: 3}}" if sg else "m_Sprite: {fileID: 0}"),
                         "m_Color: {r: %s, g: %s, b: %s, a: %s}"%(f(color.get("r",1)),f(color.get("g",1)),f(color.get("b",1)),f(color.get("a",1))),
-                        "m_FlipX: 0","m_FlipY: 0","m_DrawMode: 0",
-                        "m_Size: {x: 1, y: 1}","m_AdaptiveModeThreshold: 0.5","m_SpriteTileMode: 0",
+                        f"m_FlipX: {1 if c.get('flip_x') else 0}",f"m_FlipY: {1 if c.get('flip_y') else 0}",f"m_DrawMode: {iv(c.get('draw_mode'))}",
+                        "m_Size: {x: %s, y: %s}"%(f(xy(c.get("size"),(1,1))[0]),f(xy(c.get("size"),(1,1))[1])),"m_AdaptiveModeThreshold: 0.5","m_SpriteTileMode: 0",
                         "m_WasSpriteAssigned: 1","m_SpriteSortPoint: 0"]
                     docs.append(doc(212,cid,"SpriteRenderer",body))
                 elif typ=="Rigidbody2D":
@@ -181,7 +181,7 @@ def main():
                     docs.append(doc(50,cid,"Rigidbody2D",body))
                 elif typ in ("BoxCollider2D","CircleCollider2D"):
                     off=xy(c.get("offset"))
-                    body += ["m_Enabled: 1","m_Density: 1","m_Material: {fileID: 0}",
+                    body += [f"m_Enabled: {1 if c.get('enabled',True) else 0}","m_Density: 1","m_Material: {fileID: 0}",
                         f"m_IsTrigger: {1 if c.get('trigger') else 0}","m_UsedByEffector: 0","m_UsedByComposite: 0",
                         "m_Offset: {x: %s, y: %s}"%(f(off[0]),f(off[1]))]
                     if typ=="BoxCollider2D":
