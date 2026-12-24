@@ -41,6 +41,7 @@ jobs:
             tools/export_il2cpp_field_layout.py \
             tools/audit_assetripper_scene_scripts.py \
             tools/promote_assetripper_project.py \
+            tools/restore_main_menu_serialized_fields.py \
             tools/build_scene_reconstruction.py \
             tools/audit_decompiled_gameplay.py \
             tools/generate_unity_reconstruction_project.py \
@@ -887,6 +888,17 @@ jobs:
             echo "animations=$(find "$PROJECT_ROOT/Assets" -type f -name '*.anim' | wc -l)"
           } > diagnostics/assetripper/status.txt
           cat diagnostics/assetripper/status.txt
+
+      - name: Restore known original Main menu component references
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -f diagnostics/assetripper-export/ExportedProject/Assets/Levels/Main.unity ]; then
+            python3 tools/restore_main_menu_serialized_fields.py
+            test -s diagnostics/main-menu-serialized-fields.json
+          else
+            echo "Original Main scene unavailable; menu reference restoration skipped." | tee diagnostics/main-menu-restoration-status.txt
+          fi
 
       - name: Extract serialized field layouts from AssetRipper IL2CPP classes
         if: always()
