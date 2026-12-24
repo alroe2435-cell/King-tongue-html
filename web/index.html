@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#10182b">
+<title>King Tongue — Browser Port</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10182b;touch-action:none;font-family:system-ui,-apple-system,Segoe UI,sans-serif}body{display:grid;place-items:center}
+#game{display:block;width:100vw;height:100dvh;max-width:1100px;object-fit:contain;background:#10182b;touch-action:none}
+#hint{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);color:#dbeafe;background:#0b1224cc;border:1px solid #52617c;border-radius:12px;padding:7px 12px;font-size:12px;pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="King Tongue browser game"></canvas>
+<div id="hint">Move: ◀ ▶ · Jump: ↑ · Tap the arena to shoot your tongue</div>
+<script src="./game.js"></script>
+</body>
+</html>
