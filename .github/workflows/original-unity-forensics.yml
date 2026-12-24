@@ -9,6 +9,7 @@ on:
       - "tools/export_monobehaviour_data.py"
       - "tools/build_scene_reconstruction.py"
       - "tools/audit_decompiled_gameplay.py"
+      - "tools/generate_unity_reconstruction_project.py"
 
 permissions:
   contents: read
@@ -441,6 +442,13 @@ jobs:
             --output diagnostics/scene-reconstruction
           test -s diagnostics/scene-reconstruction/scene-manifest.json
           test -s diagnostics/scene-reconstruction/scene-manifest.md
+
+      - name: Generate inspectable Unity reconstruction prefabs
+        run: |
+          set -euo pipefail
+          python3 tools/generate_unity_reconstruction_project.py
+          test -s diagnostics/reconstructed-project/reconstruction-project-status.json
+          test -d diagnostics/reconstructed-project/UnityProject/Assets/RecoveredPrefabs
 
       - name: Check genuine Unity WebGL project readiness
         run: |
