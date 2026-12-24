@@ -38,6 +38,7 @@ METHODS = [
     # Explicit native-reviewed reconstruction; the C# decompiler left only IL type comments.
     ("Mob", "Freeze", ""),
     ("Mob", "Unfreeze", ""),
+    ("Shoot", "FirstPoint", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
@@ -139,11 +140,51 @@ MANUAL_NATIVE_RESTORATIONS = {
             },
         },
     },
+    ("Shoot", "FirstPoint"): {
+        "body": """
+        if (middlePoints.Count > 0)
+        {
+            return middlePoints[0];
+        }
+
+        if (source != null)
+        {
+            Transform sourceTransform = source.transform;
+            if (sourceTransform != null)
+            {
+                return sourceTransform.position;
+            }
+        }
+
+        throw new NullReferenceException();
+    """,
+        "source_fragments": [
+            "CollectionExtensions.Any(middlePoints)",
+            "CollectionExtensions.First(middlePoints)",
+            "source.transform",
+            "transform.position",
+            "new NullReferenceException()",
+        ],
+        "native_fragments": [
+            "param_1 + 0x58",
+            "param_1 + 0x30",
+            "FUN_00be32ac",
+            "FUN_00be3470",
+            "FUN_019d74f4",
+            "FUN_019db8c8",
+        ],
+        "field_offsets": {
+            "Shoot": {
+                "source": "0x30",
+                "middlePoints": "0x58",
+            },
+        },
+    },
 }
 
 
 def dump_class_body(text: str, name: str, base: str) -> str:
-    pattern = r"(?m)^public abstract class " + re.escape(name) + r"\s*:\s*" + re.escape(base) + r"\b[^\n]*"
+    pattern = r"(?m)^public (?:abstract )?class " + re.escape(name) + r"\s*:\s*" + re.escape(base) + r"\b[^\n]*"
     match = re.search(pattern, text)
     if not match:
         return ""
@@ -158,7 +199,7 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
     if any(fragment not in native_text for fragment in spec["native_fragments"]):
         failures.append("Ghidra native field offsets or Unity call sites do not match the reviewed method.")
     dump = DUMP_PATH.read_text(encoding="utf-8", errors="replace") if DUMP_PATH.is_file() else ""
-    bases = {"Mob": "Element", "Element": "Resetable"}
+    bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour"}
     for class_name, fields in spec["field_offsets"].items():
         class_text = dump_class_body(dump, class_name, bases[class_name])
         if not class_text:
