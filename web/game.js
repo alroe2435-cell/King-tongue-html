@@ -21,12 +21,15 @@ Promise.all([
   loadSpriteName("heroIdle","kt"),loadSpriteName("heroShoot","kt_shoot"),
   loadSpriteName("heroKick","kt_kick"),loadSpriteName("heroPunch","kt_punch"),
   loadSpriteName("heroDeath","kt_death"),loadSpriteName("heroTracted","kt_tracted"),
-  loadSpriteName("logo","Logo"),loadSpriteName("enemy","banatak03"),
+  loadSpriteName("logo","Logo"),loadSpriteName("playButton","play"),
+  loadSpriteName("levelsButton","levels"),loadSpriteName("infoButton","info"),
+  loadSpriteName("musicButton","music_on"),loadSpriteName("sfxButton","sfx_on"),
+  loadSpriteName("homeButton","home"),loadSpriteName("enemy","banatak03"),
   loadSpriteName("coin","banana"),loadSpriteName("tongue","tongue"),
   loadSpriteName("background","background_0")
 ]);
 const input={left:false,right:false,jump:false};
-const world={gravity:1450,ground:472,camX:0,score:0,lives:3,level:1,mode:"title",time:0,shake:0};
+const world={gravity:1450,ground:472,camX:0,score:0,lives:3,level:1,mode:"title",time:0,shake:0,musicOn:true,sfxOn:true};
 const player={x:145,y:400,vx:0,vy:0,r:25,face:1,onGround:false,rope:null,shoot:null,invuln:0};
 let enemies=[],anchors=[],particles=[],coins=[],last=0;
 function resetLevel(){
@@ -68,7 +71,19 @@ function setTouchControl(p,down){
 canvas.addEventListener("pointerdown",e=>{
   e.preventDefault();const p=screenPoint(e);activePointer=e.pointerId;
   canvas.setPointerCapture(e.pointerId);
-  if(world.mode!=="play"){start();return;}
+  const ux=(p.x-offsetX)/scale, uy=(p.y-offsetY)/scale;
+  if(world.mode==="title"){
+    if(Math.hypot(ux-480,uy-425)<78){start();return;}
+    if(Math.hypot(ux-345,uy-425)<55){world.mode="levels";return;}
+    if(Math.hypot(ux-610,uy-425)<48){world.musicOn=!world.musicOn;return;}
+    if(Math.hypot(ux-690,uy-425)<48){world.sfxOn=!world.sfxOn;return;}
+    return;
+  }
+  if(world.mode==="levels"){
+    if(Math.hypot(ux-75,uy-75)<70){world.mode="title";return;}
+    world.level=1;start();return;
+  }
+  if(world.mode==="over"){start();return;}
   if(setTouchControl(p,true))return;
   const wp=worldPoint(p.x,p.y);shootAt(wp.x,wp.y);
 });
@@ -138,13 +153,37 @@ function draw(){
   for(const c of controls){ctx.fillStyle="#0b1224";roundRect(c.x,H-91,c.label==="JUMP"?82:76,68,18);ctx.fill();ctx.strokeStyle="#93c5fd";ctx.lineWidth=2;ctx.stroke();ctx.fillStyle="#fff";ctx.font=c.label==="JUMP"?"bold 13px system-ui":"bold 30px system-ui";ctx.textAlign="center";ctx.fillText(c.label,c.x+(c.label==="JUMP"?41:38),H-48);}
   ctx.textAlign="left";ctx.globalAlpha=1;
   // HUD
-  ctx.fillStyle="#0b1224cc";roundRect(18,16,245,54,13);ctx.fill();ctx.strokeStyle="#64748b";ctx.stroke();
-  ctx.fillStyle="#fff";ctx.font="bold 18px system-ui";ctx.fillText("KING TONGUE",32,39);ctx.font="13px system-ui";ctx.fillStyle="#fde68a";ctx.fillText("SCORE "+world.score+"   LIVES "+ "♥".repeat(Math.max(0,world.lives)),32,58);
-  ctx.fillStyle="#dbeafe";ctx.font="bold 15px system-ui";ctx.textAlign="right";ctx.fillText("WORLD "+world.level, W-24,34);ctx.textAlign="left";
-  if(world.mode==="title"||world.mode==="over"){
-    ctx.fillStyle="#070d1dcc";ctx.fillRect(0,0,W,H);ctx.textAlign="center";
-    if(world.mode==="title"){drawImage("logo",W/2-210,90,420,150);drawImage("heroIdle",W/2-60,235,120,132);ctx.fillStyle="#facc15";ctx.font="900 44px system-ui";ctx.fillText("BROWSER PORT",W/2,395);ctx.fillStyle="#fff";ctx.font="18px system-ui";ctx.fillText("Swing. Launch. Smash.",W/2,374);ctx.fillStyle="#86efac";ctx.font="bold 20px system-ui";ctx.fillText("TAP TO START",W/2,435);}
-    else{ctx.fillStyle="#fb7185";ctx.font="900 48px system-ui";ctx.fillText("GAME OVER",W/2,250);ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText("Score: "+world.score,W/2,292);ctx.fillStyle="#86efac";ctx.fillText("TAP TO TRY AGAIN",W/2,350);}
+  if(world.mode==="play"){
+    ctx.fillStyle="#0b1224cc";roundRect(18,16,245,54,13);ctx.fill();ctx.strokeStyle="#64748b";ctx.stroke();
+    ctx.fillStyle="#fff";ctx.font="bold 18px system-ui";ctx.fillText("KING TONGUE",32,39);ctx.font="13px system-ui";ctx.fillStyle="#fde68a";ctx.fillText("SCORE "+world.score+"   LIVES "+ "♥".repeat(Math.max(0,world.lives)),32,58);
+    ctx.fillStyle="#dbeafe";ctx.font="bold 15px system-ui";ctx.textAlign="right";ctx.fillText("WORLD "+world.level, W-24,34);ctx.textAlign="left";
+  }
+  if(world.mode==="title"||world.mode==="levels"||world.mode==="over"){
+    ctx.fillStyle="#08122588";ctx.fillRect(0,0,W,H);ctx.textAlign="center";
+    if(world.mode==="title"){
+      drawImage("logo",W/2-220,42,440,205);
+      drawImage("heroIdle",W/2-64,232,128,140);
+      drawImage("levelsButton",W/2-175,386,66,66);
+      drawImage("playButton",W/2-48,378,96,96);
+      drawImage("musicButton",W/2+95,389,58,58);
+      drawImage("sfxButton",W/2+166,389,58,58);
+      ctx.fillStyle="#fff";ctx.font="bold 15px system-ui";ctx.fillText("LEVELS",W/2-142,474);
+      ctx.fillText("MUSIC",W/2+124,474);ctx.fillText("SFX",W/2+195,474);
+      ctx.fillStyle="#facc15";ctx.font="bold 16px system-ui";ctx.fillText("TAP PLAY TO START",W/2,510);
+      if(!world.musicOn){ctx.strokeStyle="#fb7185";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(W/2+98,392);ctx.lineTo(W/2+150,444);ctx.stroke();}
+      if(!world.sfxOn){ctx.strokeStyle="#fb7185";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(W/2+169,392);ctx.lineTo(W/2+221,444);ctx.stroke();}
+    }else if(world.mode==="levels"){
+      drawImage("homeButton",28,28,92,92);
+      drawImage("logo",W/2-160,55,320,150);
+      ctx.fillStyle="#fff";ctx.font="900 34px system-ui";ctx.fillText("SELECT WORLD",W/2,260);
+      ctx.fillStyle="#facc15";roundRect(W/2-130,300,260,95,18);ctx.fill();
+      ctx.fillStyle="#40230b";ctx.font="bold 25px system-ui";ctx.fillText("WORLD 1",W/2,357);
+      ctx.fillStyle="#fff";ctx.font="16px system-ui";ctx.fillText("TAP TO ENTER",W/2,450);
+    }else{
+      ctx.fillStyle="#fb7185";ctx.font="900 48px system-ui";ctx.fillText("GAME OVER",W/2,250);
+      ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText("Score: "+world.score,W/2,292);
+      ctx.fillStyle="#86efac";ctx.fillText("TAP TO TRY AGAIN",W/2,350);
+    }
     ctx.textAlign="left";
   }
   ctx.restore();
