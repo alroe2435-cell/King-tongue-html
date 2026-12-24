@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/original-unity-forensics.yml"
+      - "tools/export_monobehaviour_data.py"
+      - "tools/build_scene_reconstruction.py"
+      - "tools/audit_decompiled_gameplay.py"
 
 permissions:
   contents: read
