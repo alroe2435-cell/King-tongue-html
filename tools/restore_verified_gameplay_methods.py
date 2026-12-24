@@ -28,6 +28,7 @@ METHODS = [
     ("Player", "UpdateInteractivity", "bool value"),
     ("Player", "EndPunch", ""),
     ("Player", "EndBall", ""),
+    ("Player", "ApparitionComplete", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
