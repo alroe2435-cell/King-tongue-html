@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-unity-webgl.yml"
+      - "tools/check_webgl_readiness.py"
 
 permissions:
   contents: read
