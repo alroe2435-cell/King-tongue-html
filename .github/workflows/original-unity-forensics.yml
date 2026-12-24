@@ -143,13 +143,13 @@ jobs:
         run: |
           set -uo pipefail
           META="$(find apk-root -type f -name 'global-metadata.dat' -print -quit)"
-          API="$(curl -fsSL https://api.github.com/repos/Perfare/Il2CppDumper/releases/latest)"
+          API="$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Perfare/Il2CppDumper/releases/latest)"
           URL="$(python3 -c 'import json,sys; d=json.load(sys.stdin); a=[x["browser_download_url"] for x in d.get("assets",[]) if x["name"].startswith("Il2CppDumper-net6-v") and x["name"].endswith(".zip")]; print(a[0] if a else "")' <<< "$API")"
           if [ -z "$URL" ]; then
             echo "No compatible .NET 6 Il2CppDumper release asset was found." | tee diagnostics/il2cpp-dumper-status.txt
             exit 0
           fi
-          curl -fL "$URL" -o tools/il2cppdumper.zip
+          curl -fL --retry 5 --retry-all-errors --retry-delay 5 -H "Authorization: Bearer $GH_TOKEN" "$URL" -o tools/il2cppdumper.zip
           unzip -oq tools/il2cppdumper.zip -d tools/il2cppdumper
           DLL="$(find tools/il2cppdumper -type f -name 'Il2CppDumper.dll' -print -quit)"
           if [ -z "$DLL" ]; then
@@ -177,8 +177,11 @@ jobs:
       - name: Build a structured gameplay API from recovered IL2CPP metadata
         run: |
           set -euo pipefail
-          DUMP="$(find diagnostics/il2cpp-dump/arm64-v8a -maxdepth 1 -type f -name 'dump.cs' -print -quit)"
-          test -n "$DUMP"
+          DUMP="$(find diagnostics/il2cpp-dump/arm64-v8a -maxdepth 1 -type f -name 'dump.cs' -print -quit 2>/dev/null || true)"
+          if [ -z "$DUMP" ]; then
+            echo "Il2CppDumper did not produce dump.cs; native method API extraction is skipped for this run." | tee diagnostics/il2cpp-game-api-status.txt
+            exit 0
+          fi
           python3 tools/extract_il2cpp_game_api.py \
             --dump "$DUMP" \
             --json diagnostics/il2cpp-game-api.json \
@@ -190,6 +193,12 @@ jobs:
       - name: Disassemble selected original ARM64 gameplay methods
         run: |
           set -euo pipefail
+          if [ ! -s diagnostics/il2cpp-game-api.json ]; then
+            mkdir -p diagnostics/native-gameplay-disassembly
+            printf '%s\\n' '{"status":"blocked_missing_il2cpp_game_api","selected_method_count":0,"instruction_count":0}' > diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json
+            echo "Native disassembly skipped because Il2CppDumper did not produce a method API." > diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.md
+            exit 0
+          fi
           sudo apt-get update
           sudo apt-get install -y binutils-aarch64-linux-gnu
           LIB="$(find apk-root -type f -path "*/arm64-v8a/libil2cpp.so" -print -quit)"
