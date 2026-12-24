@@ -162,7 +162,7 @@ def extract_file(path: Path):
                 field = parse_field(line, pending_attributes)
                 if field:
                     fields.append(field)
-                if stripped and not stripped.startswith("[") and not field:
+                if stripped and not stripped.startswith("["):
                     pending_attributes = []
             depth += brace_delta(line)
             if depth < 0:
