@@ -11,6 +11,7 @@ for p in (root/"UnityProject",root/"unity",root/"project",root/"original-unity-p
 report={
  "status":"ready_for_unity_builder" if candidates else "blocked_missing_unity_project",
  "unity_project_candidates":[str(p) for p in candidates],
+ "project_path":str(candidates[0]) if candidates else None,
  "project_version_files":[str(p/"ProjectSettings"/"ProjectVersion.txt") for p in candidates],
  "webgl_build_created":False,
  "blockers":[]}
