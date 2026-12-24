@@ -377,6 +377,11 @@ jobs:
           test -s diagnostics/scene-reconstruction/scene-manifest.json
           test -s diagnostics/scene-reconstruction/scene-manifest.md
 
+      - name: Check genuine Unity WebGL project readiness
+        run: |
+          set -euo pipefail
+          python3 tools/check_webgl_readiness.py
+
       - name: Audit unresolved Unity sprite and animator pointers
         run: |
           set -euo pipefail
