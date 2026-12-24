@@ -259,6 +259,34 @@ jobs:
           print("\n".join(summary))
           PY
 
+      - name: Recover managed assemblies and CIL with Cpp2IL Linux
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          mkdir -p diagnostics/cpp2il
+          URL="https://nightly.link/SamboyCoding/Cpp2IL/workflows/dotnet-core/development/Cpp2IL-net9-linux-x64.zip"
+          if ! curl -fL --retry 3 --retry-delay 5 "$URL" -o tools/cpp2il-linux.zip; then
+            echo "Could not download the official Cpp2IL Linux CI build." | tee diagnostics/cpp2il/status.txt
+            exit 0
+          fi
+          unzip -oq tools/cpp2il-linux.zip -d tools/cpp2il
+          BIN="$(find tools/cpp2il -maxdepth 3 -type f -name 'Cpp2IL' -print -quit)"
+          if [ -z "$BIN" ]; then
+            echo "Cpp2IL executable not found in downloaded archive." | tee diagnostics/cpp2il/status.txt
+            find tools/cpp2il -maxdepth 3 -type f -printf '%p %s bytes\\n' > diagnostics/cpp2il/files.txt
+            exit 0
+          fi
+          chmod +x "$BIN"
+          "$BIN" --list-output-formats > diagnostics/cpp2il/output-formats.txt 2>&1 || true
+          "$BIN" --list-processors > diagnostics/cpp2il/processors.txt 2>&1 || true
+          set +e
+          "$BIN" --game-path="$PWD/apk-root" --output-as dll_il_recovery --output-to "$PWD/diagnostics/cpp2il/recovered" --verbose > diagnostics/cpp2il/run.log 2>&1
+          CODE=$?
+          set -e
+          echo "Cpp2IL exit code: $CODE" | tee diagnostics/cpp2il/status.txt
+          tail -n 120 diagnostics/cpp2il/run.log || true
+          find diagnostics/cpp2il/recovered -type f -printf '%p %s bytes\\n' 2>/dev/null | head -n 500 > diagnostics/cpp2il/recovered-files.txt || true
+
       - name: Determine whether a real Unity WebGL build can be produced
         run: |
           python3 - <<'PY'
