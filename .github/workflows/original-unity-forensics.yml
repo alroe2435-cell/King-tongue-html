@@ -225,6 +225,8 @@ jobs:
               except Exception:
                   return str(value)
           pointer_info_cache = {}
+          referenced_sprite_dir = Path("diagnostics/reconstructed-project/Assets/OriginalArt/Sprites")
+          referenced_sprite_dir.mkdir(parents=True, exist_ok=True)
           def pointer_info(value):
               if value is None:
                   return None
@@ -236,6 +238,15 @@ jobs:
                   info = {"source_file_key": key[0], "file_id": key[1],
                           "path_id": key[2], "target_name": getattr(target, "m_Name", "") or getattr(target, "name", "") or "",
                           "target_type": type(target).__name__}
+                  if info["target_type"] == "Sprite":
+                      try:
+                          image = getattr(target, "image", None)
+                          if image is not None:
+                              filename = f"sprite_{key[2]}_file{key[1]}.png"
+                              image.save(referenced_sprite_dir / filename)
+                              info["exported_file"] = f"Assets/OriginalArt/Sprites/{filename}"
+                      except Exception as image_error:
+                          info["image_export_error"] = str(image_error)[:200]
                   pointer_info_cache[key] = info
                   return info
               except Exception as exc:
@@ -364,6 +375,9 @@ jobs:
                                                           "name": target.get("target_name", ""), "file_id": target.get("file_id")}
                                                          if target.get("target_type") else None))
           Path("diagnostics/unity-pointer-debug.json").write_text(json.dumps(pointer_debug, indent=2), encoding="utf-8")
+          Path("diagnostics/reconstructed-project").mkdir(parents=True, exist_ok=True)
+          Path("diagnostics/reconstructed-project/referenced-sprite-index.json").write_text(
+              json.dumps(list(pointer_info_cache.values()), indent=2), encoding="utf-8")
           transform_components = [component for go in game_objects for component in go["component_details"]
                                    if component["type"] in {"Transform", "RectTransform"}]
           sprite_renderers = [component for go in game_objects for component in go["component_details"]
