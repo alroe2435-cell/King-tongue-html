@@ -14,6 +14,7 @@ if len(args) < 1:
     raise Exception("Expected native gameplay disassembly JSON path")
 
 input_path = args[0]
+output_argument = args[1] if len(args) > 1 else "diagnostics/ghidra-gameplay"
 if not os.path.isabs(input_path):
     input_path = os.path.abspath(input_path)
 if not os.path.isfile(input_path):
@@ -26,7 +27,7 @@ methods = source.get("methods", [])
 if not methods:
     raise Exception("No selected native gameplay methods found")
 
-out_dir = os.path.abspath("diagnostics/ghidra-gameplay")
+out_dir = os.path.abspath(output_argument)
 if not os.path.isdir(out_dir):
     os.makedirs(out_dir)
 
