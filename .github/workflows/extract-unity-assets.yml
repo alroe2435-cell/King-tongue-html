@@ -120,30 +120,21 @@ jobs:
       - name: Build browser-ready asset package
         run: |
           set -euo pipefail
+          mkdir -p web/assets/audio-source
+          cp package/assets/*.bank web/assets/audio-source/
           cat > web/ASSET-README.md <<'EOF'
-          # Extracted King Tongue assets
+          # King Tongue browser build
 
-          These files were exported from the original Android Unity data archive by UnityPy.
-          The HTML port must load these assets by their generated filenames; this package does not contain the Unity runtime or original executable game logic.
+          This package contains the browser game source and sprites exported from the original Android Unity data archive.
+          The original game uses Unity IL2CPP; the web port reimplements gameplay in JavaScript and uses exported original art. The APK and Unity runtime are not embedded in the page.
+          Original FMOD bank files are preserved under assets/audio-source for later audio conversion.
           EOF
-          cat > web/index.html <<'EOF'
-          <!doctype html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-            <meta name="theme-color" content="#111827">
-            <title>King Tongue — Web Port</title>
-            <style>
-              *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111827;color:#fff;font-family:system-ui,sans-serif}
-              main{height:100%;display:grid;place-items:center;padding:18px;text-align:center}
-              section{max-width:720px}h1{font-size:clamp(2rem,8vw,4rem);margin:.2em 0;color:#facc15}
-              p{line-height:1.55;color:#d1d5db}#status{font-weight:700;color:#86efac}
-            </style>
-          </head>
-          <body><main><section><h1>KING TONGUE</h1><p>Browser port foundation</p><p id="status">Original Unity assets are being prepared.</p><p>This page is a build shell, not the completed game. Gameplay will be implemented in browser code using the extracted game assets.</p></section></main></body>
-          </html>
-          EOF
+          test -s web/index.html
+          test -s web/game.js
+          test -s web/assets/sprite_282_Sprite_282.png
+          test -s web/assets/sprite_327_Sprite_327.png
+          node --check web/game.js
+          echo "Browser package validated: $(find web/assets -type f | wc -l) assets"
 
       - name: Upload extracted assets and browser foundation
         uses: actions/upload-artifact@v4
