@@ -750,21 +750,38 @@ jobs:
           print(Path("diagnostics/unity-reference-pointer-audit.md").read_text())
           PY
 
+      - name: Set up .NET 10 for Cpp2IL fallback build
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
       - name: Recover managed assemblies and CIL with Cpp2IL Linux
         continue-on-error: true
         run: |
           set -uo pipefail
-          mkdir -p diagnostics/cpp2il
+          mkdir -p diagnostics/cpp2il tools/cpp2il
+          BIN=""
           URL="https://nightly.link/SamboyCoding/Cpp2IL/workflows/dotnet-core/development/Cpp2IL-net9-linux-x64.zip"
-          if ! curl -fL --retry 3 --retry-delay 5 "$URL" -o tools/cpp2il-linux.zip; then
-            echo "Could not download the official Cpp2IL Linux CI build." | tee diagnostics/cpp2il/status.txt
-            exit 0
+          if curl -fL --retry 3 --retry-delay 5 "$URL" -o tools/cpp2il-linux.zip; then
+            unzip -oq tools/cpp2il-linux.zip -d tools/cpp2il
+            BIN="$(find tools/cpp2il -maxdepth 4 -type f -name 'Cpp2IL' -print -quit)"
+          else
+            echo "Nightly Cpp2IL artifact unavailable; building the official development source instead." | tee diagnostics/cpp2il-download-fallback.txt
           fi
-          unzip -oq tools/cpp2il-linux.zip -d tools/cpp2il
-          BIN="$(find tools/cpp2il -maxdepth 3 -type f -name 'Cpp2IL' -print -quit)"
+
           if [ -z "$BIN" ]; then
-            echo "Cpp2IL executable not found in downloaded archive." | tee diagnostics/cpp2il/status.txt
-            find tools/cpp2il -maxdepth 3 -type f -printf '%p %s bytes\\n' > diagnostics/cpp2il/files.txt
+            rm -rf tools/cpp2il-source
+            if git clone --depth 1 --branch development https://github.com/SamboyCoding/Cpp2IL.git tools/cpp2il-source; then
+              if dotnet publish tools/cpp2il-source/Cpp2IL/Cpp2IL.csproj \
+                -c Release -f net10.0 -r linux-x64 --self-contained true \
+                /p:PublishSingleFile=true -o "$PWD/tools/cpp2il-publish"; then
+                BIN="$PWD/tools/cpp2il-publish/Cpp2IL"
+              fi
+            fi
+          fi
+
+          if [ -z "$BIN" ] || [ ! -s "$BIN" ]; then
+            echo "Both the official nightly artifact and source-build fallback failed." | tee diagnostics/cpp2il/status.txt
             exit 0
           fi
           chmod +x "$BIN"
