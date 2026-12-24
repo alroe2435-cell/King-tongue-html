@@ -13,8 +13,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: king-tongue-unity-extraction
@@ -137,11 +135,11 @@ jobs:
           mkdir -p web/assets/audio-source
           cp package/assets/*.bank web/assets/audio-source/
           cat > web/ASSET-README.md <<'EOF'
-          # King Tongue browser build
+          # King Tongue extracted assets — prototype archived
 
-          This package contains the browser game source and sprites exported from the original Android Unity data archive.
-          The original game uses Unity IL2CPP; the web port reimplements gameplay in JavaScript and uses exported original art. The APK and Unity runtime are not embedded in the page.
-          Original FMOD bank files are preserved under assets/audio-source for later audio conversion.
+          The JavaScript Canvas game in this directory is a retired prototype, not an authentic port of King Tongue.
+          It must not be presented or deployed as the game. The active recovery target is the original Unity IL2CPP runtime and its verified gameplay methods.
+          Original scenes, sprites, animation data, and FMOD banks are retained as reconstruction inputs.
           EOF
           test -s web/index.html
           test -s web/game.js
@@ -172,7 +170,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Configure GitHub Pages (optional)
+      - name: Keep prototype deployment disabled until the genuine runtime is ready
+        if: false
         id: pages
         continue-on-error: true
         uses: actions/configure-pages@v5
