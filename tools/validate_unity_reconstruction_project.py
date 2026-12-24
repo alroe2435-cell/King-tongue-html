@@ -50,7 +50,8 @@ def main():
     scene_roots=[]
     for scene in scenes:
         text=scene.read_text(errors="replace")
-        refs=[int(x) for x in re.findall(r"^\s+- \{fileID:\s*(\d+)\}",text,re.M)]
+        root_block=re.search(r"SceneRoots:\\s*m_Roots:\\s*(.*?)(?=\\n--- !u!|\\Z)",text,re.S)
+        refs=[int(x) for x in re.findall(r"\\{fileID:\\s*(\\d+)\\}",root_block.group(1))] if root_block else []
         ids=set(int(x) for x in DOC.findall(text))
         missing=[x for x in refs if x not in ids]
         if missing: errors.append(f"{scene.name}: SceneRoots references missing transforms {missing[:8]}")
