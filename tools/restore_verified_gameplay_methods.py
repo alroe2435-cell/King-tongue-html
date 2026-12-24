@@ -19,6 +19,7 @@ METHODS = [
     ("Shoot", "IsConnectedTo", "Transform t"),
     ("Shoot", "FixedUpdate", ""),
     ("Camera2D", "SetOrthoSize", "float size"),
+    ("Camera2D", "GetOrthoSize", ""),
     ("Banana", "Reset", ""),
     # Additional field-only Player methods. Each still passes the same
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
