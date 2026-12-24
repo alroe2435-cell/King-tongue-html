@@ -37,6 +37,7 @@ METHODS = [
     ("Level", "OnDestroy", ""),
     # Explicit native-reviewed reconstruction; the C# decompiler left only IL type comments.
     ("Mob", "Freeze", ""),
+    ("Mob", "Unfreeze", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
@@ -88,6 +89,50 @@ MANUAL_NATIVE_RESTORATIONS = {
                 "<apparitionCompleted>k__BackingField": "0x40",
                 "<isFreezed>k__BackingField": "0x41",
                 "isProjectile": "0x42",
+            },
+            "Element": {
+                "<r2D>k__BackingField": "0x18",
+            },
+        },
+    },
+    ("Mob", "Unfreeze"): {
+        "body": """
+        if (!isFreezed)
+        {
+            return false;
+        }
+
+        Rigidbody2D body = base.r2D;
+        if (body == null)
+        {
+            throw new System.NullReferenceException();
+        }
+
+        body.isKinematic = false;
+        if (body == null)
+        {
+            throw new System.NullReferenceException();
+        }
+
+        body.WakeUp();
+        isFreezed = false;
+        return true;
+    """,
+        "source_fragments": [
+            "isFreezed__BackingField",
+            "r2D__BackingField.isKinematic = false;",
+            "r2D__BackingField.WakeUp();",
+            "isFreezed__BackingField = false;",
+        ],
+        "native_fragments": [
+            "param_1 + 0x41",
+            "param_1 + 0x18",
+            "FUN_01a1cc88",
+            "FUN_01a1cd54",
+        ],
+        "field_offsets": {
+            "Mob": {
+                "<isFreezed>k__BackingField": "0x41",
             },
             "Element": {
                 "<r2D>k__BackingField": "0x18",
