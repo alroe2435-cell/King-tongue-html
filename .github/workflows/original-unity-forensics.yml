@@ -368,6 +368,98 @@ jobs:
           print("\n".join(summary))
           PY
 
+      - name: Audit unresolved Unity sprite and animator pointers
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import json, UnityPy
+
+          data_file = next(Path("apk-root").rglob("data.unity3d"))
+          env = UnityPy.load(str(data_file))
+          rows = []
+          counts = Counter()
+          def safe_attr(obj, name):
+              try:
+                  value = getattr(obj, name, None)
+                  if value is None or isinstance(value, (str, int, float, bool)):
+                      return value
+                  return str(value)[:300]
+              except Exception as exc:
+                  return "ERROR: " + str(exc)[:180]
+          for obj in env.objects:
+              if obj.type.name not in {"SpriteRenderer", "Animator"}:
+                  continue
+              try:
+                  data = obj.read()
+                  go_ptr = getattr(data, "m_GameObject", None)
+                  ref_name = "m_Sprite" if obj.type.name == "SpriteRenderer" else "m_Controller"
+                  ptr = getattr(data, ref_name, None)
+                  if ptr is None:
+                      continue
+                  path_id = safe_attr(ptr, "path_id")
+                  file_id = safe_attr(ptr, "file_id")
+                  if not path_id:
+                      continue
+                  source_file = getattr(ptr, "assetsfile", None)
+                  try:
+                      target = ptr.read()
+                      target_name = getattr(target, "m_Name", None) or getattr(target, "name", None)
+                      target_type = type(target).__name__
+                  except Exception as exc:
+                      target_name = None
+                      target_type = None
+                      read_error = str(exc)[:240]
+                  else:
+                      read_error = None
+                  row = {
+                      "component_type": obj.type.name,
+                      "component_path_id": int(obj.path_id),
+                      "game_object_path_id": safe_attr(go_ptr, "path_id"),
+                      "reference_field": ref_name,
+                      "pointer_file_id": file_id,
+                      "pointer_path_id": path_id,
+                      "source_assetsfile_type": type(source_file).__name__ if source_file is not None else None,
+                      "source_assetsfile_name": safe_attr(source_file, "name") if source_file is not None else None,
+                      "source_assetsfile_path": safe_attr(source_file, "path") if source_file is not None else None,
+                      "target_name_from_pointer_read": target_name,
+                      "target_type_from_pointer_read": target_type,
+                      "pointer_repr": repr(ptr)[:500],
+                      "read_error": read_error,
+                  }
+                  rows.append(row)
+                  counts[(obj.type.name, str(file_id))] += 1
+              except Exception as exc:
+                  rows.append({"component_type": obj.type.name, "component_path_id": int(obj.path_id), "audit_error": str(exc)[:240]})
+          env_files = []
+          files = getattr(env, "files", None)
+          if isinstance(files, dict):
+              for key, value in files.items():
+                  env_files.append({"key": str(key), "type": type(value).__name__, "name": safe_attr(value, "name"), "path": safe_attr(value, "path")})
+          elif files is not None:
+              try:
+                  for value in files:
+                      env_files.append({"type": type(value).__name__, "name": safe_attr(value, "name"), "path": safe_attr(value, "path")})
+              except Exception as exc:
+                  env_files.append({"inspection_error": str(exc)[:240], "repr": repr(files)[:1000]})
+          result = {
+              "data_file": str(data_file),
+              "environment_files": env_files,
+              "pointer_counts_by_component_and_file_id": [{"component_type": k[0], "file_id": k[1], "count": v} for k, v in counts.items()],
+              "pointer_records": rows,
+          }
+          Path("diagnostics/unity-reference-pointer-audit.json").write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+          Path("diagnostics/unity-reference-pointer-audit.md").write_text(
+              "# Unity external-reference pointer audit\\n\\n" +
+              f"- Pointer records: **{len(rows)}**\\n" +
+              f"- Serialized environment files listed: **{len(env_files)}**\\n\\n" +
+              "## Pointer counts by component and file ID\\n\\n" +
+              "\\n".join(f"- {k[0]} / file_id {k[1]}: **{v}**" for k, v in counts.items()) + "\\n",
+              encoding="utf-8")
+          print(Path("diagnostics/unity-reference-pointer-audit.md").read_text())
+          PY
+
       - name: Recover managed assemblies and CIL with Cpp2IL Linux
         continue-on-error: true
         run: |
