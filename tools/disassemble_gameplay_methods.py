@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Disassemble selected original ARM64 gameplay methods using Il2CppDumper RVAs."""
-import argparse, json, re, shutil, subprocess
+"""Disassemble selected ARM64 methods using exact neighboring IL2CPP method RVAs."""
+import argparse
+import json
+import re
+import shutil
+import subprocess
 from pathlib import Path
 
 TARGETS = {
@@ -13,54 +17,140 @@ TARGETS = {
     "Camera2D": ["LateUpdate", "SetAspectRatio", "FitPosition", "IsVisible", "SetOrthoSize", "Shake("],
     "KingTongueMain": ["Start(", "ResetTimeScale", "set_timeScale", "get_timeScale"],
 }
+MAX_FUNCTION_BYTES = 0x4000
+
+
+def method_rvas(api):
+    """Return all distinct known method starts, not just the selected gameplay methods."""
+    addresses = set()
+    for type_info in api.get("types", []):
+        for method in type_info.get("methods", []):
+            value = method.get("rva")
+            if not value:
+                continue
+            try:
+                address = int(value, 16)
+            except (TypeError, ValueError):
+                continue
+            if address > 0:
+                addresses.add(address)
+    return sorted(addresses)
+
+
 def main():
-    ap=argparse.ArgumentParser()
-    ap.add_argument("--api",default="diagnostics/il2cpp-game-api.json")
-    ap.add_argument("--binary",default="")
-    ap.add_argument("--output",default="diagnostics/native-gameplay-disassembly")
-    args=ap.parse_args()
-    binary=Path(args.binary) if args.binary else None
-    objdump=shutil.which("aarch64-linux-gnu-objdump") or shutil.which("llvm-objdump")
-    out=Path(args.output); out.mkdir(parents=True,exist_ok=True)
-    api=json.loads(Path(args.api).read_text())
-    selected=[]
-    for t in api.get("types",[]):
-        cls=t.get("name","")
-        if cls not in TARGETS: continue
-        for m in t.get("methods",[]):
-            sig=m.get("signature","")
-            if any(term in sig for term in TARGETS[cls]) and m.get("rva"):
-                selected.append({"class":cls,"rva":m["rva"],"signature":sig})
-    selected.sort(key=lambda x:int(x["rva"],16))
-    rows=[]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--api", default="diagnostics/il2cpp-game-api.json")
+    parser.add_argument("--binary", default="")
+    parser.add_argument("--output", default="diagnostics/native-gameplay-disassembly")
+    args = parser.parse_args()
+
+    binary = Path(args.binary) if args.binary else None
+    objdump = shutil.which("aarch64-linux-gnu-objdump") or shutil.which("llvm-objdump")
+    output_dir = Path(args.output)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    api = json.loads(Path(args.api).read_text(encoding="utf-8"))
+
+    selected = []
+    for type_info in api.get("types", []):
+        class_name = type_info.get("name", "")
+        if class_name not in TARGETS:
+            continue
+        for method in type_info.get("methods", []):
+            signature = method.get("signature", "")
+            if any(term in signature for term in TARGETS[class_name]) and method.get("rva"):
+                selected.append({
+                    "class": class_name,
+                    "rva": method["rva"],
+                    "signature": signature,
+                })
+    selected.sort(key=lambda item: int(item["rva"], 16))
+
+    all_starts = method_rvas(api)
+    rows = []
     if not binary or not binary.is_file():
-        status="blocked_missing_arm64_binary"
+        status = "blocked_missing_arm64_binary"
     elif not objdump:
-        status="blocked_missing_aarch64_objdump"
+        status = "blocked_missing_aarch64_objdump"
     else:
-        status="disassembling"
-        for index,item in enumerate(selected):
-            start=int(item["rva"],16)
-            next_rva=int(selected[index+1]["rva"],16) if index+1<len(selected) else start+0x200
-            stop=min(start+0x240, next_rva if next_rva>start else start+0x100)
-            cmd=[objdump,"-d",f"--start-address=0x{start:x}",f"--stop-address=0x{stop:x}",str(binary)]
-            proc=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-            output=proc.stdout
-            instruction_count=len(re.findall(r"^\s*[0-9a-f]+:\s+[0-9a-f]{8}\s+",output,re.M))
-            rows.append({**item,"start":hex(start),"stop":hex(stop),"returncode":proc.returncode,
-                         "instruction_count":instruction_count,"disassembly":output[-12000:]})
-        status="success" if any(x["instruction_count"] for x in rows) else "no_instructions_at_reported_rvas"
-    result={"format":"king-tongue-native-gameplay-disassembly-v1","status":status,
-            "binary":str(binary) if binary else None,"objdump":objdump,
-            "selected_method_count":len(selected),"disassembled_method_count":len(rows),
-            "instruction_count":sum(x.get("instruction_count",0) for x in rows),
-            "methods":rows}
-    (out/"native-gameplay-disassembly.json").write_text(json.dumps(result,indent=2)+"\n")
-    md=["# Original ARM64 gameplay method disassembly","",f"- Status: **{status}**",
-        f"- Selected methods: **{len(selected)}**",f"- Instruction lines: **{result['instruction_count']}**",""]
+        for item in selected:
+            start = int(item["rva"], 16)
+            next_starts = [address for address in all_starts if address > start]
+            next_start = next_starts[0] if next_starts else None
+            if next_start is None:
+                stop = start + MAX_FUNCTION_BYTES
+                boundary = "safety_cap_no_next_known_method"
+            elif next_start - start > MAX_FUNCTION_BYTES:
+                stop = start + MAX_FUNCTION_BYTES
+                boundary = "safety_cap_before_next_known_method"
+            else:
+                stop = next_start
+                boundary = "next_known_il2cpp_method_rva"
+
+            command = [
+                objdump, "-d", f"--start-address=0x{start:x}",
+                f"--stop-address=0x{stop:x}", str(binary),
+            ]
+            process = subprocess.run(
+                command, text=True, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, check=False,
+            )
+            disassembly = process.stdout
+            instruction_count = len(re.findall(
+                r"^\\s*[0-9a-f]+:\\s+[0-9a-f]{8}\\s+", disassembly, re.M
+            ))
+            rows.append({
+                **item,
+                "start": hex(start),
+                "stop": hex(stop),
+                "byte_span": stop - start,
+                "boundary_method": boundary,
+                "returncode": process.returncode,
+                "instruction_count": instruction_count,
+                "disassembly": disassembly[-64000:],
+            })
+        status = "success" if any(row["instruction_count"] for row in rows) else "no_instructions_at_reported_rvas"
+
+    result = {
+        "format": "king-tongue-native-gameplay-disassembly-v2",
+        "status": status,
+        "binary": str(binary) if binary else None,
+        "objdump": objdump,
+        "known_method_start_count": len(all_starts),
+        "max_function_bytes": MAX_FUNCTION_BYTES,
+        "selected_method_count": len(selected),
+        "disassembled_method_count": len(rows),
+        "instruction_count": sum(row.get("instruction_count", 0) for row in rows),
+        "methods": rows,
+    }
+    (output_dir / "native-gameplay-disassembly.json").write_text(
+        json.dumps(result, indent=2) + "\\n", encoding="utf-8"
+    )
+
+    lines = [
+        "# Original ARM64 gameplay method disassembly",
+        "",
+        f"- Status: **{status}**",
+        f"- Selected methods: **{len(selected)}**",
+        f"- All known method starts used for boundaries: **{len(all_starts)}**",
+        f"- Instruction lines: **{result['instruction_count']}**",
+        "",
+    ]
     for row in rows:
-        md += [f"## {row['class']} — {row['signature']}",f"- RVA: {row['rva']}",
-               f"- Instructions: {row['instruction_count']}","",row["disassembly"].strip(),""]
-    (out/"native-gameplay-disassembly.md").write_text("\n".join(md)+"\n")
-    print("\n".join(md[:20]))
-if __name__=="__main__": main()
+        lines.extend([
+            f"## {row['class']} — {row['signature']}",
+            f"- RVA: {row['rva']}",
+            f"- Range: {row['start']}–{row['stop']} ({row['byte_span']} bytes)",
+            f"- Boundary: {row['boundary_method']}",
+            f"- Instructions: {row['instruction_count']}",
+            "",
+            row["disassembly"].strip(),
+            "",
+        ])
+    (output_dir / "native-gameplay-disassembly.md").write_text(
+        "\\n".join(lines) + "\\n", encoding="utf-8"
+    )
+    print("\\n".join(lines[:20]))
+
+
+if __name__ == "__main__":
+    main()
