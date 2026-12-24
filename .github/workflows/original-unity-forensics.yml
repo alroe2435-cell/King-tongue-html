@@ -14,6 +14,7 @@ on:
       - "tools/check_webgl_readiness.py"
       - "tools/build_wasm_recovery_manifest.py"
       - "tools/verify_wasm_primitives.py"
+      - "tools/restore_verified_gameplay_methods.py"
       - "wasm/test_recovered_core.js"
       - "wasm/recovered_core.cpp"
       - "tools/ghidra-scripts/DecompileGameplay.py"
@@ -55,6 +56,7 @@ jobs:
             tools/check_webgl_readiness.py \
             tools/build_wasm_recovery_manifest.py \
             tools/verify_wasm_primitives.py \
+            tools/restore_verified_gameplay_methods.py \
             tools/validate_unity_reconstruction_project.py
 
       - name: Download and verify the exact original release
@@ -989,6 +991,19 @@ jobs:
             test -s diagnostics/assetripper-scene-script-inventory.json
           else
             echo "Scene-script inventory prerequisites are unavailable; audit skipped." | tee diagnostics/assetripper-scene-script-audit-status.txt
+          fi
+
+      - name: Restore only evidence-verified gameplay method bodies
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -d diagnostics/assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp ] \
+            && [ -d diagnostics/decompiled-gameplay ] \
+            && [ -s diagnostics/ghidra-gameplay/ghidra-gameplay-summary.json ]; then
+            python3 tools/restore_verified_gameplay_methods.py
+            test -s diagnostics/verified-gameplay-restoration.json
+          else
+            echo "Verified method restoration skipped: original AssetRipper scripts or native source evidence unavailable." | tee diagnostics/verified-gameplay-restoration-status.txt
           fi
 
       - name: Promote original AssetRipper Unity project
