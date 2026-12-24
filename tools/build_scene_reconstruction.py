@@ -11,6 +11,117 @@ from pathlib import Path
 def load_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8")) if path and Path(path).is_file() else {}
 
+
+def nested_fields(value):
+    return value.get("fields", {}) if isinstance(value, dict) else {}
+
+
+def offset_data(value):
+    fields = nested_fields(value)
+    return nested_fields(fields.get("data"))
+
+
+def build_animation_controller_manifest(records):
+    by_key={(r.get("serialized_file_key"),r.get("path_id")):r for r in records}
+    controllers=[]
+    for record in records:
+        if record.get("type")!="AnimatorController":
+            continue
+        graph=nested_fields(record.get("serialized_controller_graph"))
+        tos={int(item[0]):str(item[1]) for item in graph.get("m_TOS",[])
+             if isinstance(item,(list,tuple)) and len(item)>=2}
+        clip_refs=graph.get("m_AnimationClips",[]) or []
+        clip_assets=[]
+        for index,pointer in enumerate(clip_refs):
+            path_id=pointer.get("path_id") if isinstance(pointer,dict) else None
+            clip=by_key.get((record.get("serialized_file_key"),path_id),{})
+            clip_assets.append({"index":index,"path_id":path_id,
+                                "name":clip.get("name","")})
+        controller=nested_fields(graph.get("m_Controller"))
+        state_machines=[]
+        for machine_index,pointer in enumerate(controller.get("m_StateMachineArray",[]) or []):
+            machine=offset_data(pointer)
+            states=[]
+            raw_states=machine.get("m_StateConstantArray",[]) or []
+            for state_index,state_pointer in enumerate(raw_states):
+                state=offset_data(state_pointer)
+                name=tos.get(int(state.get("m_NameID",0) or 0),str(state.get("m_NameID","")))
+                motions=[]
+                for tree_pointer in state.get("m_BlendTreeConstantArray",[]) or []:
+                    tree=offset_data(tree_pointer)
+                    for node_pointer in tree.get("m_NodeArray",[]) or []:
+                        node=offset_data(node_pointer)
+                        clip_index=node.get("m_ClipID")
+                        clip=(clip_assets[int(clip_index)] if isinstance(clip_index,int)
+                              and 0<=clip_index<len(clip_assets) else None)
+                        motions.append({"clip_index":clip_index,
+                                        "clip_name":clip.get("name") if clip else None,
+                                        "blend_type":node.get("m_BlendType"),
+                                        "duration":node.get("m_Duration"),
+                                        "cycle_offset":node.get("m_CycleOffset"),
+                                        "mirror":node.get("m_Mirror"),
+                                        "child_indices":node.get("m_ChildIndices")})
+                transitions=[]
+                for transition_pointer in state.get("m_TransitionConstantArray",[]) or []:
+                    transition=offset_data(transition_pointer)
+                    conditions=[]
+                    for condition_pointer in transition.get("m_ConditionConstantArray",[]) or []:
+                        condition=offset_data(condition_pointer)
+                        event_id=int(condition.get("m_EventID",0) or 0)
+                        conditions.append({"parameter":tos.get(event_id,str(event_id)),
+                                           "event_id":event_id,
+                                           "mode":condition.get("m_ConditionMode"),
+                                           "threshold":condition.get("m_EventThreshold")})
+                    destination=transition.get("m_DestinationState")
+                    transitions.append({"destination_index":destination,
+                                         "destination_name":(
+                                             tos.get(int(nested_fields(raw_states[int(destination)]).get("data",{}).get("fields",{}).get("m_NameID",0) or 0),str(destination))
+                                             if isinstance(destination,int) and 0<=destination<len(raw_states)
+                                             else None),
+                                         "conditions":conditions,
+                                         "has_exit_time":transition.get("m_HasExitTime"),
+                                         "exit_time":transition.get("m_ExitTime"),
+                                         "duration":transition.get("m_TransitionDuration"),
+                                         "offset":transition.get("m_TransitionOffset"),
+                                         "full_path":tos.get(int(transition.get("m_FullPathID",0) or 0),"")})
+                states.append({"index":state_index,"name":name,
+                               "name_id":state.get("m_NameID"),
+                               "full_path_id":state.get("m_FullPathID"),
+                               "loop":state.get("m_Loop"),
+                               "speed":state.get("m_Speed"),
+                               "motions":motions,"transitions":transitions})
+            selectors=[]
+            for selector_pointer in machine.get("m_SelectorStateConstantArray",[]) or []:
+                selector=offset_data(selector_pointer)
+                selector_transitions=[]
+                for transition_pointer in selector.get("m_TransitionConstantArray",[]) or []:
+                    transition=offset_data(transition_pointer)
+                    selector_transitions.append({"destination_index":transition.get("m_Destination"),
+                                                 "conditions":[offset_data(p) for p in transition.get("m_ConditionConstantArray",[]) or []]})
+                selectors.append({"full_path":tos.get(int(selector.get("m_FullPathID",0) or 0),""),
+                                  "is_entry":selector.get("m_IsEntry"),
+                                  "transitions":selector_transitions})
+            state_machines.append({"index":machine_index,
+                                   "default_state_index":machine.get("m_DefaultState"),
+                                   "states":states,"selectors":selectors})
+        parameter_values=offset_data(controller.get("m_Values")).get("m_ValueArray",[]) or []
+        parameters=[]
+        for value_pointer in parameter_values:
+            value=offset_data(value_pointer)
+            value_id=int(value.get("m_ID",0) or 0)
+            parameters.append({"name":tos.get(value_id,str(value_id)),
+                               "name_id":value_id,"type":value.get("m_Type"),
+                               "index":value.get("m_Index")})
+        controllers.append({"name":record.get("name",""),
+                            "serialized_file_key":record.get("serialized_file_key"),
+                            "path_id":record.get("path_id"),
+                            "clip_assets":clip_assets,"parameters":parameters,
+                            "state_machines":state_machines,
+                            "tos_entries":len(tos)})
+    return {"format":"king-tongue-recovered-animator-controller-manifest-v1",
+            "source":"Original Unity serialized AnimatorController graph",
+            "controller_count":len(controllers),"controllers":controllers}
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--input",default="diagnostics/unity-hierarchy-physics.json")
@@ -116,6 +227,9 @@ def main():
       "mono_behaviour_class_counts":behaviour_data.get("class_counts",{}),
       "mono_behaviour_read_error_count":len(behaviour_data.get("read_errors",[]))}
     (out/"scene-manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    animation_manifest=build_animation_controller_manifest(records)
+    (out/"animation-controller-manifest.json").write_text(
+        json.dumps(animation_manifest,indent=2),encoding="utf-8")
     lines=["# Recovered Unity reconstruction bundle","",
       f"- GameObjects: **{len(objects)}**",f"- Root objects: **{len(roots)}**",
       f"- Sprite objects: **{len(by_type['Sprite'])}**",f"- Texture2D objects: **{len(by_type['Texture2D'])}**",
