@@ -17,13 +17,23 @@ PATCHED = []
 
 
 def replace_method(text: str, name: str, body: str, *, occurrence: int = 0) -> str:
-    pattern = re.compile(
-        r"(?m)^\s*(?:public|private|protected|internal)\s+"
-        r"(?:(?:static|virtual|override|async|new|unsafe|sealed|extern)\s+)*"
-        # The optional return type also permits constructors such as public Save().
-        r"(?:[^;{}\n]+\s+)?\b" + re.escape(name) + r"\s*\([^;{}\n]*\)\s*\{"
+    modifiers = r"(?:(?:static|virtual|override|async|new|unsafe|sealed|extern)\s+)*"
+    # Match ordinary methods with a return type, and constructors separately.
+    # Constructors have no return type (e.g. private Save()), so treating their
+    # class name as a return type silently misses them.
+    method_pattern = re.compile(
+        r"(?m)^\s*(?:public|private|protected|internal)\s+" + modifiers
+        + r"[^;{}\n]+?\s+\b" + re.escape(name)
+        + r"\s*\([^;{}\n]*\)\s*\{"
     )
-    matches = list(pattern.finditer(text))
+    constructor_pattern = re.compile(
+        r"(?m)^\s*(?:public|private|protected|internal)\s+"
+        + re.escape(name) + r"\s*\([^;{}\n]*\)\s*\{"
+    )
+    matches = sorted(
+        list(method_pattern.finditer(text)) + list(constructor_pattern.finditer(text)),
+        key=lambda match: match.start()
+    )
     if len(matches) <= occurrence:
         raise RuntimeError(f"Method {name} occurrence {occurrence} not found")
     match = matches[occurrence]
