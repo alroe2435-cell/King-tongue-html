@@ -96,7 +96,7 @@ def main():
             )
             disassembly = process.stdout
             instruction_count = len(re.findall(
-                r"^\\s*[0-9a-f]+:\\s+[0-9a-f]{8}\\s+", disassembly, re.M
+                r"^\s*[0-9a-f]+:\s+[0-9a-f]{8}\s+", disassembly, re.M
             ))
             rows.append({
                 **item,
@@ -123,7 +123,7 @@ def main():
         "methods": rows,
     }
     (output_dir / "native-gameplay-disassembly.json").write_text(
-        json.dumps(result, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(result, indent=2) + "\n", encoding="utf-8"
     )
 
     lines = [
@@ -147,9 +147,9 @@ def main():
             "",
         ])
     (output_dir / "native-gameplay-disassembly.md").write_text(
-        "\\n".join(lines) + "\\n", encoding="utf-8"
+        "\n".join(lines) + "\n", encoding="utf-8"
     )
-    print("\\n".join(lines[:20]))
+    print("\n".join(lines[:20]))
 
 
 if __name__ == "__main__":
