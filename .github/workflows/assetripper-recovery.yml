@@ -61,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p diagnostics/assetripper-export
-          "$ASSETRIPPER_BIN" --headless --port 8080 --log true \
+          "$ASSETRIPPER_BIN" --headless --port 8080 \
             --log-path "$PWD/diagnostics/assetripper.log" \
             > diagnostics/assetripper-console.log 2>&1 &
           ASSETRIPPER_PID=$!
@@ -74,9 +74,19 @@ jobs:
               ready=1
               break
             fi
+            if ! kill -0 "$ASSETRIPPER_PID" 2>/dev/null; then
+              echo "AssetRipper process exited before the HTTP server became ready."
+              tail -n 200 diagnostics/assetripper-console.log || true
+              exit 1
+            fi
             sleep 2
           done
-          test "$ready" -eq 1
+          if [ "$ready" -ne 1 ]; then
+            echo "AssetRipper HTTP server did not become ready."
+            tail -n 200 diagnostics/assetripper-console.log || true
+            tail -n 200 diagnostics/assetripper.log || true
+            exit 1
+          fi
 
           if [ -n "$ORIGINAL_APK" ]; then
             INPUT_PATH="$ORIGINAL_APK"
