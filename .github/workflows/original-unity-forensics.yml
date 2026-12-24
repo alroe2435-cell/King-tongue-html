@@ -39,6 +39,7 @@ jobs:
           python3 -m py_compile \
             tools/export_monobehaviour_data.py \
             tools/export_il2cpp_field_layout.py \
+            tools/audit_assetripper_scene_scripts.py \
             tools/build_scene_reconstruction.py \
             tools/audit_decompiled_gameplay.py \
             tools/generate_unity_reconstruction_project.py \
@@ -895,6 +896,17 @@ jobs:
             test -s diagnostics/il2cpp-serialized-field-layout.json
           else
             echo "AssetRipper Assembly-CSharp export unavailable; field layout extraction skipped." | tee diagnostics/il2cpp-field-layout-status.txt
+          fi
+
+      - name: Map original scene components and UI event callbacks
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -s diagnostics/il2cpp-serialized-field-layout.json ] && [ -d diagnostics/assetripper-export/ExportedProject/Assets ]; then
+            python3 tools/audit_assetripper_scene_scripts.py
+            test -s diagnostics/assetripper-scene-script-inventory.json
+          else
+            echo "Scene-script inventory prerequisites are unavailable; audit skipped." | tee diagnostics/assetripper-scene-script-audit-status.txt
           fi
 
       - name: Upload original-runtime forensic report
