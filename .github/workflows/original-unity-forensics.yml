@@ -21,6 +21,7 @@ on:
       - "tools/build_wasm_recovery_manifest.py"
       - "tools/verify_wasm_primitives.py"
       - "tools/restore_verified_gameplay_methods.py"
+      - "tools/audit_player_runtime.py"
       - "tools/promote_assetripper_project.py"
       - "wasm/test_recovered_core.js"
       - "wasm/recovered_core.cpp"
