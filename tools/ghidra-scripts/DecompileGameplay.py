@@ -66,12 +66,16 @@ def locate_original_code(row):
         candidate = currentProgram.getImageBase().add(rva)
         block = memory.getBlock(candidate)
         if block is not None and block.isInitialized() and block.isExecute():
+            # ELF relocations can rewrite PC-relative immediates after import.
+            # The IL2CPP RVA is exact; verify the stable two-instruction prologue
+            # at that address before falling back to a whole-section byte scan.
+            direct_check_length = min(8, len(raw))
             direct_bytes = [
                 memory.getByte(candidate.add(index)) & 0xff
-                for index in range(len(raw))
+                for index in range(direct_check_length)
             ]
-            if direct_bytes == raw:
-                return candidate, "verified_image_base_plus_rva:" + block.getName()
+            if direct_bytes == raw[:direct_check_length]:
+                return candidate, "verified_image_base_plus_rva_first8:" + block.getName()
     except Exception:
         pass
 
