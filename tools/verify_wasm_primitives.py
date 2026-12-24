@@ -215,7 +215,7 @@ def main() -> None:
         "wasm_primitives": verified,
         "verified_primitive_count": len(verified),
         "camera_math_helper": {
-            "status": "verified_formula_field_offset_unverified" if not camera_errors else "not_verified",
+            "status": ("not_verified" if camera_errors else ("verified_formula_and_field_offset" if camera_offset == CAMERA_METHOD["offset"] else "verified_formula_field_offset_unverified")),
             "formula": "orthographicSize = logicalSize / aspectRatio",
             "native_rva": evidence.get("Camera2D.SetOrthoSize_native_rva"),
             "native_method_verified": evidence.get("Camera2D.SetOrthoSize_native_verified", False),
@@ -227,7 +227,7 @@ def main() -> None:
         "evidence": evidence,
         "errors": errors,
         "warnings": warnings,
-        "note": "The seven Player primitives are independently gated by recovered C#, IL2CPP field offsets, and exact Ghidra native method checks. The camera arithmetic helper is tested separately but is not an integrated Camera2D restoration until its field offset is confirmed. Unity-dependent systems remain outside this portable core.",
+        "note": "The seven Player primitives are independently gated by recovered C#, IL2CPP field offsets, and exact Ghidra native method checks. The Camera2D C# formula, native method, and aspectRatio field offset are checked separately. The WASM camera arithmetic test does not instantiate Unity or prove full runtime integration; Unity-dependent gameplay systems remain outside this portable core.",
     }
     (OUT / "verified-wasm-primitives.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     player_offsets = ", ".join(
@@ -247,7 +247,7 @@ def main() -> None:
     lines += [f"- Camera helper: {error}" for error in camera_errors]
     if not errors:
         lines.append("All seven Player field-only primitives passed their independent evidence gates.")
-    lines.append("The camera formula is only a standalone arithmetic helper; its Unity field integration remains unverified.")
+    lines.append("The camera formula is tested as a standalone arithmetic helper; the test does not instantiate Unity or validate the complete Camera2D runtime.")
     (OUT / "verified-wasm-primitives.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print((OUT / "verified-wasm-primitives.md").read_text())
     if errors:
