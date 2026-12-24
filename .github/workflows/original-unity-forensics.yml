@@ -368,6 +368,15 @@ jobs:
           print("\n".join(summary))
           PY
 
+      - name: Build a conservative recovered scene reconstruction manifest
+        run: |
+          set -euo pipefail
+          python3 tools/build_scene_reconstruction.py \
+            --input diagnostics/unity-hierarchy-physics.json \
+            --output diagnostics/scene-reconstruction
+          test -s diagnostics/scene-reconstruction/scene-manifest.json
+          test -s diagnostics/scene-reconstruction/scene-manifest.md
+
       - name: Audit unresolved Unity sprite and animator pointers
         run: |
           set -euo pipefail
