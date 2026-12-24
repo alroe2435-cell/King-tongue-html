@@ -826,7 +826,7 @@ jobs:
           sudo apt-get install -y emscripten nodejs
           emcc --version
           mkdir -p diagnostics/wasm-recovery
-          emcc wasm/recovered_core.cpp -O2 -std=c++17 \
+          emcc wasm/recovered_core.cpp -O2 -std=c++17 --no-entry \
             -s MODULARIZE=1 \
             -s EXPORT_NAME=createKingTongueCore \
             -s ENVIRONMENT=node \
