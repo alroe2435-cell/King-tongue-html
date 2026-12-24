@@ -93,7 +93,7 @@ def main():
             rec=ids[node["stable_id"]]
             for c in node.get("components",[]):
                 typ=c.get("type")
-                if typ in ("SpriteRenderer","Rigidbody2D","BoxCollider2D","CircleCollider2D","HingeJoint2D"):
+                if typ in ("SpriteRenderer","Rigidbody2D","BoxCollider2D","CircleCollider2D","HingeJoint2D","Camera","Canvas","CanvasRenderer"):
                     rec["components"][typ]=nxt
                     if typ=="Rigidbody2D":
                         filekey,_,_=node["stable_id"].rpartition(":")
@@ -192,6 +192,36 @@ def main():
                     else:
                         body.append(f"m_Radius: {f(c.get('radius') if c.get('radius') is not None else .5)}")
                         docs.append(doc(58,cid,"CircleCollider2D",body))
+                elif typ=="Camera":
+                    bg=c.get("background_color") or {"r":0,"g":0,"b":0,"a":1}
+                    vp=c.get("viewport_rect") or {"x":0,"y":0,"z":1,"w":1}
+                    body += ["m_Enabled: 1","serializedVersion: 2",
+                        f"m_ClearFlags: {iv(c.get('clear_flags'),2)}",
+                        "m_BackGroundColor: {r: %s, g: %s, b: %s, a: %s}"%(f(bg.get("r",0)),f(bg.get("g",0)),f(bg.get("b",0)),f(bg.get("a",1))),
+                        "m_projectionMatrixMode: 1","m_GateFitMode: 2","m_FOVAxisMode: 0",
+                        "m_SensorSize: {x: 36, y: 24}","m_LensShift: {x: 0, y: 0}","m_FocalLength: 50",
+                        "m_NormalizedViewPortRect: {x: %s, y: %s, width: %s, height: %s}"%(f(vp.get("x",0)),f(vp.get("y",0)),f(vp.get("z",1)),f(vp.get("w",1))),
+                        f"near clip plane: {f(c.get('near_clip') if c.get('near_clip') is not None else .3)}",
+                        f"far clip plane: {f(c.get('far_clip') if c.get('far_clip') is not None else 1000)}",
+                        f"m_FieldOfView: 60","m_Orthographic: {1 if c.get('orthographic') else 0}",
+                        f"m_OrthographicSize: {f(c.get('orthographic_size') if c.get('orthographic_size') is not None else 5)}",
+                        f"m_Depth: {f(c.get('depth'))}","m_CullingMask: {serializedVersion: 2, m_Bits: 4294967295}",
+                        "m_RenderingPath: -1","m_TargetTexture: {fileID: 0}",f"m_TargetDisplay: {iv(c.get('target_display'))}",
+                        "m_TargetEye: 3","m_HDR: 1","m_AllowMSAA: 1","m_AllowDynamicResolution: 0",
+                        "m_ForceIntoRT: 0","m_OcclusionCulling: 1","m_StereoConvergence: 10","m_StereoSeparation: 0.022"]
+                    docs.append(doc(20,cid,"Camera",body))
+                elif typ=="Canvas":
+                    body += ["m_Enabled: 1","serializedVersion: 3",f"m_RenderMode: {iv(c.get('render_mode'))}",
+                        "m_Camera: {fileID: 0}",f"m_PlaneDistance: {f(c.get('plane_distance') if c.get('plane_distance') is not None else 100)}",
+                        f"m_PixelPerfect: {1 if c.get('pixel_perfect') else 0}","m_ReceivesEvents: 1",
+                        "m_OverrideSorting: 0","m_OverridePixelPerfect: 0","m_SortingBucketNormalizedSize: 0",
+                        "m_VertexColorAlwaysGammaSpace: 0","m_AdditionalShaderChannelsFlag: 25",
+                        "m_UpdateRectTransformForStandalone: 1",f"m_SortingLayerID: {iv(c.get('sorting_layer_id'))}",
+                        f"m_SortingOrder: {iv(c.get('sorting_order'))}",f"m_TargetDisplay: {iv(c.get('target_display'))}"]
+                    docs.append(doc(223,cid,"Canvas",body))
+                elif typ=="CanvasRenderer":
+                    body += [f"m_CullTransparentMesh: {1 if c.get('cull_transparent_mesh',True) else 0}"]
+                    docs.append(doc(222,cid,"CanvasRenderer",body))
                 elif typ=="HingeJoint2D":
                     connected=c.get("connected_body"); connected_id=0
                     if isinstance(connected,list) and len(connected)==2:
