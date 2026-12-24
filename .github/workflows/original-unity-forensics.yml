@@ -212,12 +212,13 @@ jobs:
           test -s diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json
 
       - name: Decompile original ARM64 gameplay methods with Ghidra
-        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p diagnostics/ghidra-gameplay tools/ghidra tools/ghidra-project
           if [ ! -s diagnostics/il2cpp-game-api.json ] || [ ! -s diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json ]; then
-            echo "Missing IL2CPP API or native method map; Ghidra stage skipped." | tee diagnostics/ghidra-gameplay/status.txt
+            echo "status=skipped_missing_method_map" | tee diagnostics/ghidra-gameplay/status.txt
             exit 0
           fi
           python3 - <<'PY'
@@ -229,31 +230,44 @@ jobs:
           print("Preparing Ghidra for", data["disassembled_method_count"], "ARM64 methods")
           PY
           sudo apt-get update
-          sudo apt-get install -y unzip
-          sudo apt-get install -y openjdk-21-jdk
-          API="$(curl -fsSL --retry 4 --retry-all-errors --retry-delay 4 https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest)"
-          URL="$(python3 -c 'import json,sys; d=json.load(sys.stdin); a=[x["browser_download_url"] for x in d.get("assets",[]) if x["name"].endswith(".zip") and x["name"].startswith("ghidra_")]; print(a[0] if a else "")' <<< "$API")"
-          if [ -z "$URL" ]; then
-            echo "No official Ghidra release archive was found." | tee diagnostics/ghidra-gameplay/status.txt
+          sudo apt-get install -y unzip openjdk-21-jdk
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "status=blocked_missing_gh_cli" | tee diagnostics/ghidra-gameplay/status.txt
             exit 0
           fi
-          curl -fL --retry 4 --retry-all-errors --retry-delay 4 "$URL" -o tools/ghidra.zip
-          unzip -oq tools/ghidra.zip -d tools/ghidra
+          if ! gh release download --repo NationalSecurityAgency/ghidra --pattern 'ghidra_*_PUBLIC_*.zip' --dir tools/ghidra; then
+            echo "status=blocked_release_download" | tee diagnostics/ghidra-gameplay/status.txt
+            exit 0
+          fi
+          ARCHIVE="$(find tools/ghidra -maxdepth 1 -type f -name 'ghidra_*_PUBLIC_*.zip' -print -quit)"
+          if [ -z "$ARCHIVE" ]; then
+            echo "status=blocked_archive_not_found" | tee diagnostics/ghidra-gameplay/status.txt
+            exit 0
+          fi
+          unzip -oq "$ARCHIVE" -d tools/ghidra
           HEADLESS="$(find tools/ghidra -type f -path '*/support/analyzeHeadless' -print -quit)"
           if [ -z "$HEADLESS" ]; then
-            echo "Ghidra headless launcher was not found." | tee diagnostics/ghidra-gameplay/status.txt
+            echo "status=blocked_headless_launcher_missing" | tee diagnostics/ghidra-gameplay/status.txt
             exit 0
           fi
-          GHIDRA_HOME="$(dirname "$(dirname "$HEADLESS")")"
-          "$HEADLESS" "$PWD/tools/ghidra-project" KingTongueOriginal \
+          if ! "$HEADLESS" "$PWD/tools/ghidra-project" KingTongueOriginal \
             -import "$PWD/apk-root/lib/arm64-v8a/libil2cpp.so" \
             -scriptPath "$PWD/tools/ghidra-scripts" \
-            -postScript DecompileGameplay.py "$PWD/diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json" \
+            -postScript DecompileGameplay.py "$PWD/diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json" "$PWD/diagnostics/ghidra-gameplay" \
             -analysisTimeoutPerFile 900 -deleteProject \
-            > diagnostics/ghidra-gameplay/run.log 2>&1
-          test -s diagnostics/ghidra-gameplay/ghidra-gameplay-summary.json
+            > diagnostics/ghidra-gameplay/run.log 2>&1; then
+            echo "status=blocked_ghidra_analysis_failed" | tee diagnostics/ghidra-gameplay/status.txt
+            tail -n 100 diagnostics/ghidra-gameplay/run.log || true
+            exit 0
+          fi
+          if [ ! -s diagnostics/ghidra-gameplay/ghidra-gameplay-summary.json ]; then
+            echo "status=blocked_summary_missing" | tee diagnostics/ghidra-gameplay/status.txt
+            tail -n 100 diagnostics/ghidra-gameplay/run.log || true
+            exit 0
+          fi
+          echo "status=success" | tee diagnostics/ghidra-gameplay/status.txt
           cat diagnostics/ghidra-gameplay/ghidra-gameplay-summary.json
-          
+
       - name: Export Unity transform, physics and renderer relationships
         run: |
           set -euo pipefail
