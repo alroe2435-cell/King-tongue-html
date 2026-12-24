@@ -86,8 +86,8 @@ def main():
         "playable": False,
         "blocker": (
             f"{restored_method_count} evidence-gated gameplay method bodies have been restored. "
-            "Most original IL2CPP gameplay methods, Unity runtime integrations, and serialized "
-            "component links still require recovery and runtime validation; this project is not playable yet."
+            "Most original IL2CPP gameplay methods and Unity runtime integrations still require "
+            "recovery and runtime validation; this project is not playable yet."
         ),
     }
     (metadata / "PrimaryProjectStatus.json").write_text(
