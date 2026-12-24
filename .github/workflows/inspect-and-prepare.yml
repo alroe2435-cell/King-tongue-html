@@ -1,0 +1,105 @@
+name: King Tongue - inspect original game and prepare HTML port
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/inspect-and-prepare.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: king-tongue-html-preparation
+  cancel-in-progress: false
+
+jobs:
+  inspect-original:
+    name: Download and inspect original release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: Fun
+      ASSET_NAME: king-tongue-1-2-4.1.zip
+      EXPECTED_SHA256: 7036ccb8551cb808259f4036cb95316360306d3e2779126ba0bae2df456bde0f
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download original game ZIP from private GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p source extracted diagnostics
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "$ASSET_NAME" \
+            --dir source
+          test -s "source/$ASSET_NAME"
+          echo "Downloaded $(du -h "source/$ASSET_NAME" | cut -f1)"
+          echo "$EXPECTED_SHA256  source/$ASSET_NAME" | sha256sum --check -
+
+      - name: Extract archive and inspect contents
+        run: |
+          set -euo pipefail
+          unzip -q "source/$ASSET_NAME" -d extracted
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import csv, hashlib, os
+
+          root = Path("extracted")
+          files = sorted(p for p in root.rglob("*") if p.is_file())
+          rows = []
+          ext_counts = Counter()
+          total = 0
+          for p in files:
+              rel = p.relative_to(root).as_posix()
+              size = p.stat().st_size
+              total += size
+              ext = p.suffix.lower() or "[no extension]"
+              ext_counts[ext] += 1
+              digest = hashlib.sha256(p.read_bytes()).hexdigest()
+              rows.append((rel, size, ext, digest))
+          with open("diagnostics/asset-inventory.csv", "w", newline="", encoding="utf-8") as f:
+              w = csv.writer(f)
+              w.writerow(["path", "size_bytes", "extension", "sha256"])
+              w.writerows(rows)
+
+          interesting = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif",
+                         ".ogg", ".mp3", ".wav", ".m4a", ".json", ".xml",
+                         ".lua", ".luac", ".ttf", ".otf", ".atlas", ".plist",
+                         ".tmx", ".tsx", ".mp4", ".webm", ".apk", ".so"}
+          with open("diagnostics/report.md", "w", encoding="utf-8") as f:
+              f.write("# King Tongue original archive inspection\n\n")
+              f.write(f"- Files: **{len(files)}**\n- Extracted size: **{total:,} bytes**\n\n")
+              f.write("## File types\n\n| Extension | Count |\n|---|---:|\n")
+              for ext, count in ext_counts.most_common():
+                  f.write(f"| `{ext}` | {count} |\n")
+              f.write("\n## Game-relevant files\n\n")
+              matches = [r for r in rows if r[2] in interesting]
+              for rel, size, ext, digest in matches[:1500]:
+                  f.write(f"- `{rel}` — {size:,} bytes\n")
+              if len(matches) > 1500:
+                  f.write(f"\n(Showing first 1500 of {len(matches)} matching files.)\n")
+              f.write("\n## Next implementation gate\n\n")
+              f.write("Use this inventory to identify the original engine, scene/map data, sprites, audio, fonts, and gameplay code before implementing the browser port. An APK itself cannot be embedded as a playable HTML game.\n")
+          print(f"Inspected {len(files)} files ({total:,} bytes)")
+          print("Top file types:")
+          for ext, count in ext_counts.most_common(20):
+              print(f"  {ext}: {count}")
+          PY
+
+      - name: Upload inspection report and extracted source
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-tongue-original-inspection
+          path: |
+            diagnostics/report.md
+            diagnostics/asset-inventory.csv
+            extracted/
+          if-no-files-found: error
+          retention-days: 14
