@@ -283,13 +283,19 @@ def main():
         ("Load", """
         if (string.IsNullOrEmpty(levelName) || loading) return false;
         loading = true;
-        SceneManager.LoadScene(levelName);
+        StartCoroutine(LoadCoroutine(levelName));
         return true;
+        """),
+        ("LoadCoroutine", """
+        AsyncOperation operation = SceneManager.LoadSceneAsync(levelName);
+        if (operation == null) { loading = false; yield break; }
+        while (!operation.isDone) yield return null;
+        loading = false;
         """),
     ]:
         loading = replace_method(loading, method_name, body)
     loading_path.write_text(loading, encoding="utf-8")
-    PATCHED.append({"file": "LoadingScreen.cs", "methods": ["instance", "Awake", "Load"]})
+    PATCHED.append({"file": "LoadingScreen.cs", "methods": ["instance", "Awake", "Load", "LoadCoroutine"]})
 
     main_path = SOURCE / "KingTongueMain.cs"
     main = main_path.read_text(encoding="utf-8", errors="replace")
