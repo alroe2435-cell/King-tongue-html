@@ -238,7 +238,55 @@ def main():
         p=pdir/filename; p.write_text("\n".join(docs),encoding="utf-8")
         pg=guid("KingTongueRecoveredPrefab:"+filename)
         p.with_suffix(".prefab.meta").write_text(f"fileFormatVersion: 2\nguid: {pg}\nPrefabImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n")
-        prefabs.append({"file":str(p.relative_to(PROJECT)),"root":root.get("name"),"path_id":root.get("path_id"),"objects":len(tree)})
+        file_key,_,_=root["stable_id"].rpartition(":")
+        prefabs.append({"file":str(p.relative_to(PROJECT)),"root":root.get("name"),"path_id":root.get("path_id"),
+                        "source_file_key":file_key,"objects":len(tree)})
+    # Scene files are grouped by original Unity serialized scene file (level0, level1, ...).
+    level_groups=defaultdict(list)
+    for item in prefabs:
+        match=re.match(r"^(level\d+)\|",item.get("source_file_key",""))
+        if match:
+            level_groups[match.group(1)].append(item)
+    scene_records=[]
+    for scene_name,items in sorted(level_groups.items(),key=lambda x:int(x[0][5:])):
+        docs=["%YAML 1.1","%TAG !u! tag:unity3d.com,2011:"]
+        scene_root_transforms=[]
+        for item_index,item in enumerate(items):
+            prefab_path=PROJECT/item["file"]
+            raw=prefab_path.read_text(encoding="utf-8")
+            transform_match=re.search(r"--- !u!(?:4|224) &(\d+)",raw)
+            if transform_match:
+                scene_root_transforms.append(int(transform_match.group(1))+(item_index+1)*1000000)
+            body="\n".join(raw.splitlines()[2:])
+            local_ids={int(x) for x in re.findall(r"--- !u!\d+ &(\d+)",body)}
+            offset=(item_index+1)*1000000
+            id_map={x:x+offset for x in local_ids}
+            body=re.sub(r"--- !u!(\d+) &(\d+)",
+                lambda m:f"--- !u!{m.group(1)} &{id_map.get(int(m.group(2)),int(m.group(2)))}",body)
+            body=re.sub(r"\{fileID: (\d+)\}",
+                lambda m:"{fileID: %d}"%id_map.get(int(m.group(1)),int(m.group(1))),body)
+            docs.append(body)
+        scene_guid=guid("KingTongueRecoveredScene:"+scene_name)
+        docs += [
+            "--- !u!29 &1\nOcclusionCullingSettings:\n m_ObjectHideFlags: 0\n serializedVersion: 2\n m_OcclusionBakeSettings: {smallestOccluder: 5, smallestHole: 0.25, backfaceThreshold: 100}\n m_SceneGUID: "+scene_guid+"\n m_OcclusionCullingData: {fileID: 0}\n",
+            "--- !u!104 &2\nRenderSettings:\n m_ObjectHideFlags: 0\n serializedVersion: 9\n m_Fog: 0\n m_AmbientSkyColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}\n m_AmbientEquatorColor: {r: 0.1, g: 0.1, b: 0.1, a: 1}\n m_AmbientGroundColor: {r: 0.05, g: 0.05, b: 0.05, a: 1}\n m_AmbientIntensity: 1\n m_AmbientMode: 0\n m_SubtractiveShadowColor: {r: 0.42, g: 0.48, b: 0.63, a: 1}\n m_SkyboxMaterial: {fileID: 0}\n m_HaloStrength: 0.5\n m_FlareStrength: 1\n m_FlareFadeSpeed: 3\n m_HaloTexture: {fileID: 0}\n m_SpotCookie: {fileID: 10001, guid: 0000000000000000f000000000000000, type: 0}\n m_DefaultReflectionMode: 0\n m_DefaultReflectionResolution: 128\n m_ReflectionBounces: 1\n m_ReflectionIntensity: 1\n m_CustomReflection: {fileID: 0}\n m_Sun: {fileID: 0}\n m_IndirectSpecularColor: {r: 0.45, g: 0.5, b: 0.57, a: 1}\n m_UseRadianceAmbientProbe: 0\n",
+            "--- !u!1660057539 &9223372036854775807\nSceneRoots:\n m_Roots:\n"+ "\n".join(" - {fileID: %d}"%x for x in scene_root_transforms)+"\n"
+        ]
+        scene_path=PROJECT/"Assets/Scenes"/(scene_name+".unity")
+        scene_path.write_text("\n".join(docs)+"\n",encoding="utf-8")
+        scene_path.with_suffix(".unity.meta").write_text(
+            "fileFormatVersion: 2\nguid: "+scene_guid+"\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n",encoding="utf-8")
+        scene_records.append({"name":scene_name,"path":str(scene_path.relative_to(PROJECT)),
+                              "guid":scene_guid,"root_count":len(items),
+                              "prefabs":[x["file"] for x in items]})
+    if scene_records:
+        build_lines=["%YAML 1.1","%TAG !u! tag:unity3d.com,2011:","--- !u!1045 &1","EditorBuildSettings:",
+            " m_ObjectHideFlags: 0"," serializedVersion: 2"," m_Scenes:"]
+        for scene in scene_records:
+            build_lines += ["  - enabled: 1",f"    path: {scene['path']}",f"    guid: {scene['guid']}"]
+        build_lines += [" m_configObjects: {}"]
+        (PROJECT/"ProjectSettings/EditorBuildSettings.asset").write_text("\n".join(build_lines)+"\n",encoding="utf-8")
+
     shutil.copy2(MANIFEST,PROJECT/"Assets/RecoveredMetadata/SceneManifest.json")
     if INVENTORY.exists(): shutil.copy2(INVENTORY,PROJECT/"Assets/RecoveredMetadata/MonoBehaviourInventory.json")
     if version:
@@ -247,6 +295,7 @@ def main():
     status={"format":"king-tongue-unity-reconstruction-project-v1","unity_version":version,
         "unity_version_candidates":versions,"prefab_count":len(prefabs),
         "prefab_game_object_count":sum(x["objects"] for x in prefabs),"original_sprite_count":len(sprite_guids),
+        "scene_count":len(scene_records),"scenes":scene_records,
         "missing_child_references":missing_children,"missing_sprite_assignments":missing_sprites,
         "missing_hinge_connections":missing_hinges,"omitted_component_counts":dict(omitted),
         "playable":False,"playability_blockers":[
