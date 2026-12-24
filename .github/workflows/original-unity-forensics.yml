@@ -192,12 +192,12 @@ jobs:
               # GameObject.m_Components entries are ComponentPair wrappers.
               value = getattr(value, "component", value)
               try:
-                  # PPtr.read() returns the parsed data object; get_obj() returns
-                  # the ObjectReader needed for its stable SerializedFile/path ID.
-                  target = value.get_obj()
-                  if target is None:
+                  # PPtr.get_obj() resolves to parsed component data, not an
+                  # ObjectReader. Preserve the pointer's own SerializedFile + path ID.
+                  path_id = int(value.path_id)
+                  if path_id == 0:
                       return None
-                  return object_key(target)
+                  return (id(value.assetsfile), path_id)
               except Exception as e:
                   if len(pointer_debug) < 40:
                       pointer_debug.append({
