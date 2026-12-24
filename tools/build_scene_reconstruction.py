@@ -37,7 +37,7 @@ def main():
     by_key={(r.get("serialized_file_key"),r.get("path_id")):r for r in records}
     by_type=defaultdict(list)
     for r in records: by_type[r.get("type","Unknown")].append(r)
-    clip_by_id={r.get("path_id"):r for r in object_map.get("objects",[]) if r.get("type")=="AnimationClip"}
+    clip_by_key={(r.get("serialized_file_key"),r.get("path_id")):r for r in records if r.get("type")=="AnimationClip"}
     diagnostics=Counter(); objects=[]; roots=[]
     for go in by_type["GameObject"]:
         key=(go.get("serialized_file_key"),go.get("path_id"))
@@ -85,11 +85,16 @@ def main():
     for typ in ("Sprite","Texture2D","AnimationClip","Animator","AnimatorController",
                 "AnimatorOverrideController","RuntimeAnimatorController","AudioClip"):
         for r in by_type[typ]:
-            assets.append({"type":typ,"path_id":r.get("path_id"),"name":r.get("name",""),
+            assets.append({"type":typ,"path_id":r.get("path_id"),
+                           "serialized_file_key":r.get("serialized_file_key"),
+                           "name":r.get("name",""),
                            "texture":r.get("texture"),"rect":r.get("rect"),"pivot":r.get("pivot"),
                            "border":r.get("border"),"pixels_per_unit":r.get("pixels_per_unit"),
                            "width":r.get("width"),"height":r.get("height"),
-                           "clip_metadata":clip_by_id.get(r.get("path_id"))})
+                           "clip_metadata":(
+                               clip_by_key.get((r.get("serialized_file_key"),r.get("path_id")))
+                               if typ=="AnimationClip" else None
+                           )})
     objects.sort(key=lambda x:(x["name"],x["stable_id"]))
     manifest={"format":"king-tongue-recovered-scene-manifest-v2",
       "source":"Original Android Unity serialized data; IDs preserved from source",
