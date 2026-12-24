@@ -322,12 +322,12 @@ jobs:
             echo "status=blocked_pyghidra_install" | tee diagnostics/ghidra-gameplay/status.txt
             exit 0
           fi
-          if ! "$PYGHIDRA_VENV/bin/python" -m pyghidra.ghidra_launch --install-dir "$GHIDRA_HOME" ghidra.app.util.headless.AnalyzeHeadless "$PWD/tools/ghidra-project" KingTongueOriginal \
+          if ! timeout 35m "$PYGHIDRA_VENV/bin/python" -m pyghidra.ghidra_launch --install-dir "$GHIDRA_HOME" ghidra.app.util.headless.AnalyzeHeadless "$PWD/tools/ghidra-project" KingTongueOriginal \
             -import "$PWD/apk-root/lib/arm64-v8a/libil2cpp.so" \
             -scriptPath "$PWD/tools/ghidra-scripts" \
             -postScript DecompileGameplay.py "$PWD/diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json" "$PWD/diagnostics/ghidra-gameplay" \
             -analysisTimeoutPerFile 900 -deleteProject \
-            > diagnostics/ghidra-gameplay/run.log 2>&1; then
+            2>&1 | tee diagnostics/ghidra-gameplay/run.log; then
             echo "status=blocked_ghidra_analysis_failed" | tee diagnostics/ghidra-gameplay/status.txt
             tail -n 100 diagnostics/ghidra-gameplay/run.log || true
             exit 0
