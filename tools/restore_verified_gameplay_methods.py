@@ -18,6 +18,8 @@ METHODS = [
     ("Player", "AllowLastPunch", ""),
     ("Shoot", "IsConnectedTo", "Transform t"),
     ("Shoot", "FixedUpdate", ""),
+    # UnityEngine.Object overloaded null comparison is preserved in C#; do not replace with raw pointer equality.
+    ("Shoot", "IsHooked", ""),
     ("Camera2D", "SetOrthoSize", "float size"),
     ("Banana", "Reset", ""),
     # Additional field-only Player methods. Each still passes the same
