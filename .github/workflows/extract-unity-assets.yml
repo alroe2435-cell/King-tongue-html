@@ -68,6 +68,7 @@ jobs:
           errors = []
           objects = []
           sprite_map = {}
+          sprite_name_map = {}
           for index, obj in enumerate(env.objects):
               typ = obj.type.name
               counts[typ] += 1
@@ -85,6 +86,7 @@ jobs:
                           filename = f"sprite_{obj.path_id}_{safe}.png"
                           image.save(out / filename)
                           sprite_map[str(obj.path_id)] = filename
+                          sprite_name_map.setdefault(name, []).append(filename)
                   elif typ == "AudioClip":
                       samples = data.samples
                       for sample_name, audio in samples.items():
@@ -109,7 +111,7 @@ jobs:
               except Exception as exc:
                   errors.append({"type": typ, "path_id": int(obj.path_id), "error": str(exc)[:300]})
 
-          (out / "asset-index.json").write_text(json.dumps({"sprites": sprite_map}, indent=2), encoding="utf-8")
+          (out / "asset-index.json").write_text(json.dumps({"sprites": sprite_map, "sprite_names": sprite_name_map}, indent=2), encoding="utf-8")
           report = {
               "source": str(source),
               "total_objects": len(env.objects),
@@ -148,11 +150,13 @@ jobs:
           import json
           from pathlib import Path
           sprites = json.loads(Path("web/assets/asset-index.json").read_text())["sprites"]
-          required = ["282", "327", "345", "480", "363", "982", "426"]
-          missing = [key for key in required if key not in sprites]
+          index = json.loads(Path("web/assets/asset-index.json").read_text())
+          names = index["sprite_names"]
+          required = ["kt", "kt_shoot", "kt_kick", "kt_punch", "kt_death", "kt_tracted", "Logo", "banatak03", "banana"]
+          missing = [name for name in required if name not in names]
           if missing:
-              raise SystemExit(f"Required original sprites missing from extraction: {missing}")
-          print(f"Validated {len(sprites)} sprite mappings")
+              raise SystemExit(f"Required original sprite names missing from extraction: {missing}")
+          print(f"Validated {len(sprites)} path mappings and {len(names)} named sprites")
           PY
           node --check web/game.js
           echo "Browser package validated: $(find web/assets -type f | wc -l) assets"
