@@ -318,6 +318,25 @@ def main():
         if (instanceCount > 0) { Destroy(gameObject); return; }
         instanceCount++;
         DontDestroyOnLoad(gameObject);
+        UnityEngine.SceneManagement.Scene scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        FMOD.Studio.PLAYBACK_STATE playbackState;
+        bool musicStopped = !menuMusic.isValid()
+            || menuMusic.getPlaybackState(out playbackState) != FMOD.RESULT.OK
+            || playbackState == FMOD.Studio.PLAYBACK_STATE.STOPPED;
+        if (musicStopped)
+        {
+            if (scene.name == "Main")
+                menuMusic = FMODUtils.Play(Sounds.musicMenu, false);
+            else
+                menuMusic = FMODUtils.Play(Sounds.musicMenu, false, "level", 1f);
+        }
+        """),
+        ("StopMusic", """
+        if (menuMusic.isValid())
+        {
+            menuMusic.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+            menuMusic.release();
+        }
         """),
     ]:
         main = replace_method(main, method_name, body)
@@ -340,7 +359,7 @@ def main():
         raise RuntimeError("KingTongueMain.timeScale property stub was not found")
     main = main.replace(time_scale_old, time_scale_new, 1)
     main_path.write_text(main, encoding="utf-8")
-    PATCHED.append({"file": "KingTongueMain.cs", "methods": ["Initialize", "Start", "ResetTimeScale", "timeScale"]})
+    PATCHED.append({"file": "KingTongueMain.cs", "methods": ["Initialize", "Start", "StopMusic", "ResetTimeScale", "timeScale"]})
 
     # Restore the FMOD event path attribute and event playback helpers. The
     # original enum values and event paths are preserved in Sounds.cs.
