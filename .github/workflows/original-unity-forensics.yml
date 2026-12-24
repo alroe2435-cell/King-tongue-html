@@ -11,7 +11,7 @@ on:
       - "tools/audit_decompiled_gameplay.py"
       - "tools/generate_unity_reconstruction_project.py"
       - "tools/disassemble_gameplay_methods.py"
-      - "tools/check_webgl_readiness.py"
+      - "tools/check_webgl_readiness.py"\n      - "tools/build_wasm_recovery_manifest.py"
       - "tools/ghidra-scripts/DecompileGameplay.py"
       - "tools/validate_unity_reconstruction_project.py"
 
@@ -796,6 +796,15 @@ jobs:
           else
             echo "Decompiled gameplay source directory is unavailable; source audit skipped." | tee diagnostics/gameplay-source-audit-status.txt
           fi
+
+      - name: Build evidence-linked WebAssembly recovery manifest
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/build_wasm_recovery_manifest.py
+          python3 tools/build_wasm_recovery_manifest.py
+          test -s diagnostics/wasm-recovery/wasm-recovery-manifest.json
+          test -s diagnostics/wasm-recovery/wasm-recovery-manifest.md
 
       - name: Remove temporary forensic APK container
         if: always()
