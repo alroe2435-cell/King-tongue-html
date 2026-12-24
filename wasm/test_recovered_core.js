@@ -19,9 +19,12 @@ const createKingTongueCore = require("../diagnostics/wasm-recovery/king_tongue_r
   Module._free(player);
 
   const cameraSize = Module.cwrap("kt_camera2d_orthographic_size", "number", ["number", "number"]);
-  assert.equal(cameraSize(9, 1.5), 6);
-  assert.equal(cameraSize(5, 0.5), 10);
-  assert.equal(cameraSize(7.2, 1.2), 6);
+  const closeTo = (actual, expected, label) => {
+    assert.ok(Math.abs(actual - expected) <= 1e-5 * Math.max(1, Math.abs(expected)), `${label}: expected ${expected}, received ${actual}`);
+  };
+  closeTo(cameraSize(9, 1.5), 6, "9 / 1.5");
+  closeTo(cameraSize(5, 0.5), 10, "5 / 0.5");
+  closeTo(cameraSize(7.2, 1.2), 6, "7.2 / 1.2");
 
   process.stdout.write("PASS: recovered Player.AllowLastPunch and Camera2D.SetOrthoSize WASM primitives\n");
 })().catch((error) => {
