@@ -71,7 +71,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           from collections import Counter, defaultdict
-          import json, UnityPy
+          import json, UnityPy, hashlib
 
           root = Path("apk-root")
           data_file = next(root.rglob("data.unity3d"))
@@ -268,9 +268,12 @@ jobs:
                       try:
                           image = getattr(target, "image", None)
                           if image is not None:
-                              filename = f"sprite_{key[2]}_file{key[1]}.png"
-                              image.save(referenced_sprite_dir / filename)
+                              digest = hashlib.sha256((str(image.mode)+str(image.size)).encode("utf-8") + image.tobytes()).hexdigest()
+                              filename = f"sprite_{digest[:20]}.png"
+                              if not (referenced_sprite_dir / filename).is_file():
+                                  image.save(referenced_sprite_dir / filename)
                               info["exported_file"] = f"Assets/OriginalArt/Sprites/{filename}"
+                              info["image_sha256"] = digest
                       except Exception as image_error:
                           info["image_export_error"] = str(image_error)[:200]
                   pointer_info_cache[key] = info
