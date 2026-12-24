@@ -88,13 +88,10 @@ jobs:
             exit 1
           fi
 
-          if [ -n "$ORIGINAL_APK" ]; then
-            INPUT_PATH="$ORIGINAL_APK"
-            LOAD_ENDPOINT="LoadFile"
-          else
-            INPUT_PATH="$PWD/apk-root/assets/bin/Data/data.unity3d"
-            LOAD_ENDPOINT="LoadFile"
-          fi
+          # Pass the full Android package tree so AssetRipper can see
+          # libil2cpp.so and global-metadata.dat as well as data.unity3d.
+          INPUT_PATH="$PWD/apk-root"
+          LOAD_ENDPOINT="LoadFolder"
           curl --fail --silent --show-error --max-time 3600 \
             -X POST --data-urlencode "Path=$INPUT_PATH" \
             "http://127.0.0.1:8080/$LOAD_ENDPOINT" \
