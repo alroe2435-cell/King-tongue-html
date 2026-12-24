@@ -14,6 +14,11 @@ SOURCE = Path("apk-root/assets/bin/Data/data.unity3d")
 OUT = Path("diagnostics")
 OUT.mkdir(parents=True, exist_ok=True)
 
+def stable_file_key(assets_file):
+    name = str(getattr(assets_file, "name", "") or "")
+    path = str(getattr(assets_file, "path", "") or "")
+    return name + "|" + path
+
 def ptr_key(value):
     if value is None:
         return None
@@ -22,7 +27,7 @@ def ptr_key(value):
         path_id = int(value.path_id)
         if not path_id:
             return None
-        return (id(value.assetsfile), path_id)
+        return (stable_file_key(value.assetsfile), path_id)
     except Exception:
         return None
 
@@ -67,7 +72,7 @@ for obj in env.objects:
         data = obj.read()
         record = {
             "path_id": int(obj.path_id),
-            "serialized_file_key": id(obj.assets_file),
+            "serialized_file_key": stable_file_key(obj.assets_file),
             "class_name": getattr(data, "m_ClassName", "") or "",
             "namespace": getattr(data, "m_Namespace", "") or "",
             "assembly_name": getattr(data, "m_AssemblyName", "") or "",
