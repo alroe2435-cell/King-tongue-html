@@ -22,7 +22,7 @@ TARGETS = {
     "Shoot": [
         "Awake", "Start(", "FixedUpdate", "ApplyHook", "MoveHook", "CheckMiddlePoints",
         "Init(", "IsConnectedTo", "IsHooked", "LastPoint", "FirstPoint",
-        "StartHook", "StopHook", "Reset(", "OnDestroy"
+        "StartHook", "StopHook", "Reset(", "OnDestroy", "CrossProduct"
     ],
     # Level progression, enemy waves, spawning and restart state machine.
     "GameState": [
