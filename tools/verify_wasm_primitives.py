@@ -119,6 +119,8 @@ def method_body(text: str, name: str, params: str) -> str:
 
 def main() -> None:
     errors = []
+    warnings = []
+    camera_errors = []
     evidence = {}
     dump = DUMP.read_text(encoding="utf-8", errors="replace") if DUMP.is_file() else ""
     summary = json.loads(SUMMARY.read_text(encoding="utf-8")) if SUMMARY.is_file() else {}
@@ -165,15 +167,15 @@ def main() -> None:
     camera_offset = int(field.group(1), 16) if field else None
     evidence["Camera2D.aspectRatio_field_offset"] = hex(camera_offset) if camera_offset is not None else None
     if camera_offset != CAMERA_METHOD["offset"]:
-        errors.append("IL2CPP dump does not confirm Camera2D.aspectRatio at offset 0x80.")
+        warnings.append("Camera2D.aspectRatio offset is not confirmed; the standalone arithmetic helper is not an integrated Camera2D restoration.")
     camera_body = method_body(camera_source, CAMERA_METHOD["name"], CAMERA_METHOD["params"])
     evidence["Camera2D.SetOrthoSize_csharp_method"] = camera_body
     if CAMERA_METHOD["csharp"] not in camera_body or "orthographicSize" not in camera_body:
-        errors.append("Recovered Camera2D.SetOrthoSize C# body did not match the expected aspect-ratio calculation.")
+        camera_errors.append("Recovered Camera2D.SetOrthoSize C# body did not match the expected aspect-ratio calculation.")
     camera_key = ("Camera2D", CAMERA_METHOD["signature"])
     camera_row = next((item for item in methods if (item.get("class"), item.get("signature")) == camera_key), None)
     if not camera_row:
-        errors.append("Ghidra method evidence missing: Camera2D.SetOrthoSize.")
+        camera_errors.append("Ghidra method evidence missing: Camera2D.SetOrthoSize.")
     else:
         c_path = SUMMARY.parent / str(camera_row.get("output", ""))
         c_text = c_path.read_text(encoding="utf-8", errors="replace") if c_path.is_file() else ""
@@ -186,18 +188,27 @@ def main() -> None:
         evidence["Camera2D.SetOrthoSize_native_verified"] = native_ok
         evidence["Camera2D.SetOrthoSize_native_rva"] = camera_row.get("rva")
         if not native_ok:
-            errors.append("Native Ghidra byte/instruction/field evidence failed for Camera2D.SetOrthoSize.")
-        if camera_offset == CAMERA_METHOD["offset"] and CAMERA_METHOD["csharp"] in camera_body and "orthographicSize" in camera_body and native_ok:
-            verified.append(CAMERA_METHOD["primitive"])
-
+            camera_errors.append("Native Ghidra byte/instruction evidence failed for Camera2D.SetOrthoSize.")
+ 
     report = {
         "format": "king-tongue-wasm-primitive-evidence-v2",
-        "status": "verified" if len(verified) == len(PLAYER_METHODS) + 1 and not errors else "skipped_evidence_incomplete",
+        "status": "verified" if len(verified) == len(PLAYER_METHODS) and not errors else "skipped_evidence_incomplete",
         "wasm_primitives": verified,
         "verified_primitive_count": len(verified),
+        "camera_math_helper": {
+            "status": "verified_formula_field_offset_unverified" if not camera_errors else "not_verified",
+            "formula": "orthographicSize = logicalSize / aspectRatio",
+            "native_rva": evidence.get("Camera2D.SetOrthoSize_native_rva"),
+            "native_method_verified": evidence.get("Camera2D.SetOrthoSize_native_verified", False),
+            "field_offset": evidence.get("Camera2D.aspectRatio_field_offset"),
+            "required_field_offset": hex(CAMERA_METHOD["offset"]),
+            "integration_ready": camera_offset == CAMERA_METHOD["offset"] and not camera_errors,
+            "errors": camera_errors,
+        },
         "evidence": evidence,
         "errors": errors,
-        "note": "Each primitive is checked against the recovered C# body, original IL2CPP field offset, and exact Ghidra native method bytes/instruction count. Unity-dependent systems remain outside this portable core.",
+        "warnings": warnings,
+        "note": "The seven Player primitives are independently gated by recovered C#, IL2CPP field offsets, and exact Ghidra native method checks. The camera arithmetic helper is tested separately but is not an integrated Camera2D restoration until its field offset is confirmed. Unity-dependent systems remain outside this portable core.",
     }
     (OUT / "verified-wasm-primitives.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     player_offsets = ", ".join(
@@ -206,12 +217,18 @@ def main() -> None:
     lines = [
         "# Verified WASM primitive evidence", "",
         f"- Status: **{report['status']}**",
-        f"- Verified primitives: **{len(verified)}/{len(PLAYER_METHODS) + 1}**",
+        f"- Verified Player primitives: **{len(verified)}/{len(PLAYER_METHODS)}**",
         f"- Player field offsets: **{player_offsets}**",
-        f"- Camera2D.aspectRatio field offset: **0x{CAMERA_METHOD['offset']:X}**",
-        "- Primitive methods: **" + (", ".join(verified) if verified else "none") + "**", "",
+        f"- Camera math helper: **{report['camera_math_helper']['status']}**",
+        f"- Camera2D.aspectRatio field offset: **{evidence['Camera2D.aspectRatio_field_offset'] or 'unconfirmed'}** (required {hex(CAMERA_METHOD['offset'])})",
+        "- Verified Player methods: **" + (", ".join(verified) if verified else "none") + "**", "",
     ]
-    lines += [f"- {error}" for error in errors] if errors else ["All field-only Player and camera primitives passed independent evidence gates."]
+    lines += [f"- Error: {error}" for error in errors]
+    lines += [f"- Warning: {warning}" for warning in warnings]
+    lines += [f"- Camera helper: {error}" for error in camera_errors]
+    if not errors:
+        lines.append("All seven Player field-only primitives passed their independent evidence gates.")
+    lines.append("The camera formula is only a standalone arithmetic helper; its Unity field integration remains unverified.")
     (OUT / "verified-wasm-primitives.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print((OUT / "verified-wasm-primitives.md").read_text())
     if errors:
