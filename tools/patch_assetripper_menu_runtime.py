@@ -18,8 +18,9 @@ PATCHED = []
 def replace_method(text: str, name: str, body: str, *, occurrence: int = 0) -> str:
     pattern = re.compile(
         r"(?m)^\s*(?:public|private|protected|internal)\s+"
-        r"(?:(?:static|virtual|override|async|new|unsafe)\s+)*"
-        r"[^;{}\n]+\b" + re.escape(name) + r"\s*\([^;{}\n]*\)\s*\{"
+        r"(?:(?:static|virtual|override|async|new|unsafe|sealed|extern)\s+)*"
+        # The optional return type also permits constructors such as public Save().
+        r"(?:[^;{}\n]+\s+)?\b" + re.escape(name) + r"\s*\([^;{}\n]*\)\s*\{"
     )
     matches = list(pattern.finditer(text))
     if len(matches) <= occurrence:
@@ -373,7 +374,7 @@ def main():
 
     sound_extensions_path = SOURCE / "SoundExtensions.cs"
     sound_extensions = sound_extensions_path.read_text(encoding="utf-8", errors="replace")
-    sound_extensions = sound_extensions.replace("using Cpp2ILInjected;\\n", "")
+    sound_extensions = sound_extensions.replace("using Cpp2ILInjected;\n", "")
     sound_extensions = replace_method(sound_extensions, "GetPath", """
         System.Reflection.FieldInfo field = typeof(Sounds).GetField(sound.ToString());
         if (field == null) throw new System.ArgumentOutOfRangeException(nameof(sound));
@@ -388,7 +389,7 @@ def main():
     emitter_path = SOURCE / "FMODOneShotEventEmitter.cs"
     emitter = emitter_path.read_text(encoding="utf-8", errors="replace")
     if "using FMODUnity;" not in emitter:
-        emitter = emitter.replace("using FMOD.Studio;", "using FMOD.Studio;\\nusing FMODUnity;", 1)
+        emitter = emitter.replace("using FMOD.Studio;", "using FMOD.Studio;\nusing FMODUnity;", 1)
     for method_name, body in [
         ("Init", """
         this.evt = evt;
