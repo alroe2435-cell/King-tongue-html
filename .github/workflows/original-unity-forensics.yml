@@ -10,6 +10,7 @@ on:
       - "tools/build_scene_reconstruction.py"
       - "tools/audit_decompiled_gameplay.py"
       - "tools/generate_unity_reconstruction_project.py"
+      - "tools/disassemble_gameplay_methods.py"
 
 permissions:
   contents: read
@@ -171,6 +172,18 @@ jobs:
           grep -q "KingTongueMain" diagnostics/il2cpp-game-api.md
           grep -q "GameState" diagnostics/il2cpp-game-api.md
           grep -q "Shoot" diagnostics/il2cpp-game-api.md
+
+      - name: Disassemble selected original ARM64 gameplay methods
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu
+          LIB="$(find apk-root -type f -path "*/arm64-v8a/libil2cpp.so" -print -quit)"
+          test -n "$LIB"
+          python3 tools/disassemble_gameplay_methods.py \
+            --api diagnostics/il2cpp-game-api.json \
+            --binary "$LIB"
+          test -s diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json
 
       - name: Export Unity transform, physics and renderer relationships
         run: |
