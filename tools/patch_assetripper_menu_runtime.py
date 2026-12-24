@@ -418,7 +418,7 @@ def main():
     fmod_path = SOURCE / "FMODUtils.cs"
     fmod = fmod_path.read_text(encoding="utf-8", errors="replace")
     if "using FMODUnity;" not in fmod:
-        fmod = fmod.replace("using FMOD.Studio;", "using FMOD.Studio;\\nusing FMODUnity;", 1)
+        fmod = fmod.replace("using FMOD.Studio;", "using FMOD.Studio;\nusing FMODUnity;", 1)
     fmod_bodies = [
         ("Play", """
         EventInstance instance = RuntimeManager.CreateInstance(SoundExtensions.GetPath(sound));
