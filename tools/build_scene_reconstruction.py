@@ -253,6 +253,15 @@ def main():
     animation_manifest=build_animation_controller_manifest(records)
     (out/"animation-controller-manifest.json").write_text(
         json.dumps(animation_manifest,indent=2),encoding="utf-8")
+    clip_records=[{"name":r.get("name",""),"path_id":r.get("path_id"),
+                   "serialized_file_key":r.get("serialized_file_key"),
+                   "animation_graph":r.get("serialized_animation_clip_graph")}
+                  for r in records if r.get("type")=="AnimationClip"]
+    clip_manifest={"format":"king-tongue-recovered-animation-clip-manifest-v1",
+                   "source":"Original Unity serialized AnimationClip objects",
+                   "clip_count":len(clip_records),"clips":clip_records}
+    (out/"animation-clip-manifest.json").write_text(
+        json.dumps(clip_manifest,indent=2),encoding="utf-8")
     lines=["# Recovered Unity reconstruction bundle","",
       f"- GameObjects: **{len(objects)}**",f"- Root objects: **{len(roots)}**",
       f"- Sprite objects: **{len(by_type['Sprite'])}**",f"- Texture2D objects: **{len(by_type['Texture2D'])}**",
