@@ -330,15 +330,37 @@ jobs:
                       component["controller_asset"] = ({"type": controller["type"], "path_id": controller["path_id"], "name": controller.get("name", "")}
                                                         if controller else None)
           Path("diagnostics/unity-pointer-debug.json").write_text(json.dumps(pointer_debug, indent=2), encoding="utf-8")
-          result = {"source": str(data_file), "mapped_component_count": len(objects),
-                    "game_object_count": len(game_objects), "objects": list(objects.values()),
-                    "read_errors": errors[:500]}
+          transform_components = [component for go in game_objects for component in go["component_details"]
+                                   if component["type"] in {"Transform", "RectTransform"}]
+          sprite_renderers = [component for go in game_objects for component in go["component_details"]
+                              if component["type"] == "SpriteRenderer"]
+          animators = [component for go in game_objects for component in go["component_details"]
+                       if component["type"] == "Animator"]
+          hinges = [component for go in game_objects for component in go["component_details"]
+                    if component["type"] == "HingeJoint2D"]
+          validation = {
+              "parent_references": sum(bool(t.get("parent")) for t in transform_components),
+              "parent_references_resolved": sum(bool(go.get("parent_game_object")) for go in game_objects),
+              "child_references": sum(len(t.get("children", [])) for t in transform_components),
+              "child_references_resolved": sum(len(go.get("child_game_objects", [])) for go in game_objects),
+              "sprite_references": sum(bool(s.get("sprite")) for s in sprite_renderers),
+              "sprite_references_resolved": sum(bool(s.get("sprite_asset")) for s in sprite_renderers),
+              "animator_controller_references": sum(bool(a.get("controller")) for a in animators),
+              "animator_controller_references_resolved": sum(bool(a.get("controller_asset")) for a in animators),
+              "hinge_connections": sum(bool(h.get("connected_body")) for h in hinges),
+              "hinge_connections_resolved": sum(bool(tuple(h["connected_body"]) in by_id) for h in hinges if h.get("connected_body"))
+          }
+          result = {"source": str(data_file), "mapped_object_count": len(objects),
+                    "game_object_count": len(game_objects), "scene_graph_validation": validation,
+                    "objects": list(objects.values()), "read_errors": errors[:500]}
           Path("diagnostics/unity-hierarchy-physics.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
           summary = ["# Unity hierarchy and physics export", "",
                      f"- GameObjects mapped: **{len(game_objects)}**",
-                     f"- Components mapped: **{len(objects)}**",
+                     f"- Serialized objects mapped: **{len(objects)}**",
                      f"- Read errors: **{len(errors)}**", "",
-                     "## Component totals", ""]
+                     "## Reference validation", ""]
+          summary += [f"- {key}: **{value}**" for key, value in validation.items()]
+          summary += ["", "## Serialized object type totals", ""]
           from collections import Counter
           counts = Counter(v["type"] for v in objects.values())
           summary += [f"- {k}: {v}" for k, v in counts.most_common()]
