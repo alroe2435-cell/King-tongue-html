@@ -301,8 +301,8 @@ def main():
         "playable":False,"playability_blockers":[
             "Original MonoBehaviour C# implementations are not restored or attached.",
             "AnimatorController state machines and animation bindings are not reconstructed.",
-            "The original serialized package did not provide verified scene membership; root hierarchies are separate prefabs.",
-            "No verified gameplay bootstrap scene has been generated."],"prefabs":prefabs}
+            "level0-level43 scene grouping is reconstructed from serialized-file identities; original Editor scene files were not recovered for direct comparison.",
+            "The original Main MonoBehaviour/bootstrap logic is not restored, so the generated scenes are not playable."],"prefabs":prefabs}
     (ROOT/"reconstruction-project-status.json").write_text(json.dumps(status,indent=2)+"\n")
     (PROJECT/"RECONSTRUCTION_STATUS.md").write_text(
         "# King Tongue Unity reconstruction project\n\n"
