@@ -95,6 +95,13 @@ def method_name(signature: str) -> str:
     match = re.search(r"([~\w]+)\s*\([^)]*\)\s*(?:\{|$)", signature.strip())
     return match.group(1) if match else ""
 
+def method_parameters(signature: str) -> str:
+    match = re.search(r"\b[~\w]+\s*\(([^)]*)\)", signature.strip())
+    return normalize_parameters(match.group(1)) if match else ""
+
+def normalize_parameters(parameters: str) -> str:
+    return re.sub(r"\s+", " ", parameters.strip())
+
 def read_methods(path: Path) -> list[dict]:
     text = path.read_text(encoding="utf-8", errors="replace")
     rows = []
@@ -141,9 +148,11 @@ def main() -> None:
     for type_row in api.get("types", []):
         class_name = str(type_row.get("name", "")).split(".")[-1]
         for item in type_row.get("methods", []):
-            name = method_name(str(item.get("signature", "")))
+            signature = str(item.get("signature", ""))
+            name = method_name(signature)
             if name:
-                api_methods.setdefault((class_name, name), []).append(item.get("rva"))
+                params = method_parameters(signature)
+                api_methods.setdefault((class_name, name, params), []).append(item.get("rva"))
     native_methods = {}
     for item in disassembly.get("methods", []):
         name = method_name(str(item.get("signature", "")))
@@ -160,7 +169,9 @@ def main() -> None:
         rows.append(inspect(path))
         class_name = path.stem
         for method in read_methods(path):
-            api_candidates = api_methods.get((class_name, method["name"]), [])
+            api_candidates = api_methods.get(
+                (class_name, method["name"], normalize_parameters(method["parameters"])), []
+            )
             native_candidates = native_methods.get((class_name, method["name"]), [])
             method_rows.append({
                 "class": class_name,
@@ -176,7 +187,7 @@ def main() -> None:
                 ],
             })
     report = {
-        "format": "king-tongue-decompiled-gameplay-audit-v2",
+        "format": "king-tongue-decompiled-gameplay-audit-v3",
         "source_directory": str(source),
         "core_files_found": len(rows),
         "core_files_expected": len(CORE),
