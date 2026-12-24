@@ -29,6 +29,9 @@ METHODS = [
     ("Player", "EndPunch", ""),
     ("Player", "EndBall", ""),
     ("Player", "ApparitionComplete", ""),
+    # Small scene/game-state helpers with clean recovered C# and exact native checks.
+    ("GameState", "GetCurrentLevelName", ""),
+    ("Level", "OnDestroy", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
