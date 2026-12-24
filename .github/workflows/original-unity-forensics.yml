@@ -182,14 +182,17 @@ jobs:
                     "HingeJoint2D", "Camera", "Canvas", "AudioSource"}
           objects = {}
           errors = []
-          def ptr_id(value):
+          def object_key(obj):
+              # Unity path IDs are only unique within one SerializedFile.
+              return (id(obj.assets_file), int(obj.path_id))
+          def ptr_key(value):
+              if value is None:
+                  return None
               try:
-                  return int(value.path_id)
+                  target = value.read()
+                  return object_key(target)
               except Exception:
-                  try:
-                      return int(value.m_PathID)
-                  except Exception:
-                      return None
+                  return None
           def vec(value):
               if value is None:
                   return None
@@ -209,22 +212,22 @@ jobs:
                                  active=bool(getattr(d, "m_IsActive", True)),
                                  layer=getattr(d, "m_Layer", None),
                                  tag=getattr(d, "m_TagString", None),
-                                 components=[ptr_id(x) for x in (getattr(d, "m_Components", []) or [])])
+                                 components=[ptr_key(x) for x in (getattr(d, "m_Components", []) or [])])
                   elif typ in {"Transform", "RectTransform"}:
-                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
-                                 parent=ptr_id(getattr(d, "m_Father", None)),
-                                 children=[ptr_id(x) for x in (getattr(d, "m_Children", []) or [])],
+                      rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
+                                 parent=ptr_key(getattr(d, "m_Father", None)),
+                                 children=[ptr_key(x) for x in (getattr(d, "m_Children", []) or [])],
                                  local_position=vec(getattr(d, "m_LocalPosition", None)),
                                  local_scale=vec(getattr(d, "m_LocalScale", None)),
                                  local_rotation=vec(getattr(d, "m_LocalRotation", None)))
                   elif typ == "SpriteRenderer":
-                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
-                                 sprite=ptr_id(getattr(d, "m_Sprite", None)),
+                      rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
+                                 sprite=ptr_key(getattr(d, "m_Sprite", None)),
                                  sorting_layer=getattr(d, "m_SortingLayerID", None),
                                  sorting_order=getattr(d, "m_SortingOrder", None),
                                  color=vec(getattr(d, "m_Color", None)))
                   elif typ == "Rigidbody2D":
-                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
+                      rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
                                  body_type=getattr(d, "m_BodyType", None),
                                  mass=getattr(d, "m_Mass", None),
                                  gravity_scale=getattr(d, "m_GravityScale", None),
@@ -233,22 +236,23 @@ jobs:
                                  simulated=getattr(d, "m_Simulated", None),
                                  constraints=getattr(d, "m_Constraints", None))
                   elif typ in {"BoxCollider2D", "CircleCollider2D"}:
-                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
+                      rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
                                  enabled=getattr(d, "m_Enabled", None),
                                  trigger=getattr(d, "m_IsTrigger", None),
                                  offset=vec(getattr(d, "m_Offset", None)),
                                  size=vec(getattr(d, "m_Size", None)),
                                  radius=getattr(d, "m_Radius", None))
                   elif typ == "HingeJoint2D":
-                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
-                                 connected_body=ptr_id(getattr(d, "m_ConnectedRigidBody", None)),
+                      rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
+                                 connected_body=ptr_key(getattr(d, "m_ConnectedRigidBody", None)),
                                  anchor=vec(getattr(d, "m_Anchor", None)),
                                  connected_anchor=vec(getattr(d, "m_ConnectedAnchor", None)),
                                  use_limits=getattr(d, "m_UseLimits", None))
                   else:
-                      rec["game_object"] = ptr_id(getattr(d, "m_GameObject", None))
+                      rec["game_object"] = ptr_key(getattr(d, "m_GameObject", None))
                       rec["name"] = getattr(d, "m_Name", "")
-                  objects[int(obj.path_id)] = rec
+                  rec["serialized_file_key"] = object_key(obj)[0]
+                  objects[object_key(obj)] = rec
               except Exception as e:
                   errors.append({"type": typ, "path_id": int(obj.path_id), "error": str(e)[:180]})
           game_objects = [v for v in objects.values() if v["type"] == "GameObject"]
