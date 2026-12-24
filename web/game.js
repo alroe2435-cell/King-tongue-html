@@ -1,0 +1,129 @@
+(() => {
+"use strict";
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d", { alpha:false });
+const hint = document.getElementById("hint");
+const BASE_W = 960, BASE_H = 540;
+let W=BASE_W,H=BASE_H,dpr=1,scale=1,offsetX=0,offsetY=0;
+function resize(){
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  const vw=window.innerWidth, vh=window.innerHeight;
+  canvas.width=Math.round(vw*dpr); canvas.height=Math.round(vh*dpr);
+  const s=Math.min(vw/BASE_W,vh/BASE_H); scale=s;
+  W=BASE_W;H=BASE_H;offsetX=(vw-BASE_W*s)/2;offsetY=(vh-BASE_H*s)/2;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener("resize",resize);resize();
+const assets={};
+function loadSprite(key,file){const im=new Image();im.src="./assets/"+file;assets[key]=im;}
+loadSprite("hero","sprite_282_Sprite_282.png");
+loadSprite("heroCard","sprite_327_Sprite_327.png");
+loadSprite("enemy","sprite_345_Sprite_345.png");
+loadSprite("enemy2","sprite_480_Sprite_480.png");
+loadSprite("coin","sprite_363_Sprite_363.png");
+loadSprite("block","sprite_982_Sprite_982.png");
+loadSprite("spark","sprite_426_Sprite_426.png");
+const input={left:false,right:false,jump:false};
+const world={gravity:1450,ground:472,camX:0,score:0,lives:3,level:1,mode:"title",time:0,shake:0};
+const player={x:145,y:400,vx:0,vy:0,r:25,face:1,onGround:false,rope:null,shoot:null,invuln:0};
+let enemies=[],anchors=[],particles=[],coins=[],last=0;
+function resetLevel(){
+  player.x=145;player.y=world.ground-34;player.vx=0;player.vy=0;player.rope=null;player.shoot=null;player.invuln=1;
+  enemies=[
+    {x:510,y:world.ground-31,vx:0,alive:true,type:0},
+    {x:760,y:world.ground-31,vx:0,alive:true,type:1},
+    {x:1030,y:world.ground-31,vx:0,alive:true,type:0}
+  ];
+  anchors=[{x:310,y:165},{x:600,y:115},{x:870,y:185},{x:1110,y:130},{x:1370,y:175}];
+  coins=[{x:360,y:320,taken:false},{x:680,y:270,taken:false},{x:930,y:325,taken:false},{x:1240,y:300,taken:false}];
+  world.camX=0;world.time=0;
+}
+resetLevel();
+function start(){world.mode="play";world.score=0;world.lives=3;world.level=1;resetLevel();hint.textContent="Tap an enemy or glowing hook to latch on · tap again to release";}
+function worldPoint(sx,sy){return {x:(sx-offsetX)/scale+world.camX,y:(sy-offsetY)/scale};}
+function screenPoint(e){const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+function shootAt(x,y){
+  if(world.mode!=="play")return;
+  if(player.rope){player.rope=null;player.shoot=null;return;}
+  let target=null, best=Infinity;
+  for(const a of anchors){const d=Math.hypot(a.x-x,a.y-y);if(d<best&&d<125){best=d;target=a;}}
+  for(const en of enemies){if(!en.alive)continue;const d=Math.hypot(en.x-x,en.y-en.y+en.y-player.y);if(d<best&&d<105){best=d;target=en;}}
+  const end=target?{x:target.x,y:target.y}: {x:Math.max(player.x+70,Math.min(player.x+420,x)),y:Math.max(55,Math.min(390,y))};
+  player.rope={x:end.x,y:end.y,len:Math.max(75,Math.hypot(end.x-player.x,end.y-player.y)),target};
+  player.shoot=null;
+}
+canvas.addEventListener("pointerdown",e=>{
+  e.preventDefault();const p=screenPoint(e);
+  if(world.mode!=="play"){start();return;}
+  const wp=worldPoint(p.x,p.y);
+  if(p.y>H*scale+offsetY-105){return;}
+  shootAt(wp.x,wp.y);
+});
+function key(e,on){const k=e.key.toLowerCase();if(["arrowleft","a"].includes(k))input.left=on;if(["arrowright","d"].includes(k))input.right=on;if([" ","arrowup","w"].includes(k))input.jump=on;if(k==="enter"&&on&&world.mode!=="play")start();if(k===" "||k.startsWith("arrow"))e.preventDefault();}
+window.addEventListener("keydown",e=>key(e,true));window.addEventListener("keyup",e=>key(e,false));
+function bindButton(id,prop){const el=document.getElementById(id);if(!el)return;el.addEventListener("pointerdown",e=>{e.preventDefault();input[prop]=true;el.setPointerCapture(e.pointerId);});for(const ev of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(ev,()=>input[prop]=false);}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function update(dt){
+  world.time+=dt;player.invuln=Math.max(0,player.invuln-dt);
+  const dir=(input.right?1:0)-(input.left?1:0);
+  if(dir){player.vx+=dir*1100*dt;player.face=dir;}else player.vx*=Math.pow(.08,dt);
+  player.vx=clamp(player.vx,-300,300);
+  if(input.jump&&player.onGround){player.vy=-560;player.onGround=false;}
+  player.vy+=world.gravity*dt;player.x+=player.vx*dt;player.y+=player.vy*dt;
+  if(player.rope){
+    const r=player.rope;const dx=player.x-r.x,dy=player.y-r.y;const d=Math.hypot(dx,dy)||1;
+    if(d>r.len){const nx=dx/d,ny=dy/d;player.x=r.x+nx*r.len;player.y=r.y+ny*r.len;const radial=player.vx*nx+player.vy*ny;player.vx-=radial*nx;player.vy-=radial*ny;}
+    if(r.target&&"alive" in r.target&&!r.target.alive)player.rope=null;
+  }
+  player.onGround=false;
+  if(player.y+player.r>world.ground){player.y=world.ground-player.r;player.vy=0;player.onGround=true;}
+  if(player.x<30){player.x=30;player.vx=0;}
+  for(const en of enemies){if(!en.alive)continue;
+    const d=Math.hypot(player.x-en.x,player.y-en.y);
+    if(d<player.r+28&&player.invuln<=0){if(Math.abs(player.vx)>140||player.rope){en.alive=false;world.score+=100;world.shake=.18;for(let i=0;i<15;i++)particles.push({x:en.x,y:en.y,vx:(Math.random()-.5)*400,vy:-Math.random()*330,life:.7});}else{player.vx=-player.face*250;player.vy=-300;player.invuln=1.2;world.lives--;if(world.lives<=0)world.mode="over";}}
+  }
+  for(const c of coins){if(!c.taken&&Math.hypot(player.x-c.x,player.y-c.y)<38){c.taken=true;world.score+=25;}}
+  if(enemies.every(e=>!e.alive)){world.level++;resetLevel();}
+  if(player.y>H+150){world.lives--;if(world.lives<=0)world.mode="over";else{player.x=world.camX+140;player.y=world.ground-60;player.vx=0;player.vy=0;player.rope=null;player.invuln=1.5;}}
+  world.camX+=(clamp(player.x-BASE_W*.36,0,Math.max(0,1450-BASE_W)) - world.camX)*Math.min(1,dt*5);
+  world.shake=Math.max(0,world.shake-dt);
+  particles=particles.filter(p=>p.life>0);
+  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=700*dt;p.life-=dt;}
+}
+function drawImage(key,x,y,w,h,flip=false){const im=assets[key];if(!im||!im.complete||!im.naturalWidth)return false;ctx.save();if(flip){ctx.translate(x+w,y);ctx.scale(-1,1);ctx.drawImage(im,0,0,w,h);}else ctx.drawImage(im,x,y,w,h);ctx.restore();return true;}
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#10182b";ctx.fillRect(0,0,innerWidth,innerHeight);
+  ctx.save();ctx.translate(offsetX,offsetY);ctx.scale(scale,scale);
+  const shake=world.shake?((Math.random()-.5)*world.shake*18):0;ctx.translate(shake,0);
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#172a50");g.addColorStop(.7,"#304c76");g.addColorStop(1,"#192b45");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // Distant skyline
+  for(let i=0;i<16;i++){const x=((i*105-world.camX*.22)%1750+1750)%1750-100;const h=100+(i*47%135);ctx.fillStyle=i%2?"#203c61":"#24466b";ctx.fillRect(x,310-h,70,h);ctx.fillStyle="#6b9bc0";for(let y=325-h;y<300;y+=24)for(let xx=x+12;xx<x+60;xx+=22)ctx.fillRect(xx,y,7,9);}
+  // Level floor
+  ctx.fillStyle="#1d2d43";ctx.fillRect(0,world.ground,W,H-world.ground);ctx.fillStyle="#facc15";ctx.fillRect(0,world.ground,W,8);
+  ctx.fillStyle="#344e6b";for(let x=-((world.camX*1.0)%80);x<W;x+=80){ctx.fillRect(x,world.ground+18,58,8);ctx.fillRect(x+18,world.ground+42,44,5);}
+  ctx.save();ctx.translate(-world.camX,0);
+  // platforms and hooks
+  for(const a of anchors){ctx.strokeStyle="#7dd3fc";ctx.lineWidth=4;ctx.beginPath();ctx.arc(a.x,a.y,13,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#fef08a";ctx.beginPath();ctx.arc(a.x,a.y,5,0,Math.PI*2);ctx.fill();}
+  // rope
+  if(player.rope){ctx.strokeStyle="#ff8aab";ctx.lineWidth=8;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(player.x,player.y-5);ctx.lineTo(player.rope.x,player.rope.y);ctx.stroke();ctx.strokeStyle="#fff0f4";ctx.lineWidth=2;ctx.stroke();}
+  for(const c of coins){if(c.taken)continue;ctx.save();ctx.translate(c.x,c.y);ctx.rotate(Math.sin(world.time*5+c.x)*.15);drawImage("coin",-18,-18,36,36);ctx.restore();}
+  for(const en of enemies){if(!en.alive)continue;const key=en.type?"enemy2":"enemy";if(!drawImage(key,en.x-34,en.y-36,68,72)) {ctx.fillStyle="#facc15";ctx.beginPath();ctx.arc(en.x,en.y,25,0,7);ctx.fill();}}
+  for(const p of particles){ctx.globalAlpha=clamp(p.life/.7,0,1);ctx.fillStyle="#fde68a";ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();ctx.globalAlpha=1;}
+  if(!(player.invuln>0&&Math.floor(world.time*15)%2===0)){const key=assets.hero?"hero":"heroCard";if(!drawImage(key,player.x-35,player.y-39,70,78,player.face<0)){ctx.fillStyle="#fb7185";ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,7);ctx.fill();}}
+  ctx.restore();
+  // HUD
+  ctx.fillStyle="#0b1224cc";roundRect(18,16,245,54,13);ctx.fill();ctx.strokeStyle="#64748b";ctx.stroke();
+  ctx.fillStyle="#fff";ctx.font="bold 18px system-ui";ctx.fillText("KING TONGUE",32,39);ctx.font="13px system-ui";ctx.fillStyle="#fde68a";ctx.fillText("SCORE "+world.score+"   LIVES "+ "♥".repeat(Math.max(0,world.lives)),32,58);
+  ctx.fillStyle="#dbeafe";ctx.font="bold 15px system-ui";ctx.textAlign="right";ctx.fillText("WORLD "+world.level, W-24,34);ctx.textAlign="left";
+  if(world.mode==="title"||world.mode==="over"){
+    ctx.fillStyle="#070d1dcc";ctx.fillRect(0,0,W,H);ctx.textAlign="center";
+    if(world.mode==="title"){drawImage("heroCard",W/2-100,95,200,195);ctx.fillStyle="#facc15";ctx.font="900 54px system-ui";ctx.fillText("KING TONGUE",W/2,340);ctx.fillStyle="#fff";ctx.font="18px system-ui";ctx.fillText("Swing. Launch. Smash.",W/2,374);ctx.fillStyle="#86efac";ctx.font="bold 20px system-ui";ctx.fillText("TAP TO START",W/2,435);}
+    else{ctx.fillStyle="#fb7185";ctx.font="900 48px system-ui";ctx.fillText("GAME OVER",W/2,250);ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText("Score: "+world.score,W/2,292);ctx.fillStyle="#86efac";ctx.fillText("TAP TO TRY AGAIN",W/2,350);}
+    ctx.textAlign="left";
+  }
+  ctx.restore();
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+function frame(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;if(world.mode==="play")update(dt);draw();requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+})();
