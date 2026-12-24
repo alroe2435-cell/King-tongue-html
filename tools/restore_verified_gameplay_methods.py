@@ -14,11 +14,20 @@ OUT = ROOT / "verified-gameplay-restoration.json"
 
 # Keep this whitelist intentionally narrow. Every entry must pass all evidence gates.
 METHODS = [
+    # Previously restored, evidence-verified methods.
     ("Player", "AllowLastPunch", ""),
     ("Shoot", "IsConnectedTo", "Transform t"),
     ("Shoot", "FixedUpdate", ""),
     ("Camera2D", "SetOrthoSize", "float size"),
     ("Banana", "Reset", ""),
+    # Additional field-only Player methods. Each still passes the same
+    # marker-free C#, native byte/instruction, exact-signature, and stub gates.
+    ("Player", "GetInteractivity", ""),
+    ("Player", "IsDead", ""),
+    ("Player", "StartMove", ""),
+    ("Player", "UpdateInteractivity", "bool value"),
+    ("Player", "EndPunch", ""),
+    ("Player", "EndBall", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
