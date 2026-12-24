@@ -39,7 +39,7 @@ function_manager = currentProgram.getFunctionManager()
 prepared = []
 records = []
 
-def original_instruction_bytes(row, minimum=16):
+def original_instruction_bytes(row, minimum=24):
     text = str(row.get("disassembly", "") or "")
     result = []
     for match in re.finditer(r"^\s*[0-9a-fA-F]+:\s+([0-9a-fA-F]{8})\s+", text, re.MULTILINE):
