@@ -114,34 +114,150 @@ jobs:
           print("\n".join(lines[:100]))
           PY
 
+      - name: Set up .NET runtime for Il2CppDumper
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
       - name: Run IL2CPP metadata and native-code dumper
         continue-on-error: true
         run: |
           set -uo pipefail
-          LIB="$(find apk-root -type f -name 'libil2cpp.so' -print -quit)"
           META="$(find apk-root -type f -name 'global-metadata.dat' -print -quit)"
           API="$(curl -fsSL https://api.github.com/repos/Perfare/Il2CppDumper/releases/latest)"
-          URL="$(python3 -c 'import json,sys; d=json.load(sys.stdin); a=[x["browser_download_url"] for x in d.get("assets",[]) if "linux" in x["name"].lower() and x["name"].endswith(".zip")]; print(a[0] if a else "")' <<< "$API")"
+          URL="$(python3 -c 'import json,sys; d=json.load(sys.stdin); a=[x["browser_download_url"] for x in d.get("assets",[]) if x["name"].startswith("Il2CppDumper-net6-v") and x["name"].endswith(".zip")]; print(a[0] if a else "")' <<< "$API")"
           if [ -z "$URL" ]; then
-            echo "No Linux Il2CppDumper release asset was found." | tee diagnostics/il2cpp-dumper-status.txt
+            echo "No compatible .NET 6 Il2CppDumper release asset was found." | tee diagnostics/il2cpp-dumper-status.txt
             exit 0
           fi
           curl -fL "$URL" -o tools/il2cppdumper.zip
           unzip -oq tools/il2cppdumper.zip -d tools/il2cppdumper
-          BIN="$(find tools/il2cppdumper -type f -name 'Il2CppDumper' -print -quit)"
-          if [ -z "$BIN" ]; then
-            echo "Il2CppDumper executable not found in release archive." | tee diagnostics/il2cpp-dumper-status.txt
+          DLL="$(find tools/il2cppdumper -type f -name 'Il2CppDumper.dll' -print -quit)"
+          if [ -z "$DLL" ]; then
+            echo "Il2CppDumper.dll not found in the official .NET 6 release archive." | tee diagnostics/il2cpp-dumper-status.txt
+            find tools/il2cppdumper -maxdepth 3 -type f -printf '%p %s bytes\n' | tee diagnostics/il2cpp-tool-files.txt
             exit 0
           fi
-          chmod +x "$BIN"
           mkdir -p diagnostics/il2cpp-dump
-          set +e
-          "$BIN" "$LIB" "$META" diagnostics/il2cpp-dump > diagnostics/il2cpp-dumper.log 2>&1
-          CODE=$?
-          set -e
-          echo "Il2CppDumper exit code: $CODE" | tee diagnostics/il2cpp-dumper-status.txt
-          tail -n 100 diagnostics/il2cpp-dumper.log || true
-          find diagnostics/il2cpp-dump -maxdepth 2 -type f -printf '%p %s bytes\n' > diagnostics/il2cpp-dump-files.txt || true
+          : > diagnostics/il2cpp-dumper-status.txt
+          for ABI in arm64-v8a armeabi-v7a; do
+            LIB="$(find apk-root -type f -path "*/$ABI/libil2cpp.so" -print -quit)"
+            [ -n "$LIB" ] || continue
+            OUT="diagnostics/il2cpp-dump/$ABI"
+            mkdir -p "$OUT"
+            set +e
+            dotnet "$DLL" "$LIB" "$META" "$OUT" > "diagnostics/il2cpp-dumper-$ABI.log" 2>&1
+            CODE=$?
+            set -e
+            echo "$ABI Il2CppDumper exit code: $CODE" | tee -a diagnostics/il2cpp-dumper-status.txt
+            tail -n 80 "diagnostics/il2cpp-dumper-$ABI.log" || true
+            find "$OUT" -maxdepth 2 -type f -printf '%p %s bytes\n' >> diagnostics/il2cpp-dump-files.txt || true
+          done
+          test -s diagnostics/il2cpp-dumper-status.txt || echo "No supported libil2cpp ABI was found." > diagnostics/il2cpp-dumper-status.txt
+
+      - name: Export Unity transform, physics and renderer relationships
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, UnityPy
+
+          data_file = next(Path("apk-root").rglob("data.unity3d"))
+          env = UnityPy.load(str(data_file))
+          wanted = {"GameObject", "Transform", "RectTransform", "SpriteRenderer",
+                    "Animator", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D",
+                    "HingeJoint2D", "Camera", "Canvas", "AudioSource"}
+          objects = {}
+          errors = []
+          def ptr_id(value):
+              try:
+                  return int(value.path_id)
+              except Exception:
+                  try:
+                      return int(value.m_PathID)
+                  except Exception:
+                      return None
+          def vec(value):
+              if value is None:
+                  return None
+              try:
+                  return {k: getattr(value, k) for k in ("x", "y", "z", "w") if hasattr(value, k)}
+              except Exception:
+                  return str(value)
+          for obj in env.objects:
+              typ = obj.type.name
+              if typ not in wanted:
+                  continue
+              try:
+                  d = obj.read()
+                  rec = {"type": typ, "path_id": int(obj.path_id)}
+                  if typ == "GameObject":
+                      rec.update(name=getattr(d, "m_Name", ""),
+                                 active=bool(getattr(d, "m_IsActive", True)),
+                                 layer=getattr(d, "m_Layer", None),
+                                 tag=getattr(d, "m_TagString", None),
+                                 components=[ptr_id(x) for x in (getattr(d, "m_Components", []) or [])])
+                  elif typ in {"Transform", "RectTransform"}:
+                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
+                                 parent=ptr_id(getattr(d, "m_Father", None)),
+                                 children=[ptr_id(x) for x in (getattr(d, "m_Children", []) or [])],
+                                 local_position=vec(getattr(d, "m_LocalPosition", None)),
+                                 local_scale=vec(getattr(d, "m_LocalScale", None)),
+                                 local_rotation=vec(getattr(d, "m_LocalRotation", None)))
+                  elif typ == "SpriteRenderer":
+                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
+                                 sprite=ptr_id(getattr(d, "m_Sprite", None)),
+                                 sorting_layer=getattr(d, "m_SortingLayerID", None),
+                                 sorting_order=getattr(d, "m_SortingOrder", None),
+                                 color=vec(getattr(d, "m_Color", None)))
+                  elif typ == "Rigidbody2D":
+                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
+                                 body_type=getattr(d, "m_BodyType", None),
+                                 mass=getattr(d, "m_Mass", None),
+                                 gravity_scale=getattr(d, "m_GravityScale", None),
+                                 linear_damping=getattr(d, "m_LinearDamping", None),
+                                 angular_damping=getattr(d, "m_AngularDamping", None),
+                                 simulated=getattr(d, "m_Simulated", None),
+                                 constraints=getattr(d, "m_Constraints", None))
+                  elif typ in {"BoxCollider2D", "CircleCollider2D"}:
+                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
+                                 enabled=getattr(d, "m_Enabled", None),
+                                 trigger=getattr(d, "m_IsTrigger", None),
+                                 offset=vec(getattr(d, "m_Offset", None)),
+                                 size=vec(getattr(d, "m_Size", None)),
+                                 radius=getattr(d, "m_Radius", None))
+                  elif typ == "HingeJoint2D":
+                      rec.update(game_object=ptr_id(getattr(d, "m_GameObject", None)),
+                                 connected_body=ptr_id(getattr(d, "m_ConnectedRigidBody", None)),
+                                 anchor=vec(getattr(d, "m_Anchor", None)),
+                                 connected_anchor=vec(getattr(d, "m_ConnectedAnchor", None)),
+                                 use_limits=getattr(d, "m_UseLimits", None))
+                  else:
+                      rec["game_object"] = ptr_id(getattr(d, "m_GameObject", None))
+                      rec["name"] = getattr(d, "m_Name", "")
+                  objects[int(obj.path_id)] = rec
+              except Exception as e:
+                  errors.append({"type": typ, "path_id": int(obj.path_id), "error": str(e)[:180]})
+          game_objects = [v for v in objects.values() if v["type"] == "GameObject"]
+          by_id = objects
+          for go in game_objects:
+              go["component_details"] = [by_id[c] for c in go.get("components", []) if c in by_id]
+              go["transform"] = next((v for v in go["component_details"] if v["type"] in {"Transform","RectTransform"}), None)
+          result = {"source": str(data_file), "mapped_component_count": len(objects),
+                    "game_object_count": len(game_objects), "objects": list(objects.values()),
+                    "read_errors": errors[:500]}
+          Path("diagnostics/unity-hierarchy-physics.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+          summary = ["# Unity hierarchy and physics export", "",
+                     f"- GameObjects mapped: **{len(game_objects)}**",
+                     f"- Components mapped: **{len(objects)}**",
+                     f"- Read errors: **{len(errors)}**", "",
+                     "## Component totals", ""]
+          from collections import Counter
+          counts = Counter(v["type"] for v in objects.values())
+          summary += [f"- {k}: {v}" for k, v in counts.most_common()]
+          Path("diagnostics/unity-hierarchy-physics.md").write_text("\n".join(summary) + "\n", encoding="utf-8")
+          print("\n".join(summary))
+          PY
 
       - name: Determine whether a real Unity WebGL build can be produced
         run: |
