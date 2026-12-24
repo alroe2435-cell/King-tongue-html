@@ -27,7 +27,9 @@ jobs:
             exit 1
           fi
           STATUS="$(python3 -c 'import json; print(json.load(open("diagnostics/webgl-readiness.json"))["status"])')"
+          PROJECT_PATH="$(python3 -c 'import json; print(json.load(open("diagnostics/webgl-readiness.json")).get("project_path") or "")')"
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          echo "project_path=$PROJECT_PATH" >> "$GITHUB_OUTPUT"
           if [ "$STATUS" != "ready_for_unity_builder" ]; then
             echo "::notice::No original/reconstructed Unity Editor project is available. No placeholder WASM will be generated."
           fi
@@ -40,7 +42,7 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          projectPath: UnityProject
+          projectPath: ${{ steps.readiness.outputs.project_path }}
           targetPlatform: WebGL
           buildName: KingTongue
           buildsPath: build
