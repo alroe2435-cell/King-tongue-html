@@ -6,9 +6,15 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-unity-webgl.yml"
+      - ".github/workflows/original-unity-forensics.yml"
       - "tools/check_webgl_readiness.py"
+  workflow_run:
+    workflows: ["King Tongue - original Unity and IL2CPP forensics"]
+    types: [completed]
+    branches: [main]
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -18,21 +24,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check for a real Unity Editor project
+      - name: Locate latest successful original-game reconstruction
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUN_ID="$(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "No successful original-game forensics run is available."
+            exit 1
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Using successful original-game reconstruction run: $RUN_ID"
+
+      - name: Download reconstructed Unity project from forensics
+        uses: actions/download-artifact@v4
+        with:
+          name: king-tongue-original-unity-il2cpp-forensics
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: diagnostics
+
+      - name: Check reconstructed Unity project readiness
         id: readiness
         run: |
           set -euo pipefail
           python3 tools/check_webgl_readiness.py
-          if [ ! -f diagnostics/webgl-readiness.json ]; then
-            echo "Readiness report was not created."
-            exit 1
-          fi
+          test -f diagnostics/webgl-readiness.json
           STATUS="$(python3 -c 'import json; print(json.load(open("diagnostics/webgl-readiness.json"))["status"])')"
           PROJECT_PATH="$(python3 -c 'import json; print(json.load(open("diagnostics/webgl-readiness.json")).get("project_path") or "")')"
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
           echo "project_path=$PROJECT_PATH" >> "$GITHUB_OUTPUT"
           if [ "$STATUS" != "ready_for_unity_builder" ]; then
-            echo "::notice::No original/reconstructed Unity Editor project is available. No placeholder WASM will be generated."
+            echo "::notice::The original Unity reconstruction was found, but its missing gameplay runtime prevents a genuine playable WebGL build. No placeholder WASM will be generated."
           fi
 
       - name: Build WebGL with Unity
@@ -65,5 +91,6 @@ jobs:
           path: |
             diagnostics/webgl-readiness.json
             diagnostics/webgl-readiness.md
+            diagnostics/reconstructed-project/UnityProject
             build
           if-no-files-found: warn
