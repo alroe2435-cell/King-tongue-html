@@ -1,0 +1,178 @@
+name: King Tongue - original Unity and IL2CPP forensics
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/original-unity-forensics.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: king-tongue-original-forensics
+  cancel-in-progress: false
+
+jobs:
+  inspect-original-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RELEASE_TAG: Fun
+      ASSET_NAME: king-tongue-1-2-4.1.zip
+      EXPECTED_SHA256: 7036ccb8551cb808259f4036cb95316360306d3e2779126ba0bae2df456bde0f
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and verify the exact original release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p source unpacked apk-root diagnostics tools
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET_NAME" --dir source
+          echo "$EXPECTED_SHA256  source/$ASSET_NAME" | sha256sum --check -
+          unzip -q "source/$ASSET_NAME" -d unpacked
+          APK="$(find unpacked -type f -name '*.apk' -print -quit || true)"
+          if [ -n "$APK" ]; then
+            unzip -q "$APK" -d apk-root
+          else
+            cp -a unpacked/. apk-root/
+          fi
+          echo "APK_OR_DATA_ROOT=$PWD/apk-root" >> "$GITHUB_ENV"
+          find apk-root -type f \( -name 'libil2cpp.so' -o -name 'global-metadata.dat' -o -name 'data.unity3d' \) -printf '%p %s bytes\n' | tee diagnostics/runtime-inputs.txt
+          test -n "$(find apk-root -type f -name 'data.unity3d' -print -quit)"
+          test -n "$(find apk-root -type f -name 'libil2cpp.so' -print -quit)"
+          test -n "$(find apk-root -type f -name 'global-metadata.dat' -print -quit)"
+
+      - name: Inspect Unity serialized objects and game systems
+        run: |
+          set -euo pipefail
+          python3 -m pip install --upgrade pip
+          python3 -m pip install UnityPy
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter, defaultdict
+          import json, UnityPy
+
+          root = Path("apk-root")
+          data_file = next(root.rglob("data.unity3d"))
+          env = UnityPy.load(str(data_file))
+          counts = Counter()
+          records = []
+          errors = []
+          wanted = {"GameObject", "Transform", "RectTransform", "MonoBehaviour", "Scene",
+                    "Animator", "Animation", "AnimationClip", "AnimatorController",
+                    "AnimatorOverrideController", "RuntimeAnimatorController", "PrefabInstance",
+                    "SpriteRenderer", "Canvas", "Camera", "AudioSource", "AudioClip",
+                    "TextAsset", "AssetBundle", "Material", "Mesh"}
+          for obj in env.objects:
+              typ = obj.type.name
+              counts[typ] += 1
+              if typ not in wanted:
+                  continue
+              try:
+                  data = obj.read()
+                  name = (getattr(data, "m_Name", "") or getattr(data, "name", "") or "").strip()
+                  rec = {"type": typ, "path_id": int(obj.path_id), "name": name}
+                  for attr in ("m_IsActive", "m_TagString", "m_Layer", "m_SampleRate",
+                               "m_AnimationClipSettings", "m_AnimatorParameters",
+                               "m_ApplyRootMotion", "m_UpdateMode", "m_CullingMode"):
+                      if hasattr(data, attr):
+                          val = getattr(data, attr)
+                          if attr == "m_AnimationClipSettings" and val is not None:
+                              rec["clip_stop_time"] = getattr(val, "m_StopTime", None)
+                          elif isinstance(val, (str, int, float, bool)) or val is None:
+                              rec[attr] = val
+                  if typ == "AnimationClip":
+                      rec["sample_rate"] = getattr(data, "m_SampleRate", None)
+                      rec["float_curve_count"] = len(getattr(data, "m_FloatCurves", []) or [])
+                      rec["object_curve_count"] = len(getattr(data, "m_PPtrCurves", []) or [])
+                  if typ == "MonoBehaviour":
+                      rec["script_pointer"] = str(getattr(data, "m_Script", ""))
+                  records.append(rec)
+              except Exception as exc:
+                  errors.append({"type": typ, "path_id": int(obj.path_id), "error": str(exc)[:240]})
+
+          records.sort(key=lambda x: (x["type"], x["name"], x["path_id"]))
+          Path("diagnostics/unity-object-map.json").write_text(json.dumps({
+              "data_file": str(data_file), "unity_object_count": len(env.objects),
+              "type_counts": dict(counts.most_common()), "objects": records,
+              "read_errors": errors[:500]
+          }, indent=2), encoding="utf-8")
+          lines = ["# Original Unity object map", "", f"- Serialized objects: **{len(env.objects)}**",
+                   f"- Objects mapped: **{len(records)}**", f"- Object read errors: **{len(errors)}**", "",
+                   "## Unity object type counts", ""]
+          lines += [f"- {k}: {v}" for k, v in counts.most_common()]
+          lines += ["", "## Scene, prefab, animator and gameplay-related objects", ""]
+          lines += [f"- {r['type']} — `{r['name'] or '(unnamed)'}` (path ID {r['path_id']})"
+                    for r in records if r["type"] in {"Scene","GameObject","Animator","AnimationClip",
+                    "AnimatorController","AnimatorOverrideController","RuntimeAnimatorController",
+                    "PrefabInstance","Camera","Canvas","AudioSource"}]
+          Path("diagnostics/unity-object-map.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines[:100]))
+          PY
+
+      - name: Run IL2CPP metadata and native-code dumper
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          LIB="$(find apk-root -type f -name 'libil2cpp.so' -print -quit)"
+          META="$(find apk-root -type f -name 'global-metadata.dat' -print -quit)"
+          API="$(curl -fsSL https://api.github.com/repos/Perfare/Il2CppDumper/releases/latest)"
+          URL="$(python3 -c 'import json,sys; d=json.load(sys.stdin); a=[x["browser_download_url"] for x in d.get("assets",[]) if "linux" in x["name"].lower() and x["name"].endswith(".zip")]; print(a[0] if a else "")' <<< "$API")"
+          if [ -z "$URL" ]; then
+            echo "No Linux Il2CppDumper release asset was found." | tee diagnostics/il2cpp-dumper-status.txt
+            exit 0
+          fi
+          curl -fL "$URL" -o tools/il2cppdumper.zip
+          unzip -oq tools/il2cppdumper.zip -d tools/il2cppdumper
+          BIN="$(find tools/il2cppdumper -type f -name 'Il2CppDumper' -print -quit)"
+          if [ -z "$BIN" ]; then
+            echo "Il2CppDumper executable not found in release archive." | tee diagnostics/il2cpp-dumper-status.txt
+            exit 0
+          fi
+          chmod +x "$BIN"
+          mkdir -p diagnostics/il2cpp-dump
+          set +e
+          "$BIN" "$LIB" "$META" diagnostics/il2cpp-dump > diagnostics/il2cpp-dumper.log 2>&1
+          CODE=$?
+          set -e
+          echo "Il2CppDumper exit code: $CODE" | tee diagnostics/il2cpp-dumper-status.txt
+          tail -n 100 diagnostics/il2cpp-dumper.log || true
+          find diagnostics/il2cpp-dump -maxdepth 2 -type f -printf '%p %s bytes\n' > diagnostics/il2cpp-dump-files.txt || true
+
+      - name: Determine whether a real Unity WebGL build can be produced
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("apk-root")
+          unity_projects = [p for p in root.rglob("ProjectSettings/ProjectVersion.txt")]
+          source_indicators = [p for p in root.rglob("*.cs") if "il2cpp" not in str(p).lower()]
+          result = {
+              "unity_project_found": bool(unity_projects),
+              "unity_project_version_files": [str(p) for p in unity_projects[:20]],
+              "managed_csharp_source_files_found": len(source_indicators),
+              "libil2cpp_found": bool(list(root.rglob("libil2cpp.so"))),
+              "global_metadata_found": bool(list(root.rglob("global-metadata.dat"))),
+              "data_unity3d_found": bool(list(root.rglob("data.unity3d"))),
+              "webgl_build_readiness": "SOURCE_PROJECT_REQUIRED" if not unity_projects else "UNITY_PROJECT_PRESENT_REQUIRES_LICENSED_BUILD_ENVIRONMENT",
+              "finding": "An Android IL2CPP package is not a Unity editor project. Native libraries and metadata can support reverse engineering, but they do not restore the original Unity source project or prove a WebGL build is possible."
+          }
+          Path("diagnostics/webgl-readiness.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+          lines = ["# Real Unity WebGL build readiness", ""]
+          lines += [f"- {k}: `{v}`" for k,v in result.items()]
+          Path("diagnostics/webgl-readiness.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          PY
+
+      - name: Upload original-runtime forensic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-tongue-original-unity-il2cpp-forensics
+          path: |
+            diagnostics/
+          if-no-files-found: error
+          retention-days: 30
