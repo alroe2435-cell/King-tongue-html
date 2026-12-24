@@ -51,15 +51,28 @@ def main() -> None:
     output.mkdir(parents=True, exist_ok=True)
     source_dir = Path(args.source)
 
+    # Il2CppDumper records method addresses as ELF RVAs, while Ghidra's
+    # FUN_ symbols use relocated program addresses. Map both forms so managed
+    # call edges are not incorrectly classified as unresolved native helpers.
+    image_base = next(
+        (parse_addr(row.get("program_image_base")) for row in summary.get("methods", [])
+         if row.get("program_image_base")),
+        0,
+    )
     address_names: dict[int, set[str]] = {}
+
+    def add_method_address(value, name):
+        address = parse_addr(value)
+        if address is None:
+            return
+        address_names.setdefault(address, set()).add(str(name))
+        if image_base:
+            address_names.setdefault(address + image_base, set()).add(str(name))
+
     for row in script.get("ScriptMethod", []):
-        address = parse_addr(row.get("Address"))
-        if address is not None:
-            address_names.setdefault(address, set()).add(str(row.get("Name", "")))
+        add_method_address(row.get("Address"), row.get("Name", ""))
     for row in script.get("ScriptMetadataMethod", []):
-        address = parse_addr(row.get("MethodAddress"))
-        if address is not None:
-            address_names.setdefault(address, set()).add(str(row.get("Name", "")))
+        add_method_address(row.get("MethodAddress"), row.get("Name", ""))
 
     disassembly_by_key = {}
     for row in disassembly.get("methods", []):
@@ -119,6 +132,7 @@ def main() -> None:
         "source_release": "King Tongue Android IL2CPP ARM64",
         "source_script_method_count": len(script.get("ScriptMethod", [])),
         "source_metadata_method_count": len(script.get("ScriptMetadataMethod", [])),
+        "ghidra_program_image_base": hex(image_base) if image_base else None,
         "selected_native_method_count": len(functions),
         "native_pseudocode_recovered_count": recovered,
         "native_byte_verified_count": verified,
@@ -138,6 +152,7 @@ def main() -> None:
         f"- Selected native methods: **{len(functions)}**",
         f"- Ghidra pseudocode recovered: **{recovered}**",
         f"- First-instruction bytes and instruction-count checks passed: **{verified}**",
+        f"- Ghidra program image base used for call resolution: **{hex(image_base) if image_base else 'unknown'}**",
         f"- Managed call references resolved exactly: **{exact_refs}/{total_refs}**",
         "- Directly WebAssembly-ready methods: **0** (Unity runtime bridge and semantic validation still required)", "",
         "## Method inventory", "",
