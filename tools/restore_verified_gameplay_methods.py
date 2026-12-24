@@ -273,6 +273,7 @@ def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str,
     }
     native_rows = native.get("methods", [])
     candidates = []
+    seen = set()
     for row in audit.get("methods", []):
         cls = row.get("class")
         name = row.get("name")
@@ -294,7 +295,10 @@ def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str,
         ]
         if len(matches) != 1:
             continue
-        candidates.append((cls, name, params, rvas[0]))
+        candidate = (cls, name, params, rvas[0])
+        if candidate not in seen:
+            seen.add(candidate)
+            candidates.append(candidate)
     return sorted(candidates, key=lambda item: (item[0], item[1], item[2], item[3]))
 
 
@@ -466,7 +470,7 @@ def main() -> None:
     restored = sum(x.get("status") in {"restored_from_verified_source", "restored_from_native_reviewed_source", "already_restored"} for x in results)
     report = {
         "format": "king-tongue-verified-gameplay-method-restoration-v1",
-        "status": "success" if restored == len(METHODS) and not errors else "partial",
+        "status": "success" if restored == len(candidate_methods) and not errors else "partial",
         "explicit_candidate_count": len(METHODS),
         "dynamic_evidence_gated_candidate_count": len(dynamic_methods),
         "candidate_count": len(candidate_methods),
