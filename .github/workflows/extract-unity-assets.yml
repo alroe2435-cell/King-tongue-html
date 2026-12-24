@@ -152,7 +152,7 @@ jobs:
           sprites = json.loads(Path("web/assets/asset-index.json").read_text())["sprites"]
           index = json.loads(Path("web/assets/asset-index.json").read_text())
           names = index["sprite_names"]
-          required = ["kt", "kt_shoot", "kt_kick", "kt_punch", "kt_death", "kt_tracted", "Logo", "banatak03", "banana"]
+          required = ["kt", "kt_shoot", "kt_kick", "kt_punch", "kt_death", "kt_tracted", "Logo", "play", "levels", "music_on", "sfx_on", "home", "banatak03", "banana", "background_0"]
           missing = [name for name in required if name not in names]
           if missing:
               raise SystemExit(f"Required original sprite names missing from extraction: {missing}")
