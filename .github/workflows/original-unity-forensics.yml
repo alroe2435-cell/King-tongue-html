@@ -528,6 +528,18 @@ jobs:
           grep -R -n -E 'class (KingTongueMain|GameState|Player|Shoot|Level|Mob)' diagnostics/decompiled-gameplay > diagnostics/cpp2il/gameplay-type-locations.txt
           test -s diagnostics/cpp2il/gameplay-type-locations.txt
 
+      - name: Audit decompiled gameplay source reliability
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -d diagnostics/decompiled-gameplay ]; then
+            python3 tools/audit_decompiled_gameplay.py
+            test -s diagnostics/gameplay-source-audit/gameplay-source-audit.json
+            test -s diagnostics/gameplay-source-audit/gameplay-source-audit.md
+          else
+            echo "Decompiled gameplay source directory is unavailable; source audit skipped." | tee diagnostics/gameplay-source-audit-status.txt
+          fi
+
       - name: Remove temporary forensic APK container
         if: always()
         run: rm -f diagnostics/cpp2il/king-tongue-forensic.apk
