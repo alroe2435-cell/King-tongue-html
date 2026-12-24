@@ -11,6 +11,7 @@ on:
       - "tools/audit_decompiled_gameplay.py"
       - "tools/generate_unity_reconstruction_project.py"
       - "tools/disassemble_gameplay_methods.py"
+      - "tools/check_webgl_readiness.py"
 
 permissions:
   contents: read
