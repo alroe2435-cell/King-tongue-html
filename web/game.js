@@ -61,11 +61,17 @@ let activePointer=null;
 function setTouchControl(p,down){
   const x=(p.x-offsetX)/scale, y=(p.y-offsetY)/scale;
   if(y>H-112){
-    if(x<150)input.left=down;
-    else if(x<300)input.right=down;
-    else if(x>W-155)input.jump=down;
-    return true;
+    // Match the actual on-screen button rectangles drawn in draw().
+    // Keep the three hit areas separate so the right button never triggers left.
+    const left=x>=24&&x<=100;
+    const right=x>=112&&x<=188;
+    const jump=x>=W-104&&x<=W-22;
+    input.left=down&&left;
+    input.right=down&&right;
+    input.jump=down&&jump;
+    return left||right||jump;
   }
+  input.left=false;input.right=false;input.jump=false;
   return false;
 }
 canvas.addEventListener("pointerdown",e=>{
