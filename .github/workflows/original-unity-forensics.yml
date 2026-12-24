@@ -215,7 +215,7 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          mkdir -p diagnostics/ghidra-gameplay tools/ghidra
+          mkdir -p diagnostics/ghidra-gameplay tools/ghidra tools/ghidra-project
           if [ ! -s diagnostics/il2cpp-game-api.json ] || [ ! -s diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json ]; then
             echo "Missing IL2CPP API or native method map; Ghidra stage skipped." | tee diagnostics/ghidra-gameplay/status.txt
             exit 0
