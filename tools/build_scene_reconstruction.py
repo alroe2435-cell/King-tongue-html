@@ -15,9 +15,23 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--input",default="diagnostics/unity-hierarchy-physics.json")
     ap.add_argument("--object-map",default="diagnostics/unity-object-map.json")
+    ap.add_argument("--behaviours",default="diagnostics/unity-monobehaviour-inventory.json")
     ap.add_argument("--output",default="diagnostics/scene-reconstruction")
     args=ap.parse_args()
-    src=load_json(args.input); object_map=load_json(args.object_map)
+    src=load_json(args.input); object_map=load_json(args.object_map); behaviour_data=load_json(args.behaviours)
+    behaviours_by_go=defaultdict(list)
+    for behaviour in behaviour_data.get("behaviours",[]):
+        owner=behaviour.get("game_object")
+        if not owner: continue
+        owner_key=(owner.get("serialized_file_key"),owner.get("path_id"))
+        behaviours_by_go[owner_key].append({
+            "path_id":behaviour.get("path_id"),
+            "class_name":behaviour.get("class_name"),
+            "script_asset":behaviour.get("script_asset"),
+            "enabled":behaviour.get("enabled"),
+            "object_name":behaviour.get("object_name"),
+            "serialized_fields":behaviour.get("serialized_fields"),
+            "typetree_error":behaviour.get("typetree_error")})
     out=Path(args.output); out.mkdir(parents=True,exist_ok=True)
     records=src.get("objects",[])
     by_key={(r.get("serialized_file_key"),r.get("path_id")):r for r in records}
@@ -57,7 +71,8 @@ def main():
         objects.append({"stable_id":f"{key[0]}:{key[1]}","path_id":go.get("path_id"),
                         "name":go.get("name",""),"active":go.get("active",True),
                         "layer":go.get("layer"),"tag":go.get("tag"),
-                        "parent":parent,"children":children,"components":comps})
+                        "parent":parent,"children":children,"components":comps,
+                        "mono_behaviours":behaviours_by_go.get(key,[])})
     # Serialized assets not attached to GameObjects are preserved separately.
     assets=[]
     for typ in ("Sprite","Texture2D","AnimationClip","Animator","AnimatorController",
@@ -79,12 +94,20 @@ def main():
       "source_read_error_count":len(src.get("read_errors",[])),
       "animation_clip_object_count":len(by_type["AnimationClip"]),
       "sprite_object_count":len(by_type["Sprite"]),
-      "texture2d_object_count":len(by_type["Texture2D"])}
+      "texture2d_object_count":len(by_type["Texture2D"]),
+      "mono_behaviour_count":len(behaviour_data.get("behaviours",[])),
+      "mono_script_count":len(behaviour_data.get("scripts",[])),
+      "mono_behaviour_typetree_success_count":behaviour_data.get("typetree_success_count",0),
+      "mono_behaviour_class_counts":behaviour_data.get("class_counts",{}),
+      "mono_behaviour_read_error_count":len(behaviour_data.get("read_errors",[]))}
     (out/"scene-manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     lines=["# Recovered Unity reconstruction bundle","",
       f"- GameObjects: **{len(objects)}**",f"- Root objects: **{len(roots)}**",
       f"- Sprite objects: **{len(by_type['Sprite'])}**",f"- Texture2D objects: **{len(by_type['Texture2D'])}**",
       f"- AnimationClip objects: **{len(by_type['AnimationClip'])}**",
+      f"- MonoBehaviour components: **{manifest['mono_behaviour_count']}**",
+      f"- MonoScript assets: **{manifest['mono_script_count']}**",
+      f"- MonoBehaviour typetrees read: **{manifest['mono_behaviour_typetree_success_count']}**",
       f"- Source read errors: **{manifest['source_read_error_count']}**","","## Source validation",""]
     lines += [f"- {k}: **{v}**" for k,v in manifest["source_validation"].items()]
     lines += ["","## Component and warning counts",""]+[f"- {k}: **{v}**" for k,v in diagnostics.most_common()]
