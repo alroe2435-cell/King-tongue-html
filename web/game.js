@@ -15,14 +15,13 @@ function resize(){
 }
 window.addEventListener("resize",resize);resize();
 const assets={};
-function loadSprite(key,file){const im=new Image();im.src="./assets/"+file;assets[key]=im;}
-loadSprite("hero","sprite_282_Sprite_282.png");
-loadSprite("heroCard","sprite_327_Sprite_327.png");
-loadSprite("enemy","sprite_345_Sprite_345.png");
-loadSprite("enemy2","sprite_480_Sprite_480.png");
-loadSprite("coin","sprite_363_Sprite_363.png");
-loadSprite("block","sprite_982_Sprite_982.png");
-loadSprite("spark","sprite_426_Sprite_426.png");
+function loadSpriteId(key,id){const im=new Image();assets[key]=im;return fetch("./assets/asset-index.json").then(r=>{if(!r.ok)throw new Error("Sprite index unavailable");return r.json();}).then(index=>{const file=index.sprites[String(id)];if(!file)throw new Error("Missing sprite ID "+id);im.src="./assets/"+file;}).catch(err=>console.error("Asset load:",err));}
+Promise.all([
+  loadSpriteId("hero",282),loadSpriteId("heroCard",327),
+  loadSpriteId("enemy",345),loadSpriteId("enemy2",480),
+  loadSpriteId("coin",363),loadSpriteId("block",982),
+  loadSpriteId("spark",426)
+]);
 const input={left:false,right:false,jump:false};
 const world={gravity:1450,ground:472,camX:0,score:0,lives:3,level:1,mode:"title",time:0,shake:0};
 const player={x:145,y:400,vx:0,vy:0,r:25,face:1,onGround:false,rope:null,shoot:null,invuln:0};
