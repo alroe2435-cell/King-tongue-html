@@ -7,6 +7,12 @@ on:
     paths:
       - ".github/workflows/original-unity-forensics.yml"
       - "tools/export_monobehaviour_data.py"
+      - "tools/export_il2cpp_field_layout.py"
+      - "tools/audit_assetripper_scene_scripts.py"
+      - "tools/restore_main_menu_serialized_fields.py"
+      - "tools/patch_assetripper_menu_runtime.py"
+      - "tools/scan_fmod_bank_strings.py"
+      - "tools/extract_il2cpp_game_api.py"
       - "tools/build_scene_reconstruction.py"
       - "tools/audit_decompiled_gameplay.py"
       - "tools/generate_unity_reconstruction_project.py"
