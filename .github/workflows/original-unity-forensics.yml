@@ -155,6 +155,19 @@ jobs:
           done
           test -s diagnostics/il2cpp-dumper-status.txt || echo "No supported libil2cpp ABI was found." > diagnostics/il2cpp-dumper-status.txt
 
+      - name: Build a structured gameplay API from recovered IL2CPP metadata
+        run: |
+          set -euo pipefail
+          DUMP="$(find diagnostics/il2cpp-dump/arm64-v8a -maxdepth 1 -type f -name 'dump.cs' -print -quit)"
+          test -n "$DUMP"
+          python3 tools/extract_il2cpp_game_api.py \
+            --dump "$DUMP" \
+            --json diagnostics/il2cpp-game-api.json \
+            --markdown diagnostics/il2cpp-game-api.md
+          grep -q "KingTongueMain" diagnostics/il2cpp-game-api.md
+          grep -q "GameState" diagnostics/il2cpp-game-api.md
+          grep -q "Shoot" diagnostics/il2cpp-game-api.md
+
       - name: Export Unity transform, physics and renderer relationships
         run: |
           set -euo pipefail
@@ -281,11 +294,15 @@ jobs:
           "$BIN" --list-processors > diagnostics/cpp2il/processors.txt 2>&1 || true
           APK="$(find unpacked -type f -name '*.apk' -print -quit)"
           if [ -z "$APK" ]; then
-            echo "No APK was present; Cpp2IL needs the actual APK package, not the extracted directory." | tee diagnostics/cpp2il/status.txt
-            exit 0
+            echo "Release archive contains unpacked Android package contents; creating a forensic APK container with the original assets/lib layout." | tee diagnostics/cpp2il/package-status.txt
+            PACKAGE="$PWD/diagnostics/cpp2il/king-tongue-forensic.apk"
+            (cd apk-root && zip -qr "$PACKAGE" .)
+            APK="$PACKAGE"
+          else
+            APK="$PWD/$APK"
           fi
           set +e
-          "$BIN" --game-path="$PWD/$APK" --output-as dll_il_recovery --output-to "$PWD/diagnostics/cpp2il/recovered" --verbose > diagnostics/cpp2il/run.log 2>&1
+          "$BIN" --game-path="$APK" --output-as dll_il_recovery --output-to "$PWD/diagnostics/cpp2il/recovered" --verbose > diagnostics/cpp2il/run.log 2>&1
           CODE=$?
           set -e
           echo "Cpp2IL APK-mode exit code: $CODE" | tee diagnostics/cpp2il/status.txt
