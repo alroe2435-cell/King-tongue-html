@@ -150,6 +150,7 @@ def main():
                     sprite=c.get("sprite") or {}; file=Path(sprite.get("exported_file","")).name
                     sg=sprite_guids.get(file)
                     if not sg: missing_sprites+=1
+                    color=c.get("color") or {"r":1,"g":1,"b":1,"a":1}
                     body += ["m_CastShadows: 0","m_ReceiveShadows: 0","m_DynamicOccludee: 1",
                         "m_StaticShadowCaster: 0","m_MotionVectors: 1","m_LightProbeUsage: 1",
                         "m_ReflectionProbeUsage: 1","m_RayTracingMode: 2","m_RenderingLayerMask: 1",
@@ -163,7 +164,8 @@ def main():
                         f"m_SortingLayer: {iv(c.get('sorting_layer'))}",f"m_SortingOrder: {iv(c.get('sorting_order'))}",
                         "m_MaskInteraction: 0","m_AdditionalVertexStreams: {fileID: 0}",
                         (f"m_Sprite: {{fileID: 21300000, guid: {sg}, type: 3}}" if sg else "m_Sprite: {fileID: 0}"),
-                        "m_Color: {r: 1, g: 1, b: 1, a: 1}","m_FlipX: 0","m_FlipY: 0","m_DrawMode: 0",
+                        "m_Color: {r: %s, g: %s, b: %s, a: %s}"%(f(color.get("r",1)),f(color.get("g",1)),f(color.get("b",1)),f(color.get("a",1))),
+                        "m_FlipX: 0","m_FlipY: 0","m_DrawMode: 0",
                         "m_Size: {x: 1, y: 1}","m_AdaptiveModeThreshold: 0.5","m_SpriteTileMode: 0",
                         "m_WasSpriteAssigned: 1","m_SpriteSortPoint: 0"]
                     docs.append(doc(212,cid,"SpriteRenderer",body))
