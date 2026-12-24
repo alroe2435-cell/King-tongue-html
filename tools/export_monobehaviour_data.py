@@ -181,14 +181,25 @@ for obj in env.objects:
     except Exception as exc:
         errors.append({"path_id": int(obj.path_id), "error": str(exc)[:300]})
 
+base_only_behaviours = sum(
+    set((item.get("serialized_fields") or {}).keys()).issubset({"m_Enabled", "m_Name"})
+    for item in behaviours
+)
+custom_field_behaviours = len(behaviours) - base_only_behaviours
+
 result = {
-    "format": "king-tongue-monobehaviour-inventory-v2-typetree",
+    "format": "king-tongue-monobehaviour-inventory-v3-field-coverage",
     "source": str(SOURCE),
     "unity_version_candidates": sorted(version_candidates),
     "mono_behaviour_count": len(behaviours) + len(errors),
     "mono_script_count": len(script_records),
     "resolved_script_count": sum(bool(x.get("script_asset")) for x in behaviours),
     "typetree_success_count": len(behaviours),
+    "base_only_typetree_count": base_only_behaviours,
+    "custom_field_behaviour_count": custom_field_behaviours,
+    "custom_field_coverage_status": (
+        "custom_fields_present" if custom_field_behaviours else "base_fields_only"
+    ),
     "class_counts": dict(class_counts.most_common()),
     "field_name_counts": dict(field_counts.most_common()),
     "scripts": script_records,
@@ -210,6 +221,6 @@ lines = [
 lines += [f"- {name}: **{count}**" for name, count in class_counts.most_common(100)]
 lines += ["", "## Most frequent serialized field names", ""]
 lines += [f"- {name}: **{count}**" for name, count in field_counts.most_common(80)]
-lines += ["", "This is serialized component data only. It does not restore C# source implementations."]
+lines += ["", "The current UnityPy typetrees expose only base MonoBehaviour fields for base-only records. Script identity resolution does not mean custom component fields were recovered. This does not restore C# source implementations."]
 (OUT / "unity-monobehaviour-inventory.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 print("\n".join(lines))
