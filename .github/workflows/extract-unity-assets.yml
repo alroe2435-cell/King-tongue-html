@@ -138,18 +138,6 @@ jobs:
           node --check web/game.js
           echo "Browser package validated: $(find web/assets -type f | wc -l) assets"
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload browser game for Pages
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: web
-
-      - name: Deploy browser game to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-
       - name: Upload extracted assets and browser foundation
         uses: actions/upload-artifact@v4
         with:
@@ -160,3 +148,18 @@ jobs:
             diagnostics/unity-inspection.md
           if-no-files-found: error
           retention-days: 14
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload browser game for Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+      - name: Deploy browser game to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
