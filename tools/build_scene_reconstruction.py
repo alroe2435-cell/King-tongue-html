@@ -46,7 +46,7 @@ def main():
             typ=c.get("type","Unknown"); diagnostics["component:"+typ]+=1
             item={"type":typ,"path_id":c.get("path_id")}
             if typ in ("Transform","RectTransform"):
-                item.update({k:c.get(k) for k in ("local_position","local_scale","local_rotation")})
+                item.update({k:c.get(k) for k in ("local_position","local_scale","local_rotation","anchor_min","anchor_max","anchored_position","size_delta","pivot","offset_min","offset_max")})
             elif typ=="SpriteRenderer":
                 item.update(sprite=c.get("sprite_asset"),sorting_layer=c.get("sorting_layer"),
                             sorting_order=c.get("sorting_order"),color=c.get("color"))
