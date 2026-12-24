@@ -6,6 +6,7 @@
 import json
 import os
 import re
+import time
 from jpype import JArray, JByte
 from ghidra.app.decompiler import DecompInterface
 from ghidra.util.task import ConsoleTaskMonitor
@@ -92,7 +93,11 @@ def locate_original_code(row):
 
 # Pass 1: locate each method by its exact original ARM64 instruction bytes,
 # rather than assuming objdump RVAs equal Ghidra's loaded memory addresses.
-for row in methods:
+for method_index, row in enumerate(methods, 1):
+    print("[Ghidra] locating %d/%d: %s %s RVA=%s" % (
+        method_index, len(methods), row.get("class", "Unknown"),
+        row.get("signature", "method"), row.get("rva", "0")
+    ), flush=True)
     rva_text = str(row.get("rva", "0"))
     class_name = str(row.get("class", "Unknown"))
     signature = str(row.get("signature", "method"))
@@ -154,7 +159,7 @@ decompiler = DecompInterface()
 decompiler.openProgram(currentProgram)
 
 # Pass 2: decompile the updated function definitions.
-for item in prepared:
+for method_index, item in enumerate(prepared, 1):
     function = item["function"]
     byte_span = item["byte_span"]
     row = item["row"]
@@ -194,7 +199,14 @@ for item in prepared:
         memory_block = memory.getBlock(item["address"])
         memory_block_name = memory_block.getName() if memory_block is not None else None
         image_base = str(currentProgram.getImageBase())
-        result = decompiler.decompileFunction(function, 180, monitor)
+        print("[Ghidra] decompiling %d/%d: %s %s RVA=%s" % (
+            method_index, len(prepared), item["class"], item["signature"], item["rva"]
+        ), flush=True)
+        started_at = time.time()
+        result = decompiler.decompileFunction(function, 90, monitor)
+        print("[Ghidra] decompile finished in %.1fs: %s %s" % (
+            time.time() - started_at, item["class"], item["signature"]
+        ), flush=True)
         if result is None or not result.decompileCompleted():
             error = result.getErrorMessage() if result is not None else "No decompiler result"
             records.append({"class": item["class"], "signature": item["signature"],
