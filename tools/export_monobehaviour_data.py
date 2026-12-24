@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import hashlib
 from collections import Counter
 from pathlib import Path
 import UnityPy
@@ -15,6 +16,8 @@ import UnityPy
 SOURCE = Path("apk-root/assets/bin/Data/data.unity3d")
 OUT = Path("diagnostics")
 OUT.mkdir(parents=True, exist_ok=True)
+RAW_OUT = OUT / "monobehaviour-raw"
+RAW_OUT.mkdir(parents=True, exist_ok=True)
 
 def stable_file_key(assets_file):
     name = str(getattr(assets_file, "name", "") or "")
@@ -146,11 +149,35 @@ for obj in env.objects:
 
 behaviours = []
 errors = []
+raw_records = []
+raw_errors = []
 class_counts = Counter()
 field_counts = Counter()
 for obj in env.objects:
     if obj.type.name != "MonoBehaviour":
         continue
+
+    # Preserve the exact serialized bytes even when UnityPy cannot interpret
+    # the IL2CPP custom typetree. These bytes can be decoded later using the
+    # recovered Assembly-CSharp field layouts and the resolved MonoScript ID.
+    try:
+        raw = obj.get_raw_data()
+        file_key = stable_file_key(obj.assets_file)
+        file_label = re.sub(r"[^A-Za-z0-9._-]+", "_",
+                            str(getattr(obj.assets_file, "name", "") or "serialized"))
+        raw_name = f"{file_label}_{int(obj.path_id)}.bin"
+        raw_path = RAW_OUT / raw_name
+        raw_path.write_bytes(raw)
+        raw_records.append({
+            "path_id": int(obj.path_id),
+            "serialized_file_key": file_key,
+            "raw_file": str(raw_path.relative_to(OUT)),
+            "raw_size": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        })
+    except Exception as raw_exc:
+        raw_errors.append({"path_id": int(obj.path_id), "error": str(raw_exc)[:300]})
+
     try:
         tree = obj.read_typetree()
         go_key = pointer_key(tree.get("m_GameObject"), obj)
@@ -179,7 +206,39 @@ for obj in env.objects:
             "typetree_error": None,
         })
     except Exception as exc:
-        errors.append({"path_id": int(obj.path_id), "error": str(exc)[:300]})
+        # Some UnityPy versions can return the readable base fields while
+        # tolerating trailing custom data. Keep that partial tree if available.
+        try:
+            tree = obj.read_typetree(check_read=False)
+            go_key = pointer_key(tree.get("m_GameObject"), obj)
+            script_key = pointer_key(tree.get("m_Script"), obj)
+            script = script_objects.get(script_key) if script_key else None
+            fields = dict(tree)
+            for key in ("m_GameObject", "m_Script", "m_ObjectHideFlags",
+                        "m_CorrespondingSourceObject", "m_PrefabInstance", "m_PrefabAsset"):
+                fields.pop(key, None)
+            fields = safe(fields)
+            class_name = (script or {}).get("class_name") or "<unresolved-script>"
+            class_counts[class_name] += 1
+            if isinstance(fields, dict):
+                for name in fields:
+                    field_counts[name] += 1
+            behaviours.append({
+                "path_id": int(obj.path_id),
+                "serialized_file_key": stable_file_key(obj.assets_file),
+                "game_object": ({"serialized_file_key": go_key[0], "path_id": go_key[1]} if go_key else None),
+                "script": ({"serialized_file_key": script_key[0], "path_id": script_key[1]} if script_key else None),
+                "script_asset": script,
+                "class_name": class_name,
+                "enabled": tree.get("m_Enabled"),
+                "object_name": tree.get("m_Name", "") or "",
+                "serialized_fields": fields,
+                "typetree_error": "partial_read_after: " + str(exc)[:200],
+            })
+        except Exception as partial_exc:
+            errors.append({"path_id": int(obj.path_id),
+                           "error": str(exc)[:200],
+                           "partial_read_error": str(partial_exc)[:200]})
 
 base_only_behaviours = sum(
     set((item.get("serialized_fields") or {}).keys()).issubset({"m_Enabled", "m_Name"})
@@ -205,9 +264,21 @@ result = {
     "scripts": script_records,
     "behaviours": behaviours,
     "read_errors": errors[:500],
+    "raw_data_export_count": len(raw_records),
+    "raw_data_export_error_count": len(raw_errors),
+    "raw_data_manifest": "unity-monobehaviour-raw-manifest.json",
 }
 (OUT / "unity-monobehaviour-inventory.json").write_text(
     json.dumps(result, indent=2, default=str) + "\n", encoding="utf-8")
+raw_manifest = {
+    "format": "king-tongue-monobehaviour-raw-data-v1",
+    "source": str(SOURCE),
+    "count": len(raw_records),
+    "records": raw_records,
+    "errors": raw_errors[:500],
+}
+(OUT / "unity-monobehaviour-raw-manifest.json").write_text(
+    json.dumps(raw_manifest, indent=2) + "\n", encoding="utf-8")
 lines = [
     "# Original Unity MonoBehaviour inventory", "",
     f"- Unity version candidates: **{', '.join(sorted(version_candidates)) or 'not detected'}**",
