@@ -209,7 +209,7 @@ jobs:
           wanted = {"GameObject", "Transform", "RectTransform", "SpriteRenderer", "Sprite",
                     "Animator", "AnimationClip", "AnimatorController", "AnimatorOverrideController",
                     "RuntimeAnimatorController", "Rigidbody2D", "BoxCollider2D", "CircleCollider2D",
-                    "HingeJoint2D", "Camera", "Canvas", "AudioSource", "Texture2D"}
+                    "HingeJoint2D", "Camera", "Canvas", "CanvasRenderer", "AudioSource", "Texture2D"}
           objects = {}
           errors = []
           def stable_file_key(assets_file):
@@ -357,6 +357,28 @@ jobs:
                                  apply_root_motion=getattr(d, "m_ApplyRootMotion", None),
                                  update_mode=getattr(d, "m_UpdateMode", None),
                                  culling_mode=getattr(d, "m_CullingMode", None))
+                  elif typ == "Camera":
+                      rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
+                                 orthographic=getattr(d, "m_Orthographic", None),
+                                 orthographic_size=getattr(d, "m_OrthographicSize", None),
+                                 near_clip=getattr(d, "m_NearClipPlane", None),
+                                 far_clip=getattr(d, "m_FarClipPlane", None),
+                                 depth=getattr(d, "m_Depth", None),
+                                 clear_flags=getattr(d, "m_ClearFlags", None),
+                                 background_color=vec(getattr(d, "m_BackGroundColor", None)),
+                                 culling_mask=getattr(d, "m_CullingMask", None),
+                                 viewport_rect=vec(getattr(d, "m_NormalizedViewPortRect", None)))
+                  elif typ == "Canvas":
+                      rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
+                                 render_mode=getattr(d, "m_RenderMode", None),
+                                 pixel_perfect=getattr(d, "m_PixelPerfect", None),
+                                 plane_distance=getattr(d, "m_PlaneDistance", None),
+                                 sorting_layer_id=getattr(d, "m_SortingLayerID", None),
+                                 sorting_order=getattr(d, "m_SortingOrder", None),
+                                 target_display=getattr(d, "m_TargetDisplay", None))
+                  elif typ == "CanvasRenderer":
+                      rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
+                                 cull_transparent_mesh=getattr(d, "m_CullTransparentMesh", None))
                   elif typ == "Texture2D":
                       rec.update(name=getattr(d, "m_Name", ""),
                                  width=getattr(d, "m_Width", None),
