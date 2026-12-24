@@ -1013,6 +1013,19 @@ jobs:
             echo "Verified method restoration skipped: original AssetRipper scripts or native source evidence unavailable." | tee diagnostics/verified-gameplay-restoration-status.txt
           fi
 
+      - name: Audit original Player controller movement evidence
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/audit_player_runtime.py
+          if [ -s diagnostics/il2cpp-game-api.json ] && [ -s diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json ] && [ -s diagnostics/ghidra-gameplay/ghidra-gameplay-summary.json ]; then
+            python3 tools/audit_player_runtime.py
+            test -s diagnostics/player-runtime-audit/player-runtime-audit.json
+            test -s diagnostics/player-runtime-audit/player-movement-native-pseudocode.txt
+          else
+            echo "Player runtime audit prerequisites unavailable; no controller readiness is inferred." | tee diagnostics/player-runtime-audit-status.txt
+          fi
+
       - name: Promote original AssetRipper Unity project
         if: always()
         continue-on-error: true
