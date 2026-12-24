@@ -13,6 +13,7 @@ on:
       - "tools/disassemble_gameplay_methods.py"
       - "tools/check_webgl_readiness.py"
       - "tools/build_wasm_recovery_manifest.py"
+      - "tools/verify_wasm_primitives.py"
       - "wasm/test_recovered_core.js"
       - "wasm/recovered_core.cpp"
       - "tools/ghidra-scripts/DecompileGameplay.py"
@@ -813,27 +814,10 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          python3 - <<'PY' > "$RUNNER_TEMP/wasm-evidence-gate.txt"
-          import json
-          from pathlib import Path
-          p = Path("diagnostics/wasm-recovery/wasm-recovery-manifest.json")
-          data = json.loads(p.read_text()) if p.is_file() else {}
-          required = {
-              ("Player", "public void AllowLastPunch() { }"),
-              ("Camera2D", "public void SetOrthoSize(float size) { }"),
-          }
-          rows = {(x.get("class"), x.get("method")): x for x in data.get("functions", [])}
-          ready = all(
-              key in rows
-              and rows[key].get("native_bytes_verified") is True
-              and rows[key].get("recovered_native_pseudocode") is True
-              and rows[key].get("decompiled_csharp_file_present") is True
-              for key in required
-          )
-          print("ready" if ready else "skip")
-          PY
-          if ! grep -qx ready "$RUNNER_TEMP/wasm-evidence-gate.txt"; then
-            echo "Skipped WASM compilation: required original-method evidence did not pass all gates." | tee diagnostics/wasm-recovery/wasm-build-status.txt
+          python3 tools/verify_wasm_primitives.py
+          WASM_EVIDENCE_STATUS="$(python3 -c 'import json; print(json.load(open("diagnostics/wasm-recovery/verified-wasm-primitives.json"))["status"])')"
+          if [ "$WASM_EVIDENCE_STATUS" != "verified" ]; then
+            echo "Skipped WASM compilation: original method, field-offset, and native-byte evidence did not pass all gates." | tee diagnostics/wasm-recovery/wasm-build-status.txt
             exit 0
           fi
           sudo apt-get update
