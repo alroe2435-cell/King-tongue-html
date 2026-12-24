@@ -222,7 +222,8 @@ for item in prepared:
             output.write("\n")
         records.append({"class": item["class"], "signature": item["signature"],
                         "rva": item["rva"], "status": "decompiled",
-                        "address": str(item["address"]), "function_name": function.getName(),
+                        "address": str(item["address"]), "address_source": item["address_source"],
+                            "function_name": function.getName(),
                         "created_function": True, "byte_span": byte_span,
                         "function_body_bytes": function.getBody().getNumAddresses(),
                         "expected_instruction_count": expected_instruction_count,
@@ -238,7 +239,8 @@ for item in prepared:
     except Exception as exc:
         records.append({"class": item["class"], "signature": item["signature"],
                         "rva": item["rva"], "status": "decompile_error",
-                        "address": str(item["address"]), "byte_span": byte_span,
+                        "address": str(item["address"]), "address_source": item["address_source"],
+                        "byte_span": byte_span,
                         "function_body_bytes": function.getBody().getNumAddresses(),
                         "expected_instruction_count": expected_instruction_count,
                         "ghidra_instruction_count": ghidra_instruction_count,
