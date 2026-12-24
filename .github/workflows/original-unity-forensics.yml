@@ -224,6 +224,22 @@ jobs:
                   return {k: getattr(value, k) for k in ("x", "y", "z", "w") if hasattr(value, k)}
               except Exception:
                   return str(value)
+          pointer_info_cache = {}
+          def pointer_info(value):
+              if value is None:
+                  return None
+              try:
+                  key = (stable_file_key(value.assetsfile), int(getattr(value, "file_id", 0) or 0), int(value.path_id))
+                  if key in pointer_info_cache:
+                      return pointer_info_cache[key]
+                  target = value.read()
+                  info = {"source_file_key": key[0], "file_id": key[1],
+                          "path_id": key[2], "target_name": getattr(target, "m_Name", "") or getattr(target, "name", "") or "",
+                          "target_type": type(target).__name__}
+                  pointer_info_cache[key] = info
+                  return info
+              except Exception as exc:
+                  return {"read_error": str(exc)[:200]}
           for obj in env.objects:
               typ = obj.type.name
               if typ not in wanted:
@@ -247,6 +263,7 @@ jobs:
                   elif typ == "SpriteRenderer":
                       rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
                                  sprite=ptr_key(getattr(d, "m_Sprite", None)),
+                                 sprite_target=pointer_info(getattr(d, "m_Sprite", None)),
                                  sorting_layer=getattr(d, "m_SortingLayerID", None),
                                  sorting_order=getattr(d, "m_SortingOrder", None),
                                  color=vec(getattr(d, "m_Color", None)))
@@ -283,6 +300,7 @@ jobs:
                   elif typ == "Animator":
                       rec.update(game_object=ptr_key(getattr(d, "m_GameObject", None)),
                                  controller=ptr_key(getattr(d, "m_Controller", None)),
+                                 controller_target=pointer_info(getattr(d, "m_Controller", None)),
                                  avatar=ptr_key(getattr(d, "m_Avatar", None)),
                                  apply_root_motion=getattr(d, "m_ApplyRootMotion", None),
                                  update_mode=getattr(d, "m_UpdateMode", None),
@@ -331,12 +349,20 @@ jobs:
               for component in go["component_details"]:
                   if component["type"] == "SpriteRenderer" and component.get("sprite"):
                       sprite = by_id.get(tuple(component["sprite"]))
+                      target = component.get("sprite_target") or {}
                       component["sprite_asset"] = ({"path_id": sprite["path_id"], "name": sprite.get("name", "")}
-                                                    if sprite else None)
+                                                    if sprite else
+                                                    ({"path_id": target.get("path_id"), "name": target.get("target_name", ""),
+                                                      "file_id": target.get("file_id"), "source_file_key": target.get("source_file_key")}
+                                                     if target.get("target_type") == "Sprite" else None))
                   if component["type"] == "Animator" and component.get("controller"):
                       controller = by_id.get(tuple(component["controller"]))
+                      target = component.get("controller_target") or {}
                       component["controller_asset"] = ({"type": controller["type"], "path_id": controller["path_id"], "name": controller.get("name", "")}
-                                                        if controller else None)
+                                                        if controller else
+                                                        ({"type": target.get("target_type"), "path_id": target.get("path_id"),
+                                                          "name": target.get("target_name", ""), "file_id": target.get("file_id")}
+                                                         if target.get("target_type") else None))
           Path("diagnostics/unity-pointer-debug.json").write_text(json.dumps(pointer_debug, indent=2), encoding="utf-8")
           transform_components = [component for go in game_objects for component in go["component_details"]
                                    if component["type"] in {"Transform", "RectTransform"}]
