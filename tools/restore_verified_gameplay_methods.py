@@ -264,7 +264,7 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
     return failures
 
 
-def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str, str]]:
+def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str, str, str]]:
     """Add only uniquely mapped, clean methods from the audited original core classes."""
     explicit = {(cls, name) for cls, name, _ in METHODS}
     allowed_classes = {
@@ -294,8 +294,8 @@ def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str,
         ]
         if len(matches) != 1:
             continue
-        candidates.append((cls, name, params))
-    return sorted(candidates, key=lambda item: (item[0], item[1], item[2]))
+        candidates.append((cls, name, params, rvas[0]))
+    return sorted(candidates, key=lambda item: (item[0], item[1], item[2], item[3]))
 
 
 UNSAFE_MARKERS = (
@@ -354,29 +354,45 @@ def find_method(text: str, name: str, params: str):
 def main() -> None:
     audit = json.loads(AUDIT_PATH.read_text(encoding="utf-8")) if AUDIT_PATH.is_file() else {}
     native = json.loads(NATIVE_PATH.read_text(encoding="utf-8")) if NATIVE_PATH.is_file() else {}
-    audit_rows = {(x.get("class"), x.get("name")): x for x in audit.get("methods", [])}
+    audit_rows = audit.get("methods", [])
     native_rows = native.get("methods", [])
     dynamic_methods = evidence_gated_candidates(audit, native)
-    candidate_methods = list(METHODS) + dynamic_methods
+    candidate_methods = [(cls, name, params, None) for cls, name, params in METHODS] + dynamic_methods
     results = []
     errors = []
 
-    for class_name, method_name, params in candidate_methods:
+    for class_name, method_name, params, candidate_rva in candidate_methods:
         key = (class_name, method_name)
-        audit_row = audit_rows.get(key)
+        matching_audit = [
+            row for row in audit_rows
+            if row.get("class") == class_name
+            and row.get("name") == method_name
+            and str(row.get("parameters", "")).strip() == params.strip()
+        ]
+        audit_row = matching_audit[0] if len(matching_audit) == 1 else None
         manual_spec = MANUAL_NATIVE_RESTORATIONS.get(key)
         if not audit_row or (audit_row.get("triage") != "no_decompiler_markers" and manual_spec is None):
             errors.append(f"{class_name}.{method_name}: source audit did not certify a marker-free candidate or an explicit native-reviewed exception.")
             results.append({"class": class_name, "method": method_name, "status": "blocked_source_audit"})
             continue
 
-        native_row = next((
+        rvas = sorted(set(str(x) for x in (audit_row or {}).get("api_rvas", []) if x))
+        if candidate_rva is not None:
+            rvas = [candidate_rva]
+        if len(rvas) != 1:
+            errors.append(f"{class_name}.{method_name}: exact unique API RVA is missing or ambiguous for this parameter signature.")
+            results.append({"class": class_name, "method": method_name, "parameters": params, "status": "blocked_ambiguous_api_rva"})
+            continue
+        native_matches = [
             x for x in native_rows
             if x.get("class") == class_name
-            and method_name in str(x.get("signature", ""))
+            and str(x.get("rva")) == rvas[0]
             and x.get("status") == "decompiled"
-        ), None)
-        if not native_row or not native_row.get("first_instruction_bytes_match") or not native_row.get("instruction_count_matches"):
+            and x.get("first_instruction_bytes_match") is True
+            and x.get("instruction_count_matches") is True
+        ]
+        native_row = native_matches[0] if len(native_matches) == 1 else None
+        if not native_row:
             errors.append(f"{class_name}.{method_name}: original native byte/instruction verification is missing.")
             results.append({"class": class_name, "method": method_name, "status": "blocked_native_verification"})
             continue
