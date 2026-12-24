@@ -10,6 +10,7 @@ SOURCE_DIR = ROOT / "decompiled-gameplay"
 TARGET_DIR = ROOT / "assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp"
 AUDIT_PATH = ROOT / "gameplay-source-audit/gameplay-source-audit.json"
 NATIVE_PATH = ROOT / "ghidra-gameplay/ghidra-gameplay-summary.json"
+DUMP_PATH = ROOT / "il2cpp-dump/arm64-v8a/dump.cs"
 OUT = ROOT / "verified-gameplay-restoration.json"
 
 # Keep this whitelist intentionally narrow. Every entry must pass all evidence gates.
@@ -34,12 +35,97 @@ METHODS = [
     # Small scene/game-state helpers with clean recovered C# and exact native checks.
     ("GameState", "GetCurrentLevelName", ""),
     ("Level", "OnDestroy", ""),
+    # Explicit native-reviewed reconstruction; the C# decompiler left only IL type comments.
+    ("Mob", "Freeze", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
     r"(?:(?:static|override|virtual|new|async|sealed)\s+)*"
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
+MANUAL_NATIVE_RESTORATIONS = {
+    ("Mob", "Freeze"): {
+        "body": """
+        if (!apparitionCompleted || isFreezed || isProjectile)
+        {
+            return false;
+        }
+
+        Rigidbody2D body = base.r2D;
+        if (body == null)
+        {
+            throw new System.NullReferenceException();
+        }
+
+        body.isKinematic = true;
+        if (body == null)
+        {
+            throw new System.NullReferenceException();
+        }
+
+        body.Sleep();
+        isFreezed = true;
+        return true;
+    """,
+        "source_fragments": [
+            "apparitionCompleted__BackingField",
+            "isFreezed__BackingField",
+            "isProjectile",
+            "r2D__BackingField.isKinematic = true;",
+            "r2D__BackingField.Sleep();",
+            "isFreezed__BackingField = true;",
+        ],
+        "native_fragments": [
+            "param_1 + 0x40",
+            "param_1 + 0x41",
+            "param_1 + 0x42",
+            "param_1 + 0x18",
+            "FUN_01a1cc88",
+            "FUN_01a1cd18",
+        ],
+        "field_offsets": {
+            "Mob": {
+                "<apparitionCompleted>k__BackingField": "0x40",
+                "<isFreezed>k__BackingField": "0x41",
+                "isProjectile": "0x42",
+            },
+            "Element": {
+                "<r2D>k__BackingField": "0x18",
+            },
+        },
+    },
+}
+
+
+def dump_class_body(text: str, name: str, base: str) -> str:
+    pattern = r"(?m)^public abstract class " + re.escape(name) + r"\\s*:\\s*" + re.escape(base) + r"\\b[^\\n]*"
+    match = re.search(pattern, text)
+    if not match:
+        return ""
+    end = text.find("\\n// Namespace:", match.start() + 1)
+    return text[match.start():end if end >= 0 else len(text)]
+
+
+def verify_manual_native_candidate(spec: dict, source_body: str, native_text: str) -> list[str]:
+    failures = []
+    if any(fragment not in source_body for fragment in spec["source_fragments"]):
+        failures.append("Recovered C# semantic fragments do not match the reviewed method.")
+    if any(fragment not in native_text for fragment in spec["native_fragments"]):
+        failures.append("Ghidra native field offsets or Unity call sites do not match the reviewed method.")
+    dump = DUMP_PATH.read_text(encoding="utf-8", errors="replace") if DUMP_PATH.is_file() else ""
+    bases = {"Mob": "Element", "Element": "Resetable"}
+    for class_name, fields in spec["field_offsets"].items():
+        class_text = dump_class_body(dump, class_name, bases[class_name])
+        if not class_text:
+            failures.append(f"IL2CPP class layout missing: {class_name}.")
+            continue
+        for field_name, expected_offset in fields.items():
+            pattern = re.escape(field_name) + r"\\s*;\\s*//\\s*" + re.escape(expected_offset) + r"\\b"
+            if not re.search(pattern, class_text):
+                failures.append(f"IL2CPP field offset mismatch: {class_name}.{field_name} expected {expected_offset}.")
+    return failures
+
+
 UNSAFE_MARKERS = (
     "Cpp2ILHelpers.NoteDecompilerIssue",
     "Unmanaged memory load:",
@@ -104,8 +190,9 @@ def main() -> None:
     for class_name, method_name, params in METHODS:
         key = (class_name, method_name)
         audit_row = audit_rows.get(key)
-        if not audit_row or audit_row.get("triage") != "no_decompiler_markers":
-            errors.append(f"{class_name}.{method_name}: source audit did not certify a marker-free candidate.")
+        manual_spec = MANUAL_NATIVE_RESTORATIONS.get(key)
+        if not audit_row or (audit_row.get("triage") != "no_decompiler_markers" and manual_spec is None):
+            errors.append(f"{class_name}.{method_name}: source audit did not certify a marker-free candidate or an explicit native-reviewed exception.")
             results.append({"class": class_name, "method": method_name, "status": "blocked_source_audit"})
             continue
 
@@ -151,14 +238,26 @@ def main() -> None:
             results.append({"class": class_name, "method": method_name, "status": "blocked_body_markers"})
             continue
 
-        source_compact = re.sub(r"\s+", " ", source_body).strip()
-        target_compact = re.sub(r"\s+", " ", target_body).strip()
+        replacement_body = source_body
+        restoration_basis = "marker_free_recovered_csharp"
+        if manual_spec is not None:
+            native_text = ghidra_file.read_text(encoding="utf-8", errors="replace")
+            manual_failures = verify_manual_native_candidate(manual_spec, source_body, native_text)
+            if manual_failures:
+                errors.extend(f"{class_name}.{method_name}: {failure}" for failure in manual_failures)
+                results.append({"class": class_name, "method": method_name, "status": "blocked_manual_native_review", "evidence_failures": manual_failures})
+                continue
+            replacement_body = manual_spec["body"]
+            restoration_basis = "manual_reconstruction_from_verified_native_and_field_evidence"
+
+        source_compact = re.sub(r"\\s+", " ", replacement_body).strip()
+        target_compact = re.sub(r"\\s+", " ", target_body).strip()
         if source_compact == target_compact:
             status = "already_restored"
         elif target_compact in {"", "return false;", "return true;", "return 0;", "return null;", "return default;"}:
-            target_text = target_text[:to + 1] + source_body + target_text[tc:]
+            target_text = target_text[:to + 1] + replacement_body + target_text[tc:]
             target_path.write_text(target_text, encoding="utf-8")
-            status = "restored_from_verified_source"
+            status = "restored_from_native_reviewed_source" if manual_spec is not None else "restored_from_verified_source"
         else:
             errors.append(f"{class_name}.{method_name}: target body is non-stub and was preserved.")
             status = "preserved_existing_body"
@@ -170,10 +269,10 @@ def main() -> None:
             "first_instruction_bytes_match": native_row.get("first_instruction_bytes_match"),
             "instruction_count_matches": native_row.get("instruction_count_matches"),
             "source_file": str(source_path), "target_file": str(target_path),
-            "ghidra_evidence": str(ghidra_file),
+            "ghidra_evidence": str(ghidra_file), "restoration_basis": restoration_basis,
         })
 
-    restored = sum(x.get("status") in {"restored_from_verified_source", "already_restored"} for x in results)
+    restored = sum(x.get("status") in {"restored_from_verified_source", "restored_from_native_reviewed_source", "already_restored"} for x in results)
     report = {
         "format": "king-tongue-verified-gameplay-method-restoration-v1",
         "status": "success" if restored == len(METHODS) and not errors else "partial",
@@ -181,7 +280,7 @@ def main() -> None:
         "restored_or_already_present_count": restored,
         "errors": errors,
         "methods": results,
-        "boundary": "Only methods with marker-free recovered C#, exact native method evidence, matching instruction checks, and a Ghidra pseudocode file are transplanted. This is not a complete gameplay runtime restoration.",
+        "boundary": "Methods are restored only from marker-free recovered C# plus exact native checks, or from an explicit native-reviewed reconstruction with verified field offsets and matching source/native call semantics. This is not a complete gameplay runtime restoration.",
     }
     OUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     lines = [
