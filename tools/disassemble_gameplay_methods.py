@@ -8,13 +8,43 @@ import subprocess
 from pathlib import Path
 
 TARGETS = {
-    "Shoot": ["FixedUpdate", "ApplyHook", "MoveHook", "CheckMiddlePoints", "Init(", "IsConnectedTo", "LastPoint", "FirstPoint"],
-    "Player": ["FixedUpdate", "Update(", "Start(", "Spawn", "Reset(", "LastPunch", "SlowMotion", "Ninja", "Paintball", "Love"],
-    "GameState": ["Start(", "Restart", "Spawn", "NextWave", "LevelComplete", "Fail", "Update("],
-    "Level": ["Awake", "Start(", "Load", "Spawn", "Complete", "Fail"],
-    "Mob": ["OnHooked", "OnCollision", "OnTrigger", "Freeze", "Unfreeze", "Explode", "Awake"],
+    # Original player controller: input, movement, punch/hook lifecycle and powers.
+    "Player": [
+        "Awake", "FixedUpdate", "Update(", "LateUpdate", "Start(", "Spawn", "Reset(",
+        "LastPunch", "SlowMotion", "Ninja", "Paintball", "Love", "GetInteractivity",
+        "IsDead", "StartMove", "UpdateInteractivity", "ActivatePower", "DoShockwave",
+        "ApplyShockwave", "RandomPosition", "Kill", "Kick", "Punch", "Keke",
+        "UpdateRotation", "StartHook", "StopHook", "StartPunch", "EndPunch",
+        "ApparitionComplete", "AllowLastPunch", "StartBall", "EndBall", "FootStep",
+        "OnCollisionEnter2D"
+    ],
+    # Tongue and hook constraint system.
+    "Shoot": [
+        "Awake", "Start(", "FixedUpdate", "ApplyHook", "MoveHook", "CheckMiddlePoints",
+        "Init(", "IsConnectedTo", "IsHooked", "LastPoint", "FirstPoint",
+        "StartHook", "StopHook", "Reset(", "OnDestroy"
+    ],
+    # Level progression, enemy waves, spawning and restart state machine.
+    "GameState": [
+        "Awake", "Start(", "Update(", "OnDestroy", "OnQuit", "GetCurrentLevelName",
+        "Restart", "Spawn", "NextWave", "LevelComplete", "LevelFailed", "Fail"
+    ],
+    "Level": ["Awake", "Start(", "OnDestroy", "Load", "Spawn", "Complete", "Fail"],
+    # Shared enemy base and the concrete enemy movement systems.
+    "Mob": [
+        "Awake", "Start(", "Update(", "FixedUpdate", "OnHooked", "OnCollision",
+        "OnTrigger", "Freeze", "Unfreeze", "Explode"
+    ],
+    "WalkingMob": ["Awake", "Start(", "Update(", "FixedUpdate", "OnHooked", "OnCollision", "Move", "Reset("],
+    "FlyingMob": ["Awake", "Start(", "Update(", "FixedUpdate", "OnHooked", "OnCollision", "Move", "Reset("],
+    "TargetingMob": ["Awake", "Start(", "Update(", "FixedUpdate", "OnHooked", "OnCollision", "Move", "Reset("],
+    "MobPortal": ["Awake", "Start(", "Update(", "Spawn", "OnTriggerEnter2D", "OnCollisionEnter2D"],
+    "Portal": ["Awake", "Start(", "Update(", "OnTriggerEnter2D", "OnTriggerExit2D", "Activate", "Open", "Close"],
+    # Environmental hazards and level mechanics.
+    "Bumper": ["Awake", "Start(", "Update(", "OnCollisionEnter2D", "OnTriggerEnter2D"],
+    "InfiniteSpike": ["Awake", "Start(", "Update(", "OnTriggerEnter2D"],
     "Banana": ["LateUpdate", "Init(", "Reset("],
-    "Camera2D": ["LateUpdate", "SetAspectRatio", "FitPosition", "IsVisible", "SetOrthoSize", "Shake("],
+    "Camera2D": ["Awake", "Start(", "LateUpdate", "SetAspectRatio", "FitPosition", "IsVisible", "SetOrthoSize", "Shake("],
     "KingTongueMain": ["Start(", "ResetTimeScale", "set_timeScale", "get_timeScale"],
 }
 MAX_FUNCTION_BYTES = 0x4000
