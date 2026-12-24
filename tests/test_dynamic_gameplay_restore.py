@@ -32,7 +32,7 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
             {"methods": [self.candidate()]},
             {"methods": [self.native()]},
         )
-        self.assertEqual(result, [("Player", "MoveController", "float deltaTime")])
+        self.assertEqual(result, [("Player", "MoveController", "float deltaTime", "0x123456")])
 
     def test_rejects_method_with_decompiler_markers(self):
         result = evidence_gated_candidates(
