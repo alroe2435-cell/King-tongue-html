@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from pathlib import Path
 
 SOURCE = Path("diagnostics/assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp")
@@ -91,8 +92,18 @@ def patch_file(name: str, operations):
 
 
 def main():
-    if not SOURCE.is_dir():
-        raise SystemExit(f"AssetRipper Assembly-CSharp source missing: {SOURCE}")
+    global SOURCE
+    original_source = SOURCE
+    if not original_source.is_dir():
+        raise SystemExit(f"AssetRipper Assembly-CSharp source missing: {original_source}")
+
+    # Apply the complete menu restoration to a staging copy. A failure at any
+    # later file must never leave the promoted Unity project half-patched.
+    staging_source = original_source.with_name(original_source.name + ".menu-patch-staging")
+    if staging_source.exists():
+        shutil.rmtree(staging_source)
+    shutil.copytree(original_source, staging_source)
+    SOURCE = staging_source
 
     home = [
         ("Start", """
@@ -470,6 +481,17 @@ def main():
         fmod = replace_method(fmod, method_name, body, occurrence=occurrence)
     fmod_path.write_text(fmod, encoding="utf-8")
     PATCHED.append({"file": "FMODUtils.cs", "methods": ["Play overloads 0-5 parameters"]})
+
+    backup_source = original_source.with_name(original_source.name + ".menu-patch-backup")
+    if backup_source.exists():
+        shutil.rmtree(backup_source)
+    original_source.rename(backup_source)
+    try:
+        staging_source.rename(original_source)
+    except Exception:
+        backup_source.rename(original_source)
+        raise
+    shutil.rmtree(backup_source)
 
     report = {
         "status": "partial_menu_runtime_restored",
