@@ -17,12 +17,27 @@ for path in search_roots:
         projects.append(path)
 
 playable = []
+primary_project = None
 for path in projects:
-    scene = path / "Assets/Scenes/KingTongueMain.unity"
-    bootstrap = path / "Assets/Scripts/KingTongueBootstrap.cs"
     build_settings = path / "ProjectSettings/EditorBuildSettings.asset"
-    if scene.is_file() and bootstrap.is_file() and build_settings.is_file():
-        playable.append(path)
+    original_main = path / "Assets/Levels/Main.unity"
+    original_level = path / "Assets/Levels/level0.unity"
+    recovered_scene = path / "Assets/Scenes/KingTongueMain.unity"
+    bootstrap = path / "Assets/Scripts/KingTongueBootstrap.cs"
+    runtime_manifest = path / "Assets/RecoveredMetadata/GameplayRuntimeStatus.json"
+    if build_settings.is_file() and (original_main.is_file() and original_level.is_file()):
+        primary_project = path
+        if runtime_manifest.is_file():
+            runtime = json.loads(runtime_manifest.read_text(encoding="utf-8"))
+            if runtime.get("status") == "verified" and runtime.get("core_methods_recovered") is True:
+                playable.append(path)
+    elif recovered_scene.is_file() and bootstrap.is_file() and build_settings.is_file():
+        # Retain compatibility with a separately reconstructed bootstrap project,
+        # but do not mistake a static scene or stub scripts for verified gameplay.
+        if runtime_manifest.is_file():
+            runtime = json.loads(runtime_manifest.read_text(encoding="utf-8"))
+            if runtime.get("status") == "verified" and runtime.get("core_methods_recovered") is True:
+                playable.append(path)
 
 if playable:
     status = "ready_for_unity_builder"
@@ -34,7 +49,8 @@ else:
 report = {
     "status": status,
     "unity_project_candidates": [str(path) for path in projects],
-    "project_path": str(playable[0]) if playable else None,
+    "project_path": str(playable[0]) if playable else (str(primary_project) if primary_project else None),
+    "primary_project_candidate": str(primary_project) if primary_project else None,
     "playable_project_candidates": [str(path) for path in playable],
     "webgl_build_created": False,
     "blockers": [],
@@ -45,8 +61,9 @@ if not projects:
     )
 elif not playable:
     report["blockers"].extend([
-        "The reconstructed Unity project was successfully recovered, but it has no verified KingTongueMain gameplay scene or KingTongueBootstrap script.",
-        "Original MonoBehaviour implementations and AnimatorController state machines still need evidence-based reconstruction; no placeholder gameplay code is generated.",
+        "The original AssetRipper Unity project and its real Main, LevelSelect, Credits, and gameplay level scenes are available.",
+        "The original IL2CPP MonoBehaviour method bodies and serialized component values are not yet restored; the recovered C# declarations still contain empty method stubs.",
+        "A verified GameplayRuntimeStatus.json is required before a WebGL build can be attempted. No placeholder gameplay code is treated as a playable port.",
     ])
 else:
     report["blockers"].append(
