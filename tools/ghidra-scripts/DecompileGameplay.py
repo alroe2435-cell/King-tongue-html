@@ -54,8 +54,27 @@ def locate_original_code(row):
     raw = original_instruction_bytes(row)
     if len(raw) < 8:
         return None, "insufficient_objdump_bytes"
-    pattern = JArray(JByte)([value if value < 128 else value - 256 for value in raw])
     memory = currentProgram.getMemory()
+
+    # IL2CPP method RVAs are relative to the ELF image base. Prefer the
+    # exact relocated address when its bytes match objdump; this avoids
+    # rejecting a real method merely because its short prologue occurs
+    # elsewhere in executable sections as well.
+    try:
+        rva = int(str(row.get("rva", "0")), 16)
+        candidate = currentProgram.getImageBase().add(rva)
+        block = memory.getBlock(candidate)
+        if block is not None and block.isInitialized() and block.isExecute():
+            direct_bytes = [
+                memory.getByte(candidate.add(index)) & 0xff
+                for index in range(len(raw))
+            ]
+            if direct_bytes == raw:
+                return candidate, "verified_image_base_plus_rva:" + block.getName()
+    except Exception:
+        pass
+
+    pattern = JArray(JByte)([value if value < 128 else value - 256 for value in raw])
     matches = []
     for block in memory.getBlocks():
         if not block.isInitialized() or not block.isExecute():
