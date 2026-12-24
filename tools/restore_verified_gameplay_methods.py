@@ -98,11 +98,11 @@ MANUAL_NATIVE_RESTORATIONS = {
 
 
 def dump_class_body(text: str, name: str, base: str) -> str:
-    pattern = r"(?m)^public abstract class " + re.escape(name) + r"\\s*:\\s*" + re.escape(base) + r"\\b[^\\n]*"
+    pattern = r"(?m)^public abstract class " + re.escape(name) + r"\s*:\s*" + re.escape(base) + r"\b[^\n]*"
     match = re.search(pattern, text)
     if not match:
         return ""
-    end = text.find("\\n// Namespace:", match.start() + 1)
+    end = text.find("\n// Namespace:", match.start() + 1)
     return text[match.start():end if end >= 0 else len(text)]
 
 
@@ -120,7 +120,7 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
             failures.append(f"IL2CPP class layout missing: {class_name}.")
             continue
         for field_name, expected_offset in fields.items():
-            pattern = re.escape(field_name) + r"\\s*;\\s*//\\s*" + re.escape(expected_offset) + r"\\b"
+            pattern = re.escape(field_name) + r"\s*;\s*//\s*" + re.escape(expected_offset) + r"\b"
             if not re.search(pattern, class_text):
                 failures.append(f"IL2CPP field offset mismatch: {class_name}.{field_name} expected {expected_offset}.")
     return failures
@@ -250,8 +250,8 @@ def main() -> None:
             replacement_body = manual_spec["body"]
             restoration_basis = "manual_reconstruction_from_verified_native_and_field_evidence"
 
-        source_compact = re.sub(r"\\s+", " ", replacement_body).strip()
-        target_compact = re.sub(r"\\s+", " ", target_body).strip()
+        source_compact = re.sub(r"\s+", " ", replacement_body).strip()
+        target_compact = re.sub(r"\s+", " ", target_body).strip()
         if source_compact == target_compact:
             status = "already_restored"
         elif target_compact in {"", "return false;", "return true;", "return 0;", "return null;", "return default;"}:
