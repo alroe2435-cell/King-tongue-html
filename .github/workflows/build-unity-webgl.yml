@@ -2,6 +2,10 @@ name: King Tongue - genuine Unity WebGL build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-unity-webgl.yml"
 
 permissions:
   contents: read
