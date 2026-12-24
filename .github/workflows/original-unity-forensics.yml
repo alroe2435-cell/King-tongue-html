@@ -839,7 +839,7 @@ jobs:
             -s MODULARIZE=1 \
             -s EXPORT_NAME=createKingTongueCore \
             -s ENVIRONMENT=node \
-            -s EXPORTED_FUNCTIONS='["_kt_player_allow_last_punch","_kt_camera2d_orthographic_size","_malloc","_free"]' \
+            -s EXPORTED_FUNCTIONS='["_kt_player_allow_last_punch","_kt_player_get_interactivity","_kt_player_is_dead","_kt_player_start_move","_kt_player_update_interactivity","_kt_player_end_punch","_kt_player_end_ball","_kt_camera2d_orthographic_size","_malloc","_free"]' \
             -s EXPORTED_RUNTIME_METHODS='["cwrap"]' \
             -o diagnostics/wasm-recovery/king_tongue_recovered_core.js
           node --check wasm/test_recovered_core.js
