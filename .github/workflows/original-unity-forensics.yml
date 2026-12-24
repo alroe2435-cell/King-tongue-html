@@ -361,10 +361,12 @@ jobs:
                   if component["type"] == "SpriteRenderer" and component.get("sprite"):
                       sprite = by_id.get(tuple(component["sprite"]))
                       target = component.get("sprite_target") or {}
-                      component["sprite_asset"] = ({"path_id": sprite["path_id"], "name": sprite.get("name", "")}
+                      component["sprite_asset"] = ({"path_id": sprite["path_id"], "name": sprite.get("name", ""),
+                                                      "exported_file": target.get("exported_file")}
                                                     if sprite else
                                                     ({"path_id": target.get("path_id"), "name": target.get("target_name", ""),
-                                                      "file_id": target.get("file_id"), "source_file_key": target.get("source_file_key")}
+                                                      "file_id": target.get("file_id"), "source_file_key": target.get("source_file_key"),
+                                                      "exported_file": target.get("exported_file")}
                                                      if target.get("target_type") == "Sprite" else None))
                   if component["type"] == "Animator" and component.get("controller"):
                       controller = by_id.get(tuple(component["controller"]))
