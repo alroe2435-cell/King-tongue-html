@@ -74,13 +74,6 @@ jobs:
                   data = obj.read()
                   name = getattr(data, "m_Name", "") or getattr(data, "name", "") or f"{typ}_{obj.path_id}"
                   safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in name)[:100]
-                  if typ == "AnimationClip":
-                      objects.append({
-                          "type": typ, "name": name, "path_id": int(obj.path_id),
-                          "length": getattr(data, "m_SampleRate", None),
-                          "sample_rate": getattr(data, "m_SampleRate", None),
-                          "curve_count": len(getattr(data, "m_FloatCurves", []) or []) + len(getattr(data, "m_PPtrCurves", []) or []),
-                      })
                   if typ == "Texture2D":
                       image = data.image
                       if image:
@@ -103,7 +96,13 @@ jobs:
                           payload = bytes(script)
                       (out / f"text_{obj.path_id}_{safe}.txt").write_bytes(payload)
                   if typ in ("GameObject", "Transform", "MonoBehaviour", "Scene", "AssetBundle", "Animator", "AnimationClip", "Sprite", "Texture2D", "AudioClip", "TextAsset", "Material", "Mesh"):
-                      objects.append({"type": typ, "name": name, "path_id": int(obj.path_id)})
+                      entry = {"type": typ, "name": name, "path_id": int(obj.path_id)}
+                      if typ == "AnimationClip":
+                          settings = getattr(data, "m_AnimationClipSettings", None)
+                          entry["length"] = getattr(settings, "m_StopTime", None) if settings else None
+                          entry["sample_rate"] = getattr(data, "m_SampleRate", None)
+                          entry["curve_count"] = len(getattr(data, "m_FloatCurves", []) or []) + len(getattr(data, "m_PPtrCurves", []) or [])
+                      objects.append(entry)
               except Exception as exc:
                   errors.append({"type": typ, "path_id": int(obj.path_id), "error": str(exc)[:300]})
 
