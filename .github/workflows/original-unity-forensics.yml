@@ -138,6 +138,8 @@ jobs:
                                                    if field.startswith("m_") and not callable(getattr(data, field, None))]
                   if typ == "AnimatorController":
                       rec["serialized_controller_graph"] = compact(data)
+                  elif typ == "AnimationClip":
+                      rec["serialized_animation_clip_graph"] = compact(data)
                   for attr in ("m_IsActive", "m_TagString", "m_Layer", "m_SampleRate",
                                "m_AnimationClipSettings", "m_AnimatorParameters",
                                "m_ApplyRootMotion", "m_UpdateMode", "m_CullingMode"):
