@@ -900,7 +900,7 @@ jobs:
             INPUT="$PWD/apk-root"
             ENDPOINT="LoadFolder"
           fi
-          if ! curl --fail --silent --show-error --max-time 3600 \
+          if ! curl --fail --silent --show-error --max-time 3600 --retry 3 --retry-delay 10 --retry-all-errors \
             -X POST --data-urlencode "Path=$INPUT" \
             "http://127.0.0.1:8765/$ENDPOINT" \
             -o diagnostics/assetripper/load-response.txt; then
@@ -908,7 +908,7 @@ jobs:
             tail -n 160 diagnostics/assetripper/console.log || true
             exit 0
           fi
-          if ! curl --fail --silent --show-error --max-time 3600 \
+          if ! curl --fail --silent --show-error --max-time 3600 --retry 3 --retry-delay 10 --retry-all-errors \
             -X POST --data-urlencode "Path=$PWD/diagnostics/assetripper-export" \
             --data-urlencode "CreateSubfolder=false" \
             http://127.0.0.1:8765/Export/UnityProject \
