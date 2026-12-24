@@ -1,36 +1,41 @@
-# King Tongue browser port status
+# King Tongue — authentic port recovery status
 
-## Current implementation
-- Mobile-first Canvas renderer with responsive scaling.
-- Touch and keyboard movement/jump controls.
-- Tongue tether mechanic with swing constraint and release.
-- Enemy collision, scoring, lives, level reset, coins, and camera follow.
-- Uses original exported sprites from the Unity Android package:
-  - `sprite_282_Sprite_282.png`: playable character artwork
-  - `sprite_327_Sprite_327.png`: title artwork
-  - `sprite_345_Sprite_345.png` and `sprite_480_Sprite_480.png`: enemy artwork
+## Deployment boundary
 
-## Important fidelity boundary
-The Android build is Unity IL2CPP. The browser build is a JavaScript reimplementation, not a direct conversion of the native Unity executable. The current game loop is a playable prototype and still needs scene/layout reconstruction, exact character animation mapping, original level data, and audio-bank conversion before it can be described as a faithful full port.
+The JavaScript Canvas game in `web/game.js` is a retired prototype. It is **not** an authentic King Tongue port and must not be deployed or offered as a test build. GitHub Pages deployment is disabled until a genuine original-runtime build is verified.
 
-## Original Unity recovery — verified findings (2026-12-24)
+## Original-game recovery evidence
 
-The original release archive was SHA-256 verified before inspection. UnityPy extracted 1,721 browser/recovery files, including the original FMOD banks, and identified 1,468 Sprite objects, 253 Texture2D objects, 179 AnimationClip objects, 13,429 GameObjects, 9,193 SpriteRenderers, 383 Animators, 242 Rigidbody2D components, 878 BoxCollider2D components and 145 HingeJoint2D components.
+The exact original Android release archive is SHA-256 verified before every forensic run.
 
-The ARM64 Il2CppDumper pass produced managed metadata outputs including Assembly-CSharp.dll dummy assemblies, dump.cs, script.json and il2cpp.h. Its dump identifies game systems such as GameState, Player, Shoot, Mob, Banana, Level, Save, Settings, KingTongueMain, Tutorial, Victory and the banana enemy subclasses. It provides type layouts, fields, method signatures and native RVAs. Il2CppDumper itself aborted with exit code 134 and logged a protected-metadata warning, so its output is partial.
+Verified reconstruction findings from the latest completed full forensic artifact (run #107):
 
-**Cpp2IL recovery succeeded in Forensics run #6** after the workflow packaged the verified original Android contents into a temporary APK container. The log confirms:
-- 60,951 method pointers mapped to Il2CppMethodDefinitions.
-- The original Assembly-CSharp and Unity assemblies were processed.
-- Cpp2IL reported 100% decompilation for 10,785 / 10,785 methods.
-- Managed DLLs were emitted, including a 2.76 MB recovered Assembly-CSharp.dll and a 2.54 MB Assembly-CSharp-firstpass.dll.
+- AssetRipper recovered the original Unity 2021.3.57f2 project data, including 44 scenes, 51 prefabs, 179 animation clips, and 866 C# script files.
+- The serialized Unity inventory contains 13,429 GameObjects, 9,193 SpriteRenderers, 383 Animators, 242 Rigidbody2D components, 878 BoxCollider2D components, and 145 HingeJoint2D components.
+- The hierarchy/physics pass resolved 13,328/13,328 parent references and child references, 9,153/9,153 sprite references, 360/360 Animator controller references, and 145/145 hinge connections.
+- The original Unity scene, prefab, sprite, and animation data is available for reconstruction. This is not yet a playable Unity project.
 
-This is substantial IL/CIL recovery from the native IL2CPP binary, not recovery of the original Unity Editor project or original C# source. The recovered DLL was then passed through ILSpy in Forensics run #7. It successfully exported **301 C# source files**, including the main gameplay classes `Player`, `Shoot`, `GameState`, `Level`, `Mob`, `Banana`, `Camera2D`, `KingTongueMain`, `WalkingMob`, `FlyingMob` and `TargetingMob`. The decompiled output contains readable control flow and Unity API calls, but also many unresolved native-memory loads, unknown values and `Cpp2ILHelpers.NoteDecompilerIssue` markers. For example, the key classes Player, Shoot and GameState each contain hundreds of decompiler warnings. Therefore the 10,785/10,785 figure means Cpp2IL emitted a method representation for each method; it does **not** mean every method was reconstructed correctly or is ready to compile/run. Each gameplay-critical method must be validated against native disassembly and observed game behavior before porting.
+## Original IL2CPP gameplay recovery
 
-The Unity hierarchy/physics pass read 37,773 serialized objects without read errors and counted 13,429 GameObjects, 9,193 SpriteRenderers, 383 Animators, 242 Rigidbody2D components, 878 BoxCollider2D components and 145 HingeJoint2D components. However, a later inspection found that the current pointer-resolution export leaves component relationships unresolved. A diagnostic pass has been added; do not use this hierarchy JSON as a fully linked scene graph until those references are repaired and verified.
+- Cpp2IL emitted managed representations for 10,785/10,785 methods; this is not proof that every method is correct or compilable.
+- ILSpy exported 301 C# source files. Core gameplay files still contain many unresolved native-memory loads and decompiler markers.
+- Ghidra decompiled 53/54 selected original ARM64 gameplay methods in run #107. The 53 recovered methods passed first-instruction byte and instruction-count checks.
+- Native pseudocode and decompiled C# are evidence for reconstruction, not ready-to-run WebAssembly or original C# source.
 
-## Port status and hard gate
+## WebAssembly work
 
-There is still no Unity Editor project, original Unity source project, or verified Unity WebGL build. The Android IL2CPP native libraries cannot be renamed or directly converted into WebAssembly. The recovered CIL, Unity object data, original sprites, animation clips and FMOD banks now provide a much stronger basis for reconstructing gameplay. The next gates are validating the recovered gameplay method bodies, repairing serialized scene references, reconstructing scene/prefab relationships, and implementing or rebuilding the browser runtime. A licensed Unity Editor project/build environment would still be required for a genuine Unity WebGL build.
+The first evidence-gated portable primitives are:
 
-Until those gates are passed, the current Canvas JavaScript game remains a prototype/reimplementation and is not presented as the original Unity port.
+- `Player.AllowLastPunch`: original IL2CPP field offset `0xB8`, confirmed by both the IL2CPP field dump and Ghidra native output.
+- `Camera2D.SetOrthoSize`: original calculation `size / aspectRatio`, with `aspectRatio` confirmed at offset `0x80`.
+
+CI is being configured to compile and test these isolated primitives as WASM only when their original C# bodies, native byte checks, and field offsets all pass. These modules do not constitute a complete game runtime.
+
+## Remaining blockers
+
+- Recover and validate the remaining Player, Shoot, GameState, Level, Mob, enemy, and scene lifecycle methods.
+- Restore those verified methods into the original AssetRipper Unity scripts without replacing unknown code with guesses.
+- Reconstruct the Unity runtime services required by the original game: 2D physics, coroutines, animation, input, audio/FM0D, scene transitions, save state, and object lifecycle.
+- Build and test the reconstructed project in a real Unity WebGL environment.
+
+**No browser build is considered ready until the original game systems are running. The old JavaScript prototype is not the target.**
