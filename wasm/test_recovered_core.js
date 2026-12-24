@@ -69,7 +69,7 @@ const createKingTongueCore = require("../diagnostics/wasm-recovery/king_tongue_r
   closeTo(cameraSize(5, 0.5), 10, "5 / 0.5");
   closeTo(cameraSize(7.2, 1.2), 6, "7.2 / 1.2");
 
-  process.stdout.write("PASS: seven evidence-backed Player WASM primitives; camera arithmetic helper tested separately (field offset unverified)\n");
+  process.stdout.write("PASS: seven evidence-backed Player WASM primitives; camera arithmetic helper tested separately (Unity runtime not instantiated)\n");
 })().catch((error) => {
   process.stderr.write(String(error.stack || error) + "\n");
   process.exitCode = 1;
