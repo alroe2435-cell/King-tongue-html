@@ -25,6 +25,7 @@ for path in projects:
     recovered_scene = path / "Assets/Scenes/KingTongueMain.unity"
     bootstrap = path / "Assets/Scripts/KingTongueBootstrap.cs"
     runtime_manifest = path / "Assets/RecoveredMetadata/GameplayRuntimeStatus.json"
+    restoration_manifest = path / "Assets/RecoveredMetadata/VerifiedGameplayMethodRestoration.json"
     if build_settings.is_file() and (original_main.is_file() and original_level.is_file()):
         primary_project = path
         if runtime_manifest.is_file():
@@ -46,11 +47,21 @@ elif projects:
 else:
     status = "blocked_missing_unity_project"
 
+main_menu_fields_restored = bool(
+    primary_project
+    and (primary_project / "Assets/RecoveredMetadata/MainMenuSerializedFields.json").is_file()
+)
 main_menu_runtime_restored = bool(
     primary_project
     and (primary_project / "Assets/RecoveredMetadata/MenuRuntimeRestoration.json").is_file()
-    and (primary_project / "Assets/RecoveredMetadata/MainMenuSerializedFields.json").is_file()
+    and main_menu_fields_restored
 )
+restoration = {}
+if primary_project:
+    restoration_path = primary_project / "Assets/RecoveredMetadata/VerifiedGameplayMethodRestoration.json"
+    if restoration_path.is_file():
+        restoration = json.loads(restoration_path.read_text(encoding="utf-8"))
+restored_method_count = int(restoration.get("restored_or_already_present_count", 0))
 report = {
     "status": status,
     "unity_project_candidates": [str(path) for path in projects],
@@ -69,8 +80,18 @@ elif not playable:
     if primary_project:
         report["blockers"].extend([
             "The original AssetRipper Unity project and its real Main, LevelSelect, Credits, and gameplay level scenes are available.",
-            "The original IL2CPP MonoBehaviour method bodies and serialized component values are not yet restored; the recovered C# declarations still contain empty method stubs.",
+            (
+                f"Only {restored_method_count} evidence-gated gameplay method bodies are restored; "
+                "the remaining original IL2CPP gameplay methods and Unity runtime integrations "
+                "are not yet recovered or validated."
+                if restored_method_count else
+                "The original IL2CPP MonoBehaviour method bodies and serialized component values are not yet restored; the recovered C# declarations still contain empty method stubs."
+            ),
         ])
+        if main_menu_fields_restored and not main_menu_runtime_restored:
+            report["blockers"].append(
+                "Original Main menu serialized references were recovered, but its navigation/settings runtime scripts are not restored; the menu is not playable yet."
+            )
         if main_menu_runtime_restored:
             report["blockers"].append(
                 "Main menu navigation and sound-button wiring have been partially reconstructed; this does not restore the actual Player, Shoot, GameState, Level, or Mob gameplay systems."
@@ -96,7 +117,9 @@ Path("diagnostics/webgl-readiness.md").write_text(
     f"- Status: **{status}**\n"
     f"- Unity project found: **{bool(projects)}**\n"
     f"- Playable project found: **{bool(playable)}**\n"
+    f"- Main menu serialized fields restored: **{main_menu_fields_restored}**\n"
     f"- Main menu runtime restored: **{main_menu_runtime_restored}**\n"
+    f"- Evidence-gated gameplay methods restored: **{restored_method_count}**\n"
     "- WebGL build created: **false**\n\n"
     "## Blockers\n"
     + "".join(f"- {item}\n" for item in report["blockers"]),
