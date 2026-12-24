@@ -94,7 +94,7 @@ def main():
             for c in node.get("components",[]):
                 typ=c.get("type")
                 if typ in ("SpriteRenderer","Rigidbody2D","BoxCollider2D","CircleCollider2D","HingeJoint2D","Camera","Canvas","CanvasRenderer"):
-                    rec["components"][typ]=nxt
+                    rec["components"][iv(c.get("path_id"))]=nxt
                     if typ=="Rigidbody2D":
                         filekey,_,_=node["stable_id"].rpartition(":")
                         rbmap[(filekey,iv(c.get("path_id")))]=nxt
@@ -110,7 +110,8 @@ def main():
             for ref in node.get("children",[]):
                 ch=lookup(ref)
                 if ch and ch["stable_id"] in ids: child_tfs.append(ids[ch["stable_id"]]["tf"])
-            refs=[rec["tf"]]+list(rec["components"].values())
+            refs=[rec["tf"]]+[rec["components"][iv(c.get("path_id"))] for c in comps
+                               if iv(c.get("path_id")) in rec["components"]]
             go_lines=["m_ObjectHideFlags: 0","m_CorrespondingSourceObject: {fileID: 0}",
                 "m_PrefabInstance: {fileID: 0}","m_PrefabAsset: {fileID: 0}","serializedVersion: 6","m_Component:"]
             go_lines += [f"  - component: {{fileID: {x}}}" for x in refs]
@@ -141,7 +142,7 @@ def main():
                 docs.append(doc(224,rec["tf"],"RectTransform",tf_lines))
             else: docs.append(doc(4,rec["tf"],"Transform",tf_lines))
             for c in comps:
-                typ=c.get("type"); cid=rec["components"].get(typ)
+                typ=c.get("type"); cid=rec["components"].get(iv(c.get("path_id")))
                 if cid is None:
                     if typ not in ("Transform","RectTransform"): omitted[typ]+=1
                     continue
