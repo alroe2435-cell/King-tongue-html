@@ -2,8 +2,8 @@
 
 // Recovered from the original ARM64 IL2CPP method:
 // Player.AllowLastPunch() -> allowLastPunch = true.
-// The native Ghidra output writes byte offset 0xB8; the recovered C# field
-// name independently identifies that byte as allowLastPunch.
+// The Ghidra native write and Il2Cpp dump independently confirm byte offset
+// 0xB8 as the allowLastPunch field.
 // The caller must pass a byte-for-byte object mirror, never a raw Android pointer.
 extern "C" __attribute__((used)) int kt_player_allow_last_punch(
     std::uint8_t* player_object,
