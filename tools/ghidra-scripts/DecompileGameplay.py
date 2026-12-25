@@ -81,7 +81,13 @@ def resolve_il2cpp_static_string(pointer_symbol):
             if codepoint < 32 and codepoint not in (9, 10, 13):
                 return {"symbol": str(pointer_symbol), "status": "non_text_payload",
                         "pointer_value": hex(pointer_value), "length": length}
-            chars.append(unichr(codepoint) if codepoint > 127 else chr(codepoint))
+            if codepoint > 127:
+                try:
+                    chars.append(unichr(codepoint))
+                except NameError:
+                    chars.append(chr(codepoint))
+            else:
+                chars.append(chr(codepoint))
         return {"symbol": str(pointer_symbol), "status": "resolved",
                 "pointer_value": hex(pointer_value), "string": "".join(chars)}
     except Exception as exc:
