@@ -413,7 +413,7 @@ for float_row in static_float_rows:
     unique_static_floats[float_row.get("symbol", "")] = float_row
 
 summary = {
-    "format": "king-tongue-ghidra-gameplay-decompilation-v8-static-string-float-recovery",
+    "format": "king-tongue-ghidra-gameplay-decompilation-v9-static-string-float-diagnostics",
     "program": currentProgram.getName(),
     "selected_method_count": len(methods),
     "prepared_function_count": len(prepared),
