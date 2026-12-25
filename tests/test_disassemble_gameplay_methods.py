@@ -13,12 +13,18 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
             {"name": "Shoot", "methods": [
                 {"signature": "public Vector3 LastPoint()", "rva": "0x8FFFF0"},
                 {"signature": "private Vector3 HiddenHelper()", "rva": "0x90D6D8"},
+                {"signature": "public void Grap(Vector2 point)", "rva": "0x903774"},
+            ]},
+            {"name": "Feedback", "methods": [
+                {"signature": "public void Trigger(Vector2 point)", "rva": "0x8D6BBC"},
             ]},
         ]}
         selected, missing = select_methods(api)
         selected_by_rva = {int(row["rva"], 16): row for row in selected}
         self.assertIn(0x8F2384, selected_by_rva)
         self.assertIn(0x90D6D8, selected_by_rva)
+        self.assertIn(0x8D6BBC, selected_by_rva)
+        self.assertIn(0x903774, selected_by_rva)
         self.assertNotIn(0x8F2388, selected_by_rva)
         self.assertEqual(missing, [])
         self.assertIn("unresolved_call_target", selected_by_rva[0x8F2384]["selection_reasons"])
@@ -27,7 +33,7 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
         selected, missing = select_methods({"types": []})
         self.assertEqual(len(selected), 2)
         self.assertTrue(all(row["class"] == "UnresolvedCallTarget" for row in selected))
-        self.assertEqual(missing, [0x8F2384, 0x90D6D8])
+        self.assertEqual(missing, [])
 
 
 if __name__ == "__main__":
