@@ -156,6 +156,15 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         self.assertEqual(spec["field_offsets"]["Player"]["<r2D>k__BackingField"], "0xE8")
         self.assertIn("FUN_01a1c904", spec["native_fragments"])
 
+    def test_player_update_rotation_has_native_euler_flip_and_sprite_fields(self):
+        self.assertIn(("Player", "UpdateRotation", ""), METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[("Player", "UpdateRotation", "")]
+        self.assertEqual(spec["field_offsets"]["Player"]["currentRotation"], "0x9C")
+        self.assertEqual(spec["field_offsets"]["Player"]["spriteRenderer"], "0x60")
+        self.assertIn("FUN_019b9cc4", spec["native_fragments"])
+        self.assertIn("PTR_DAT_02491998", spec["native_fragments"])
+        self.assertIn("FUN_019dbff8", spec["native_fragments"])
+
     def test_player_start_punch_has_native_rotation_and_field_evidence(self):
         self.assertIn(("Player", "StartPunch", ""), METHODS)
         spec = MANUAL_NATIVE_RESTORATIONS[("Player", "StartPunch", "")]
