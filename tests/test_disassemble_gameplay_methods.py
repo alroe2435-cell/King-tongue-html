@@ -25,9 +25,25 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
         self.assertIn(0x90D6D8, selected_by_rva)
         self.assertIn(0x8D6BBC, selected_by_rva)
         self.assertIn(0x903774, selected_by_rva)
-        self.assertNotIn(0x8F2388, selected_by_rva)
+        self.assertIn(0x8F2388, selected_by_rva)
+        self.assertIn("full_core_system_audit", selected_by_rva[0x8F2388]["selection_reasons"])
         self.assertEqual(missing, [])
         self.assertIn("unresolved_call_target", selected_by_rva[0x8F2384]["selection_reasons"])
+
+
+    def test_all_methods_in_core_system_classes_are_selected(self):
+        api = {"types": [
+            {"name": "Shoot", "methods": [
+                {"signature": "private void RareInternalHelper()", "rva": "0x900ABC"}
+            ]},
+            {"name": "UnrelatedMenu", "methods": [
+                {"signature": "private void CosmeticHelper()", "rva": "0x700ABC"}
+            ]},
+        ]}
+        selected, _ = select_methods(api)
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0]["class"], "Shoot")
+        self.assertIn("full_core_system_audit", selected[0]["selection_reasons"])
 
     def test_reports_call_target_when_api_has_no_matching_method(self):
         selected, missing = select_methods({"types": []})
