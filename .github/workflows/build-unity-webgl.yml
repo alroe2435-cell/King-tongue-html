@@ -3,7 +3,7 @@ name: King Tongue - genuine Unity WebGL build
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["King Tongue - original Unity and IL2CPP forensics", "King Tongue - retest original Player restoration"]
+    workflows: ["King Tongue - retest original Player restoration"]
     types: [completed]
     branches: [main]
 
