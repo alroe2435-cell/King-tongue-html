@@ -16,6 +16,7 @@ CORE = [
     "Level.cs", "Mob.cs", "Camera2D.cs", "Banana.cs",
     "Feedback.cs", "WalkingMob.cs", "FlyingMob.cs", "TargetingMob.cs",
     "MobPortal.cs", "Portal.cs", "Bumper.cs", "InfiniteSpike.cs",
+    "Home.cs", "SoundButton.cs", "Save.cs", "LoadingScreen.cs", "PathAttribute.cs", "SoundExtensions.cs", "FMODOneShotEventEmitter.cs", "FMODUtils.cs", "SoundManager.cs", "Settings.cs", "LevelSelect.cs", "Tutorial.cs", "Victory.cs"
 ]
 PATTERNS = {
     "decompiler_issue_calls": r"Cpp2ILHelpers\.NoteDecompilerIssue\s*\(",
