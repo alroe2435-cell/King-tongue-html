@@ -172,10 +172,18 @@ def write_native_review_packet():
             if string_row.get("status") == "resolved":
                 print("RESOLVED STRING {}.{} {} = {}".format(
                     item["class"], item["method"], string_row.get("symbol"), string_row.get("string")))
+            elif item["class"] in {"Player", "Shoot", "Feedback", "Camera2D"}:
+                print("STRING REF {}.{} {} status={} path={} pointer={} direct={}".format(
+                    item["class"], item["method"], string_row.get("symbol"),
+                    string_row.get("status"), string_row.get("resolution_path"),
+                    string_row.get("pointer_value"), string_row.get("direct_status")))
         for float_row in item["static_float_references"]:
             if float_row.get("status") == "resolved":
                 print("RESOLVED FLOAT {}.{} {} = {}".format(
                     item["class"], item["method"], float_row.get("symbol"), float_row.get("value")))
+            elif item["class"] in {"Player", "Shoot", "Camera2D"}:
+                print("FLOAT REF {}.{} {} status={}".format(
+                    item["class"], item["method"], float_row.get("symbol"), float_row.get("status")))
     for item in rows:
         if item["class"] == "UnresolvedCallTarget":
             print("===== SYNTHETIC NATIVE CALL TARGET {} =====".format(item["rva"]))
