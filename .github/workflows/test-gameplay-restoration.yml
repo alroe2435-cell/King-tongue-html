@@ -10,6 +10,7 @@ on:
       - "tools/audit_cross_system_gameplay.py"
       - "tools/retest_player_restoration.py"
       - "tools/disassemble_gameplay_methods.py"
+      - "tools/validate_unity_reconstruction_project.py"
             tools/validate_unity_reconstruction_project.py \
       - "tools/resolve_unity_asset_case_collisions.py"
       - "tools/extract_il2cpp_game_api.py"
