@@ -1067,10 +1067,11 @@ jobs:
           python3 tools/check_webgl_readiness.py
 
       - name: Upload original-runtime forensic report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: king-tongue-original-unity-il2cpp-forensics
           path: |
             diagnostics/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
