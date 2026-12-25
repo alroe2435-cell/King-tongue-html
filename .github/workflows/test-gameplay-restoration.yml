@@ -20,6 +20,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: king-tongue-fast-restoration-tests-v1
+  cancel-in-progress: true
+
 jobs:
   test-restoration:
     runs-on: ubuntu-latest
