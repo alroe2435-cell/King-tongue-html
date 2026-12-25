@@ -6,7 +6,7 @@ from pathlib import Path
 PROJECT=Path("diagnostics/reconstructed-project/UnityProject")
 ROOT=Path("diagnostics/reconstructed-project")
 DOC=re.compile(r"^--- !u!\d+ &(\d+)\s*$",re.M)
-FILE_REF=re.compile(r"\{fileID:\s*(\d+)")
+FILE_REF=re.compile(r"\{fileID:\s*(\d+)(?![^}]*\bguid:)")
 GUID_REF=re.compile(r"guid:\s*([0-9a-f]{32})")
 BUILTIN={0,10001,10754,21300000,9223372036854775807}
 BUILTIN_GUIDS={"0000000000000000f000000000000000"}
