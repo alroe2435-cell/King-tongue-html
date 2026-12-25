@@ -214,8 +214,14 @@ def write_native_review_packet():
                 print(item["native_disassembly"][:14000])
     dump_path = ROOT / "il2cpp-dump/arm64-v8a/dump.cs"
     dump = dump_path.read_text(encoding="utf-8", errors="replace") if dump_path.is_file() else ""
-    class_bases = {"Player": "MonoBehaviour", "Shoot": "MonoBehaviour", "GameState": "MonoBehaviour",
-                   "Level": "MonoBehaviour", "Mob": "Element", "Camera2D": "MonoBehaviour", "Banana": "MonoBehaviour"}
+    class_bases = {
+        "Player": "MonoBehaviour", "Shoot": "MonoBehaviour", "GameState": "MonoBehaviour",
+        "Level": "MonoBehaviour", "Mob": "Element", "Camera2D": "MonoBehaviour", "Banana": "MonoBehaviour",
+        "KingTongueMain": "MonoBehaviour", "Feedback": "MonoBehaviour",
+        "WalkingMob": "Mob", "FlyingMob": "Mob", "TargetingMob": "Mob",
+        "MobPortal": "MonoBehaviour", "Portal": "MonoBehaviour", "Bumper": "MonoBehaviour",
+        "InfiniteSpike": "MonoBehaviour",
+    }
     for class_name, base_name in class_bases.items():
         class_text = dump_class_body(dump, class_name, base_name)
         fields = re.findall(r"(?m)^\s*(?:public|private|protected|internal)\s+.+?\s+([^\s;]+)\s*;\s*//\s*(0x[0-9A-Fa-f]+)", class_text)
