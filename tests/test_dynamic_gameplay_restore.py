@@ -1,11 +1,38 @@
 import unittest
 
-from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, dump_class_body, evidence_gated_candidates, source_body_requires_manual_review, verify_manual_native_candidate
+from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, dump_class_body, evidence_gated_candidates, resolve_manual_body_template, source_body_requires_manual_review, verify_manual_native_candidate
 from tools.audit_decompiled_gameplay import build_api_method_index, method_parameters, normalize_parameters
 from tools.audit_player_runtime import exact_audit_row
 
 
 class ExactSignatureMappingTests(unittest.TestCase):
+    def test_manual_body_template_requires_and_substitutes_native_string_and_float_constants(self):
+        spec = {
+            "body_template": 'animator.SetTrigger({{trigger}}); speed = {{speed}};',
+            "required_static_strings": {"PTR_DAT_00001000": "trigger"},
+            "required_static_floats": {"DAT_00002000": "speed"},
+        }
+        ghidra_row = {
+            "static_string_references": [
+                {"symbol": "PTR_DAT_00001000", "status": "resolved", "string": "Punch"}
+            ],
+            "static_float_references": [
+                {"symbol": "DAT_00002000", "status": "resolved", "value": 0.75}
+            ],
+        }
+        body, failures = resolve_manual_body_template(spec, ghidra_row)
+        self.assertEqual(failures, [])
+        self.assertEqual(body, 'animator.SetTrigger("Punch"); speed = 0.75f;')
+
+    def test_manual_body_template_blocks_unresolved_native_constants(self):
+        spec = {
+            "body_template": 'animator.SetTrigger({{trigger}});',
+            "required_static_strings": {"PTR_DAT_00001000": "trigger"},
+        }
+        body, failures = resolve_manual_body_template(spec, {})
+        self.assertEqual(body, 'animator.SetTrigger({{trigger}});')
+        self.assertEqual(len(failures), 1)
+
     def test_dump_class_body_recognizes_sealed_feedback_singleton(self):
         dump = """public sealed class Feedback : MonoBehaviour
 {
