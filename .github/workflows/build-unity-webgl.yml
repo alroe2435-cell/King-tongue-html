@@ -9,7 +9,7 @@ on:
       - ".github/workflows/original-unity-forensics.yml"
       - "tools/check_webgl_readiness.py"
   workflow_run:
-    workflows: ["King Tongue - original Unity and IL2CPP forensics"]
+    workflows: ["King Tongue - original Unity and IL2CPP forensics", "King Tongue - retest original Player restoration"]
     types: [completed]
     branches: [main]
 
@@ -28,20 +28,29 @@ jobs:
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          RUN_ID="$(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ "${EVENT_WORKFLOW_NAME:-}" = "King Tongue - retest original Player restoration" ]; then
+            RUN_ID="$EVENT_RUN_ID"
+            ARTIFACT_NAME="king-tongue-player-restoration-retest"
+          else
+            RUN_ID="$(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+            ARTIFACT_NAME="king-tongue-original-unity-il2cpp-forensics"
+          fi
           if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
-            echo "No successful original-game forensics run is available."
+            echo "No successful original-game reconstruction artifact is available."
             exit 1
           fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "Using successful original-game reconstruction run: $RUN_ID"
+          echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
+          echo "Using reconstruction artifact $ARTIFACT_NAME from run $RUN_ID"
 
       - name: Download reconstructed Unity project from forensics
         uses: actions/download-artifact@v4
         with:
-          name: king-tongue-original-unity-il2cpp-forensics
+          name: ${{ steps.source.outputs.artifact_name }}
           run-id: ${{ steps.source.outputs.run_id }}
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
