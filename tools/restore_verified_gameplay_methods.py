@@ -331,6 +331,147 @@ MANUAL_NATIVE_RESTORATIONS = {
             "public const Sounds ktHitWall = 48;",
         ],
     },
+    ("Player", "StopHook", ""): {
+        "body_template": """
+        GameObject gameObject = shoot.gameObject;
+        if (gameObject.activeSelf)
+        {
+            shoot.Stop();
+            animator.SetBool({{hookedBool}}, false);
+        }
+    """,
+        "required_static_strings": {"PTR_DAT_024786b8": "hookedBool"},
+        "source_fragments": [
+            "shoot__BackingField.gameObject",
+            "gameObject.activeSelf",
+            "shoot__BackingField.Stop();",
+            "animator.SetBool((string)obj, value: false);",
+            "Unmanaged memory load: [23786B8]",
+        ],
+        "native_fragments": [
+            "PTR_DAT_024786b8",
+            "param_1 + 0x20",
+            "param_1 + 0x78",
+            "FUN_009f6ed4",
+            "FUN_019b423c",
+        ],
+        "field_offsets": {
+            "Player": {
+                "<shoot>k__BackingField": "0x20",
+                "animator": "0x78",
+            },
+        },
+    },
+    ("Player", "Punch", "float angle"): {
+        "body_template": """
+        if (allowLastPunch)
+        {
+            punchAngle = (Mathf.Cos(angle * {{deg2rad}}) <= 0f) ? 180f : 0f;
+            GameState gameState = GameState.instance;
+            if (gameState.LastOne())
+            {
+                IEnumerator routine = LastPunch(LastType.Punch);
+                Coroutine coroutine = StartCoroutine(routine);
+            }
+            else
+            {
+                animator.SetTrigger({{punchTrigger}});
+            }
+        }
+    """,
+        "required_static_strings": {"PTR_DAT_0245b910": "punchTrigger"},
+        "required_static_floats": {"DAT_01bc5690": "deg2rad"},
+        "source_fragments": [
+            "if (allowLastPunch)",
+            "float num = angle;",
+            "punchAngle = num3;",
+            "GameState gameState = GameState.instance;",
+            "if (gameState.LastOne())",
+            "LastPunch(LastType.Punch)",
+            "animator.SetTrigger((string)trigger);",
+            "Method not found @5A8CD0",
+            "Unmanaged memory load: [235B910]",
+        ],
+        "native_fragments": [
+            "PTR_DAT_0245b910",
+            "param_2 + 0xb8",
+            "param_2 + 0xac",
+            "cosf(param_1 * DAT_01bc5690)",
+            "FUN_019b42e4",
+        ],
+        "field_offsets": {
+            "Player": {
+                "allowLastPunch": "0xB8",
+                "punchAngle": "0xAC",
+                "animator": "0x78",
+            },
+        },
+    },
+    ("Player", "StartHook", "Vector2 point"): {
+        "body_template": """
+        Feedback.instance.Trigger(point);
+        shoot.Grap(point);
+        animator.SetTrigger({{hookTrigger}});
+        punching = false;
+        Transform transform = base.transform;
+        FMODUtils.Play(Sounds.ktTongue, update3DAttributes: true, transform);
+    """,
+        "required_static_strings": {"PTR_DAT_0248b650": "hookTrigger"},
+        "source_fragments": [
+            "((Feedback)obj3).Trigger(point);",
+            "shoot__BackingField.Grap(point);",
+            "animator.SetTrigger((string)trigger);",
+            "punching__BackingField = false;",
+            "FMODUtils.Play(Sounds.ktTongue, update3DAttributes: true, transform)",
+            "Unmanaged memory load: [236FB18]",
+            "Unmanaged memory load: [238B650]",
+        ],
+        "native_fragments": [
+            "PTR_DAT_0248b650",
+            "PTR_DAT_0246fb18",
+            "param_3 + 0x20",
+            "param_3 + 0x78",
+            "param_3 + 0x30",
+            "FUN_009d6bbc",
+            "FUN_00a03774",
+            "FUN_019b42e4",
+            "FUN_009c9b24",
+        ],
+        "field_offsets": {
+            "Player": {
+                "<shoot>k__BackingField": "0x20",
+                "animator": "0x78",
+                "<punching>k__BackingField": "0x30",
+            },
+            "Feedback": {
+                "<instance>k__BackingField": "0x0",
+            },
+        },
+    },
+    ("Camera2D", "SetAspectRatio", ""): {
+        "body_template": """
+        float aspect = cam.aspect;
+        aspectRatio = aspect / {{aspectRatioConstant}};
+    """,
+        "required_static_floats": {"DAT_01bc9e44": "aspectRatioConstant"},
+        "source_fragments": [
+            "float aspect = cam__BackingField.aspect;",
+            "Unmanaged memory load: [1AC9E44]",
+            "aspectRatio = num2;",
+        ],
+        "native_fragments": [
+            "param_1 + 0x48",
+            "param_1 + 0x80",
+            "DAT_01bc9e44",
+            "FUN_019d05fc",
+        ],
+        "field_offsets": {
+            "Camera2D": {
+                "<cam>k__BackingField": "0x48",
+                "aspectRatio": "0x80",
+            },
+        },
+    },
 }
 
 
@@ -383,7 +524,7 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
     if any(fragment not in native_text for fragment in spec["native_fragments"]):
         failures.append("Ghidra native field offsets or Unity call sites do not match the reviewed method.")
     dump = DUMP_PATH.read_text(encoding="utf-8", errors="replace") if DUMP_PATH.is_file() else ""
-    bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour", "Player": "MonoBehaviour"}
+    bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour", "Player": "MonoBehaviour", "Camera2D": "MonoBehaviour", "Feedback": "MonoBehaviour"}
     for fragment in spec.get("dump_fragments", []):
         if fragment not in dump:
             failures.append(f"IL2CPP constant evidence missing: {fragment}.")
