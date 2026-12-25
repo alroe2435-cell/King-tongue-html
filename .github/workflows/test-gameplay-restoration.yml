@@ -9,6 +9,7 @@ on:
       - "tools/audit_player_runtime.py"
       - "tools/audit_cross_system_gameplay.py"
       - "tools/retest_player_restoration.py"
+      - "tools/disassemble_gameplay_methods.py"
       - "tests/test_cross_system_gameplay_audit.py"
       - "tests/test_disassemble_gameplay_methods.py"
       - "tests/test_dynamic_gameplay_restore.py"
@@ -35,6 +36,7 @@ jobs:
             tools/audit_player_runtime.py \
             tools/audit_cross_system_gameplay.py \
             tools/retest_player_restoration.py \
+            tools/disassemble_gameplay_methods.py \
             tests/test_dynamic_gameplay_restore.py \
             tests/test_cross_system_gameplay_audit.py \
             tests/test_disassemble_gameplay_methods.py
