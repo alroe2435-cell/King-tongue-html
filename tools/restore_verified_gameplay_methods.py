@@ -366,6 +366,14 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
     return failures
 
 
+ALLOWED_CLASSES = {
+    "KingTongueMain", "GameState", "Player", "Shoot",
+    "Level", "Mob", "Camera2D", "Banana", "Feedback",
+    "WalkingMob", "FlyingMob", "TargetingMob", "MobPortal",
+    "Portal", "Bumper", "InfiniteSpike",
+}
+
+
 def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str, str, str]]:
     """Add only uniquely mapped, clean methods from the audited original core classes."""
     explicit = {(cls, name, params.strip()) for cls, name, params in METHODS}
@@ -374,12 +382,6 @@ def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str,
     manual_review_required = {
         ("GameState", "OnQuit"),  # invokes KPI.LevelQuit analytics/native integrations
     }
-    allowed_classes = {
-        "KingTongueMain", "GameState", "Player", "Shoot",
-        "Level", "Mob", "Camera2D", "Banana", "Feedback",
-        "WalkingMob", "FlyingMob", "TargetingMob", "MobPortal",
-        "Portal", "Bumper", "InfiniteSpike",
-    }
     native_rows = native.get("methods", [])
     candidates = []
     seen = set()
@@ -387,7 +389,7 @@ def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str,
         cls = row.get("class")
         name = row.get("name")
         params = row.get("parameters")
-        if cls not in allowed_classes or not name or params is None:
+        if cls not in ALLOWED_CLASSES or not name or params is None:
             continue
         if (cls, name, str(params).strip()) in explicit or (cls, name) in manual_review_required:
             continue
