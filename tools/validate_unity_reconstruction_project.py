@@ -23,9 +23,10 @@ def inspect(path):
             "guid_references":GUID_REF.findall(text)}
 
 def main():
-    prefabs=sorted((PROJECT/"Assets/RecoveredPrefabs").glob("*.prefab"))
-    scenes=sorted((PROJECT/"Assets/Scenes").glob("*.unity"))
-    sprite_meta=list((PROJECT/"Assets/OriginalArt/Sprites").glob("*.png.meta"))
+    assets=PROJECT/"Assets"
+    prefabs=sorted(assets.rglob("*.prefab"))
+    scenes=sorted(assets.rglob("*.unity"))
+    sprite_meta=list(assets.rglob("*.png.meta"))
     known_guids=set()
     for meta in list(PROJECT.rglob("*.meta")):
         match=re.search(r"^guid:\s*([0-9a-f]{32})",meta.read_text(errors="replace"),re.M)
@@ -44,6 +45,9 @@ def main():
     build_file=PROJECT/"ProjectSettings/EditorBuildSettings.asset"
     if not version_file.is_file(): errors.append("ProjectSettings/ProjectVersion.txt is missing")
     if not build_file.is_file(): errors.append("ProjectSettings/EditorBuildSettings.asset is missing")
+    for required_scene in ("Levels/Main.unity", "Levels/LevelSelect.unity", "Levels/Credits.unity", "Levels/level0.unity"):
+        if not (PROJECT/"Assets"/required_scene).is_file():
+            errors.append(f"Original required scene is missing: Assets/{required_scene}")
     build_paths=re.findall(r"^\s+path:\s*(.+)$",build_file.read_text(errors="replace"),re.M) if build_file.exists() else []
     for rel in build_paths:
         if not (PROJECT/rel).is_file(): errors.append(f"Build Settings scene is missing: {rel}")
