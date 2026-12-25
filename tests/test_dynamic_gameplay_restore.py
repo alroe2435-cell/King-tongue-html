@@ -156,6 +156,13 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         self.assertEqual(spec["field_offsets"]["Player"]["<r2D>k__BackingField"], "0xE8")
         self.assertIn("FUN_01a1c904", spec["native_fragments"])
 
+    def test_player_start_punch_has_native_rotation_and_field_evidence(self):
+        self.assertIn(("Player", "StartPunch", ""), METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[("Player", "StartPunch", "")]
+        self.assertEqual(spec["field_offsets"]["Player"]["<punching>k__BackingField"], "0x30")
+        self.assertEqual(spec["field_offsets"]["Player"]["currentRotation"], "0x9C")
+        self.assertEqual(spec["field_offsets"]["Player"]["punchAngle"], "0xAC")
+        self.assertIn("Player_private_void_UpdateRotation_8F10A8(param_1)", spec["native_fragments"])
     def test_shoot_first_point_has_verified_source_and_field_evidence(self):
         self.assertIn(("Shoot", "FirstPoint", ""), METHODS)
         spec = MANUAL_NATIVE_RESTORATIONS[("Shoot", "FirstPoint", "")]
