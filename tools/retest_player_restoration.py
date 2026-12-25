@@ -35,6 +35,18 @@ def write_native_review_packet():
     source_dir = ROOT / "decompiled-gameplay"
     audit = json.loads(audit_path.read_text(encoding="utf-8"))
     native = json.loads(native_path.read_text(encoding="utf-8"))
+    api_path = ROOT / "il2cpp-game-api.json"
+    api = json.loads(api_path.read_text(encoding="utf-8"))
+    api_by_rva = {}
+    for type_row in api.get("types", []):
+        for method_row in type_row.get("methods", []):
+            raw_rva = str(method_row.get("rva") or "")
+            if raw_rva:
+                api_by_rva.setdefault(raw_rva.lower().replace("0x", "").lstrip("0"), []).append({
+                    "class": str(type_row.get("name", "")).split(".")[-1],
+                    "signature": method_row.get("signature", ""),
+                    "rva": raw_rva,
+                })
     disassembly_path = ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json"
     disassembly = json.loads(disassembly_path.read_text(encoding="utf-8")) if disassembly_path.is_file() else {}
     review_targets = {
@@ -49,9 +61,10 @@ def write_native_review_packet():
     rows = []
     for row in audit.get("methods", []):
         class_name, method_name = row.get("class"), row.get("name")
-        if method_name not in review_targets.get(class_name, set()):
-            continue
         rvas = sorted(set(str(value) for value in row.get("api_rvas", []) if value))
+        normalized_own_rvas = {value.lower().replace("0x", "").lstrip("0") for value in rvas}
+        if method_name not in review_targets.get(class_name, set()) and not normalized_own_rvas.intersection({"8f2384", "90d6d8"}):
+            continue
         if len(rvas) != 1:
             continue
         matches = [item for item in native.get("methods", [])
@@ -74,15 +87,24 @@ def write_native_review_packet():
         ghidra_path = ROOT / "ghidra-gameplay" / str(matches[0].get("output", ""))
         if not ghidra_path.is_file():
             continue
+        source_body = source_text[opening + 1:closing].strip()
+        unresolved_call_targets = []
+        for target_rva in re.findall(r"Method not found @([0-9A-Fa-f]+)", source_body):
+            normalized = target_rva.lower().lstrip("0")
+            unresolved_call_targets.append({
+                "rva": "0x" + target_rva.upper(),
+                "api_matches": api_by_rva.get(normalized, []),
+            })
         rows.append({
             "class": class_name, "method": method_name,
             "parameters": row.get("parameters", ""), "rva": rvas[0],
             "source_audit": row.get("triage"),
+            "unresolved_call_targets": unresolved_call_targets,
             "instruction_count": matches[0].get("expected_instruction_count"),
             "static_string_references": matches[0].get("static_string_references", []),
             "static_float_references": matches[0].get("static_float_references", []),
             "native_disassembly": disassembly_matches[0].get("disassembly", "") if len(disassembly_matches) == 1 else "",
-            "source_body": source_text[opening + 1:closing].strip(),
+            "source_body": source_body,
             "native_pseudocode": ghidra_path.read_text(encoding="utf-8", errors="replace").strip(),
         })
     rows.sort(key=lambda item: (item["class"], item["method"], item["parameters"]))
@@ -96,6 +118,9 @@ def write_native_review_packet():
         lines += [f"## {item['class']}.{item['method']}({item['parameters']})",
                   f"- RVA: {item['rva']}", f"- Source audit: {item['source_audit']}",
                   f"- Native instructions: {item['instruction_count']}",
+                  "### Unresolved call-target API mapping",
+                  *["    {} -> {}".format(call.get("rva"), call.get("api_matches"))
+                    for call in item["unresolved_call_targets"]],
                   "### Resolved original IL2CPP strings",
                   *["    {} = {}".format(row.get("symbol"), row.get("string"))
                     for row in item["static_string_references"] if row.get("status") == "resolved"],
@@ -112,6 +137,9 @@ def write_native_review_packet():
         print("REVIEW {}.{}({}) RVA={} source={} instructions={}".format(
             item["class"], item["method"], item["parameters"], item["rva"],
             item["source_audit"], item["instruction_count"]))
+        for call in item["unresolved_call_targets"]:
+            print("UNRESOLVED CALL MAP {}.{} {} -> {}".format(
+                item["class"], item["method"], call.get("rva"), call.get("api_matches")))
         for string_row in item["static_string_references"]:
             if string_row.get("status") == "resolved":
                 print("RESOLVED STRING {}.{} {} = {}".format(
