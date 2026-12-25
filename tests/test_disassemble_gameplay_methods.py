@@ -31,9 +31,9 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
 
     def test_reports_call_target_when_api_has_no_matching_method(self):
         selected, missing = select_methods({"types": []})
-        self.assertEqual(len(selected), 2)
+        self.assertEqual(len(selected), 4)
         self.assertTrue(all(row["class"] == "UnresolvedCallTarget" for row in selected))
-        self.assertEqual(missing, [])
+        self.assertEqual(missing, [0x8D6BBC, 0x8F2384, 0x903774, 0x90D6D8])
 
 
 if __name__ == "__main__":
