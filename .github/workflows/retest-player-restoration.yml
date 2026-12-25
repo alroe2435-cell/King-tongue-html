@@ -59,9 +59,14 @@ jobs:
           META_DIR="Assets/RecoveredMetadata"
           test -d "$PROJECT/$SCRIPT_DIR"
           test -d "$PROJECT/$META_DIR"
-          cp diagnostics/assetripper-export/ExportedProject/$SCRIPT_DIR/Player.cs "$PROJECT/$SCRIPT_DIR/Player.cs"
-          cp diagnostics/assetripper-export/ExportedProject/$SCRIPT_DIR/Shoot.cs "$PROJECT/$SCRIPT_DIR/Shoot.cs"
-          cp diagnostics/assetripper-export/ExportedProject/$SCRIPT_DIR/GameState.cs "$PROJECT/$SCRIPT_DIR/GameState.cs"
+          for SCRIPT in Player Shoot GameState Level Mob Camera2D Banana; do
+            SOURCE="diagnostics/assetripper-export/ExportedProject/$SCRIPT_DIR/$SCRIPT.cs"
+            TARGET="$PROJECT/$SCRIPT_DIR/$SCRIPT.cs"
+            test -s "$SOURCE"
+            cp "$SOURCE" "$TARGET"
+            cmp -s "$SOURCE" "$TARGET"
+            echo "SYNCED original restored script: $SCRIPT.cs"
+          done
           cp diagnostics/verified-gameplay-restoration.json "$PROJECT/$META_DIR/VerifiedGameplayMethodRestoration.json"
           python tools/check_webgl_readiness.py
           cat diagnostics/verified-gameplay-restoration.md
