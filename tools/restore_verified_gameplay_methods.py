@@ -267,6 +267,11 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
 def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str, str, str]]:
     """Add only uniquely mapped, clean methods from the audited original core classes."""
     explicit = {(cls, name) for cls, name, _ in METHODS}
+    # These methods are marker-free but have side effects that need dedicated
+    # semantic review before their bodies can be promoted into the Unity project.
+    manual_review_required = {
+        ("GameState", "OnQuit"),  # invokes KPI.LevelQuit analytics/native integrations
+    }
     allowed_classes = {
         "KingTongueMain", "GameState", "Player", "Shoot",
         "Level", "Mob", "Camera2D", "Banana",
@@ -280,7 +285,9 @@ def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str,
         params = row.get("parameters")
         if cls not in allowed_classes or not name or params is None:
             continue
-        if (cls, name) in explicit or row.get("triage") != "no_decompiler_markers":
+        if (cls, name) in explicit or (cls, name) in manual_review_required:
+            continue
+        if row.get("triage") != "no_decompiler_markers":
             continue
         rvas = sorted(set(str(x) for x in row.get("api_rvas", []) if x))
         if len(rvas) != 1:
