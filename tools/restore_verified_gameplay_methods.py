@@ -466,11 +466,13 @@ def main() -> None:
         tm, to, tc = target_method
         source_body = source_text[so + 1:sc]
         target_body = target_text[to + 1:tc]
-        if any(marker in source_body for marker in UNSAFE_MARKERS):
+        if any(marker in source_body for marker in UNSAFE_MARKERS) and manual_spec is None:
             errors.append(f"{class_name}.{method_name}: decompiled body contains unresolved markers.")
             results.append({"class": class_name, "method": method_name, "status": "blocked_body_markers"})
             continue
 
+        # A manual native-reviewed exception may contain broken decompiler output,
+        # but only its authored replacement body is copied after all evidence gates pass.
         replacement_body = source_body
         restoration_basis = "marker_free_recovered_csharp"
         if manual_spec is not None:
