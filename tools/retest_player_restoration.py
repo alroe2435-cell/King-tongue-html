@@ -53,6 +53,14 @@ def write_native_review_packet():
         if short_name in {"Feedback", "MobPortal", "Portal", "Bumper", "InfiniteSpike"}:
             print("API TYPE FIELDS {}: {}".format(
                 short_name, " | ".join(type_row.get("fields", []))))
+    animator_inventory_path = ROOT / "unity-monobehaviour-inventory.json"
+    if animator_inventory_path.is_file():
+        animator_inventory = json.loads(animator_inventory_path.read_text(encoding="utf-8"))
+        for controller in animator_inventory.get("animator_controllers", []):
+            parameters = controller.get("parameters", [])
+            if parameters:
+                print("ANIMATOR CONTROLLER {} path_id={} PARAMETERS {}".format(
+                    controller.get("name"), controller.get("path_id"), parameters))
     disassembly_path = ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json"
     disassembly = json.loads(disassembly_path.read_text(encoding="utf-8")) if disassembly_path.is_file() else {}
     full_review_classes = FULL_AUDIT_CLASSES
