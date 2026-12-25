@@ -144,6 +144,15 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         self.assertEqual(spec["field_offsets"]["Player"]["<r2D>k__BackingField"], "0xE8")
         self.assertIn("FUN_01a1c904", spec["native_fragments"])
 
+    def test_shoot_first_point_has_verified_source_and_field_evidence(self):
+        self.assertIn(("Shoot", "FirstPoint", ""), METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[("Shoot", "FirstPoint")]
+        self.assertEqual(spec["field_offsets"]["Shoot"]["source"], "0x30")
+        self.assertEqual(spec["field_offsets"]["Shoot"]["middlePoints"], "0x58")
+        self.assertIn("FUN_00be32ac", spec["native_fragments"])
+        self.assertIn("FUN_019db8c8", spec["native_fragments"])
+        self.assertNotIn("new NullReferenceException()", spec["source_fragments"])
+
     def test_manual_candidate_requires_source_and_native_fragments(self):
         spec = {
             "source_fragments": ["Vector2 velocity", "maxSpeed"],
