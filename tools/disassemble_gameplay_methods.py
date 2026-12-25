@@ -49,6 +49,11 @@ TARGETS = {
 }
 MAX_FUNCTION_BYTES = 0x4000
 EXTRA_RVAS = {0x8D6BBC, 0x8F2384, 0x903774, 0x90D6D8}  # exact call targets recovered from Player/Shoot native bodies
+FULL_AUDIT_CLASSES = {
+    "Player", "Shoot", "GameState", "Level", "Mob", "Camera2D", "Banana",
+    "KingTongueMain", "Feedback", "WalkingMob", "FlyingMob", "TargetingMob",
+    "MobPortal", "Portal", "Bumper", "InfiniteSpike",
+}
 
 
 def method_rvas(api):
@@ -83,7 +88,9 @@ def select_methods(api):
             except (TypeError, ValueError):
                 continue
             reasons = []
-            if class_name in TARGETS and any(term in signature for term in TARGETS[class_name]):
+            if class_name in FULL_AUDIT_CLASSES:
+                reasons.append("full_core_system_audit")
+            elif class_name in TARGETS and any(term in signature for term in TARGETS[class_name]):
                 reasons.append("core_gameplay_target")
             if rva in EXTRA_RVAS:
                 reasons.append("unresolved_call_target")
