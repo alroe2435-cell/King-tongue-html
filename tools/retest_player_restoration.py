@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Reapply current evidence-gated restorations to the latest successful forensic artifact."""
 from pathlib import Path
+import json
 
 from restore_verified_gameplay_methods import find_method, main as restore_main
 
