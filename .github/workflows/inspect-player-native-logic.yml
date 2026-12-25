@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/inspect-player-native-logic.yml"
+      - "tools/extract_player_method_evidence.py"
 
 permissions:
   actions: read
@@ -39,17 +40,29 @@ jobs:
           repository: ${{ github.repository }}
           path: diagnostics
 
+      - name: Extract recovered Player C# method bodies
+        run: |
+          set -euo pipefail
+          python3 tools/extract_player_method_evidence.py
+          test -s diagnostics/player-runtime-audit/player-csharp-method-evidence.md
+
       - name: Publish evidence for core Player methods
         run: |
           set -euo pipefail
           REPORT="diagnostics/player-runtime-audit/player-runtime-audit.md"
           PSEUDOCODE="diagnostics/player-runtime-audit/player-movement-native-pseudocode.txt"
+          CSHARP="diagnostics/player-runtime-audit/player-csharp-method-evidence.md"
           test -s "$REPORT"
           test -s "$PSEUDOCODE"
+          test -s "$CSHARP"
           {
             echo "# Original King Tongue Player native analysis"
             echo
             cat "$REPORT"
+            echo
+            echo "## Recovered C# method bodies"
+            echo
+            cat "$CSHARP"
             echo
             echo "## Decompiled native ARM64 evidence"
             echo
@@ -57,5 +70,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "===== PLAYER RUNTIME AUDIT ====="
           cat "$REPORT"
+          echo "===== RECOVERED PLAYER C# METHODS ====="
+          cat "$CSHARP"
           echo "===== ORIGINAL PLAYER NATIVE PSEUDOCODE ====="
           cat "$PSEUDOCODE"
