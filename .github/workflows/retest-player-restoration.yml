@@ -83,7 +83,7 @@ jobs:
           META_DIR="Assets/RecoveredMetadata"
           test -d "$PROJECT/$SCRIPT_DIR"
           test -d "$PROJECT/$META_DIR"
-          for SCRIPT in Player Shoot GameState Level Mob Camera2D Banana; do
+          for SCRIPT in Player Shoot GameState Level Mob Camera2D Banana KingTongueMain Feedback WalkingMob FlyingMob TargetingMob MobPortal Portal Bumper InfiniteSpike; do
             SOURCE="diagnostics/assetripper-export/ExportedProject/$SCRIPT_DIR/$SCRIPT.cs"
             TARGET="$PROJECT/$SCRIPT_DIR/$SCRIPT.cs"
             test -s "$SOURCE"
