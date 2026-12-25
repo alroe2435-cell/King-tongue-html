@@ -107,6 +107,28 @@ def write_native_review_packet():
             "source_body": source_body,
             "native_pseudocode": ghidra_path.read_text(encoding="utf-8", errors="replace").strip(),
         })
+    for native_row in native.get("methods", []):
+        if native_row.get("class") != "UnresolvedCallTarget":
+            continue
+        target_rva = str(native_row.get("rva", ""))
+        target_name = "CallTarget_" + target_rva.replace("0x", "").upper()
+        ghidra_path = ROOT / "ghidra-gameplay" / str(native_row.get("output", ""))
+        if not ghidra_path.is_file():
+            continue
+        disassembly_matches = [item for item in disassembly.get("methods", [])
+                               if item.get("class") == "UnresolvedCallTarget"
+                               and str(item.get("rva")) == target_rva]
+        rows.append({
+            "class": "UnresolvedCallTarget", "method": target_name, "parameters": "",
+            "rva": target_rva, "source_audit": "synthetic_native_target",
+            "instruction_count": native_row.get("expected_instruction_count"),
+            "static_string_references": native_row.get("static_string_references", []),
+            "static_float_references": native_row.get("static_float_references", []),
+            "native_disassembly": disassembly_matches[0].get("disassembly", "") if len(disassembly_matches) == 1 else "",
+            "source_body": "",
+            "native_pseudocode": ghidra_path.read_text(encoding="utf-8", errors="replace").strip(),
+            "unresolved_call_targets": [],
+        })
     rows.sort(key=lambda item: (item["class"], item["method"], item["parameters"]))
     out = ROOT / "native-review-packet"
     out.mkdir(parents=True, exist_ok=True)
@@ -148,6 +170,11 @@ def write_native_review_packet():
             if float_row.get("status") == "resolved":
                 print("RESOLVED FLOAT {}.{} {} = {}".format(
                     item["class"], item["method"], float_row.get("symbol"), float_row.get("value")))
+    for item in rows:
+        if item["class"] == "UnresolvedCallTarget":
+            print("===== SYNTHETIC NATIVE CALL TARGET {} =====".format(item["rva"]))
+            print(item["native_pseudocode"][:7000])
+            print(item["native_disassembly"][:9000])
     for item in rows:
         if item["class"] == "Player" and item["method"] in {"Update", "Awake", "UpdateRotation", "Punch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"}:
             print(f"===== REVIEW CANDIDATE {item['class']}.{item['method']} ({item['rva']}) C# =====")
