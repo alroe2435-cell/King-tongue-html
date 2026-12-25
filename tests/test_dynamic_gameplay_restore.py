@@ -269,5 +269,63 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         ))
 
 
+
+class NativeConstantSafetyTests(unittest.TestCase):
+    def test_rejects_empty_and_whitespace_only_native_animator_strings(self):
+        spec = {
+            "body_template": "animator.SetTrigger({{trigger}});",
+            "required_static_strings": {"PTR_DAT_00001000": "trigger"},
+        }
+        for value in ("", "   "):
+            with self.subTest(value=value):
+                body, failures = resolve_manual_body_template(spec, {
+                    "static_string_references": [{
+                        "symbol": "PTR_DAT_00001000", "status": "resolved", "string": value,
+                    }],
+                })
+                self.assertEqual(len(failures), 1)
+                self.assertIn("{{trigger}}", body)
+
+    def test_rejects_native_animator_strings_with_embedded_nul(self):
+        spec = {
+            "body_template": "animator.SetTrigger({{trigger}});",
+            "required_static_strings": {"PTR_DAT_00001000": "trigger"},
+        }
+        body, failures = resolve_manual_body_template(spec, {
+            "static_string_references": [{
+                "symbol": "PTR_DAT_00001000", "status": "resolved", "string": "Punch\\x00Garbage",
+            }],
+        })
+        self.assertEqual(len(failures), 1)
+        self.assertIn("{{trigger}}", body)
+
+    def test_rejects_non_finite_native_float_constants(self):
+        spec = {
+            "body_template": "speed = {{speed}};",
+            "required_static_floats": {"DAT_00002000": "speed"},
+        }
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                body, failures = resolve_manual_body_template(spec, {
+                    "static_float_references": [{
+                        "symbol": "DAT_00002000", "status": "resolved", "value": value,
+                    }],
+                })
+                self.assertEqual(len(failures), 1)
+                self.assertIn("{{speed}}", body)
+
+    def test_rejects_boolean_as_native_float_constant(self):
+        spec = {
+            "body_template": "speed = {{speed}};",
+            "required_static_floats": {"DAT_00002000": "speed"},
+        }
+        body, failures = resolve_manual_body_template(spec, {
+            "static_float_references": [{
+                "symbol": "DAT_00002000", "status": "resolved", "value": True,
+            }],
+        })
+        self.assertEqual(len(failures), 1)
+        self.assertIn("{{speed}}", body)
+
 if __name__ == "__main__":
     unittest.main()
