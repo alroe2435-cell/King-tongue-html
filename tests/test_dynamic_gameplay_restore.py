@@ -2,6 +2,7 @@ import unittest
 
 from tools.restore_verified_gameplay_methods import METHODS, evidence_gated_candidates
 from tools.audit_decompiled_gameplay import build_api_method_index, method_parameters, normalize_parameters
+from tools.audit_player_runtime import exact_audit_row
 
 
 class ExactSignatureMappingTests(unittest.TestCase):
@@ -28,6 +29,23 @@ class ExactSignatureMappingTests(unittest.TestCase):
         indexed = build_api_method_index(api)
         self.assertEqual(indexed[("Player", "Move", "float deltaTime")], ["0x1000"])
         self.assertEqual(indexed[("Player", "Move", "Vector2 direction")], ["0x2000"])
+
+
+class PlayerAuditSignatureTests(unittest.TestCase):
+    def test_exact_signature_selects_correct_overload(self):
+        rows = [
+            {"class": "Player", "name": "Move", "parameters": "float deltaTime", "triage": "no_decompiler_markers"},
+            {"class": "Player", "name": "Move", "parameters": "Vector2 direction", "triage": "requires_native_review"},
+        ]
+        result = exact_audit_row(rows, "Player", "public void Move(Vector2 direction)")
+        self.assertEqual(result["triage"], "requires_native_review")
+
+    def test_ambiguous_exact_rows_are_not_certified(self):
+        rows = [
+            {"class": "Player", "name": "Move", "parameters": "float deltaTime", "triage": "no_decompiler_markers"},
+            {"class": "Player", "name": "Move", "parameters": "float deltaTime", "triage": "requires_native_review"},
+        ]
+        self.assertEqual(exact_audit_row(rows, "Player", "public void Move(float deltaTime)"), {})
 
 
 class EvidenceGatedCandidateTests(unittest.TestCase):
