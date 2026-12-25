@@ -23,7 +23,7 @@ permissions:
 
 concurrency:
   group: king-tongue-restoration-retest-v2
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   retest:
