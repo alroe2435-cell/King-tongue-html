@@ -41,9 +41,10 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
             ]},
         ]}
         selected, _ = select_methods(api)
-        self.assertEqual(len(selected), 1)
-        self.assertEqual(selected[0]["class"], "Shoot")
-        self.assertIn("full_core_system_audit", selected[0]["selection_reasons"])
+        core_rows = [row for row in selected if row["class"] == "Shoot"]
+        self.assertEqual(len(core_rows), 1)
+        self.assertIn("full_core_system_audit", core_rows[0]["selection_reasons"])
+        self.assertNotIn("UnrelatedMenu", [row["class"] for row in selected])
 
     def test_reports_call_target_when_api_has_no_matching_method(self):
         selected, missing = select_methods({"types": []})
