@@ -28,6 +28,26 @@ def required_scene_errors(assets, require_original_scenes):
             for rel in required if not (assets/rel).is_file()]
 
 
+def case_insensitive_path_collisions(root):
+    """Find paths that collide on case-insensitive filesystems."""
+    groups = {}
+    for path in root.rglob("*"):
+        if path.is_file():
+            key = path.relative_to(root).as_posix().casefold()
+            groups.setdefault(key, []).append(path.relative_to(root).as_posix())
+    return [sorted(paths) for paths in groups.values() if len(paths) > 1]
+
+
+def duplicate_meta_guids(root):
+    """Unity asset GUIDs must be unique across the project."""
+    groups = {}
+    for meta in root.rglob("*.meta"):
+        match = re.search(r"^guid:\\s*([0-9a-f]{32})", meta.read_text(errors="replace"), re.M)
+        if match:
+            groups.setdefault(match.group(1), []).append(str(meta.relative_to(root)))
+    return {guid: sorted(paths) for guid, paths in groups.items() if len(paths) > 1}
+
+
 def inspect(path):
     text=path.read_text(encoding="utf-8",errors="replace")
     ids=[int(x) for x in DOC.findall(text)]
@@ -51,8 +71,14 @@ def main(argv=None):
     for meta in list(PROJECT.rglob("*.meta")):
         match=re.search(r"^guid:\s*([0-9a-f]{32})",meta.read_text(errors="replace"),re.M)
         if match: known_guids.add(match.group(1))
+    path_collisions=case_insensitive_path_collisions(assets)
+    duplicate_guids=duplicate_meta_guids(PROJECT)
     reports=[inspect(p) for p in prefabs+scenes]
     errors=[]
+    for paths in path_collisions:
+        errors.append(f"Case-insensitive asset path collision: {paths}")
+    for guid, paths in duplicate_guids.items():
+        errors.append(f"Duplicate Unity asset GUID {guid}: {paths}")
     for row in reports:
         if row["duplicate_document_ids"]:
             errors.append(f"{row['path']}: duplicate YAML document IDs")
@@ -83,6 +109,10 @@ def main(argv=None):
         "prefab_count":len(prefabs),"scene_count":len(scenes),
         "sprite_meta_count":len(sprite_meta),"yaml_file_count":len(reports),
         "yaml_document_count":sum(x["document_count"] for x in reports),
+        "case_insensitive_path_collision_count":len(path_collisions),
+        "case_insensitive_path_collisions":path_collisions,
+        "duplicate_meta_guid_count":len(duplicate_guids),
+        "duplicate_meta_guids":duplicate_guids,
         "yaml_reference_errors":len(errors),"errors":errors,
         "scene_roots":scene_roots,
         "structurally_valid":not errors,
@@ -94,6 +124,8 @@ def main(argv=None):
         f"- Original sprite metadata files: **{len(sprite_meta)}**",
         f"- YAML files checked: **{len(reports)}**",
         f"- YAML documents: **{status['yaml_document_count']}**",
+        f"- Case-insensitive path collisions: **{len(path_collisions)}**",
+        f"- Duplicate Unity GUIDs: **{len(duplicate_guids)}**",
         f"- Reference errors: **{len(errors)}**",
         f"- Structurally valid: **{status['structurally_valid']}**",
         "- Playable: **No**",""]
