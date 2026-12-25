@@ -48,6 +48,11 @@ def write_native_review_packet():
                     "signature": method_row.get("signature", ""),
                     "rva": raw_rva,
                 })
+    for type_row in api.get("types", []):
+        short_name = str(type_row.get("name", "")).split(".")[-1]
+        if short_name in {"Feedback", "MobPortal", "Portal", "Bumper", "InfiniteSpike"}:
+            print("API TYPE FIELDS {}: {}".format(
+                short_name, " | ".join(type_row.get("fields", []))))
     disassembly_path = ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json"
     disassembly = json.loads(disassembly_path.read_text(encoding="utf-8")) if disassembly_path.is_file() else {}
     full_review_classes = FULL_AUDIT_CLASSES
