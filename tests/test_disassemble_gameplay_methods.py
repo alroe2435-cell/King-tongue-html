@@ -1,0 +1,33 @@
+import unittest
+
+from tools.disassemble_gameplay_methods import select_methods
+
+
+class UnresolvedNativeCallTargetTests(unittest.TestCase):
+    def test_exact_unresolved_call_rvas_are_selected_outside_normal_name_filters(self):
+        api = {"types": [
+            {"name": "Player", "methods": [
+                {"signature": "private void MysteryPower()", "rva": "0x8F2384"},
+                {"signature": "private void Other()", "rva": "0x8F2388"},
+            ]},
+            {"name": "Shoot", "methods": [
+                {"signature": "public Vector3 LastPoint()", "rva": "0x8FFFF0"},
+                {"signature": "private Vector3 HiddenHelper()", "rva": "0x90D6D8"},
+            ]},
+        ]}
+        selected, missing = select_methods(api)
+        selected_by_rva = {int(row["rva"], 16): row for row in selected}
+        self.assertIn(0x8F2384, selected_by_rva)
+        self.assertIn(0x90D6D8, selected_by_rva)
+        self.assertNotIn(0x8F2388, selected_by_rva)
+        self.assertEqual(missing, [])
+        self.assertIn("unresolved_call_target", selected_by_rva[0x8F2384]["selection_reasons"])
+
+    def test_reports_call_target_when_api_has_no_matching_method(self):
+        selected, missing = select_methods({"types": []})
+        self.assertEqual(selected, [])
+        self.assertEqual(missing, [0x8F2384, 0x90D6D8])
+
+
+if __name__ == "__main__":
+    unittest.main()
