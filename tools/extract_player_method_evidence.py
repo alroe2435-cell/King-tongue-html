@@ -27,7 +27,7 @@ def main():
         opening = match.end() - 1
         end = block_end(text, opening) if match.group("tail") == "{" else match.end()
         body = text[match.start():end]
-        line = text.count("\\n", 0, match.start()) + 1
+        line = text.count("\n", 0, match.start()) + 1
         signature = match.group("signature").strip()
         sections += [
             f"## Player.{name} (source line {line})", "",
@@ -38,7 +38,7 @@ def main():
     missing = sorted(CRITICAL - found)
     sections += ["## Methods not found", ""] + ([f"- {name}" for name in missing] if missing else ["- None"])
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text("\\n".join(sections) + "\\n", encoding="utf-8")
+    OUTPUT.write_text("\n".join(sections) + "\n", encoding="utf-8")
     print(OUTPUT.read_text(encoding="utf-8"))
 
 
