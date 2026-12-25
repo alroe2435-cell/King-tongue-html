@@ -1,6 +1,6 @@
 import unittest
 
-from tools.restore_verified_gameplay_methods import METHODS, evidence_gated_candidates
+from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, evidence_gated_candidates, verify_manual_native_candidate
 from tools.audit_decompiled_gameplay import build_api_method_index, method_parameters, normalize_parameters
 from tools.audit_player_runtime import exact_audit_row
 
@@ -136,6 +136,27 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
             {"methods": [native]},
         )
         self.assertEqual(result, [])
+
+    def test_player_fixed_update_has_native_reviewed_restoration_spec(self):
+        self.assertIn(("Player", "FixedUpdate", ""), METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[("Player", "FixedUpdate")]
+        self.assertEqual(spec["field_offsets"]["Player"]["maxSpeed"], "0x3C")
+        self.assertEqual(spec["field_offsets"]["Player"]["<r2D>k__BackingField"], "0xE8")
+        self.assertIn("FUN_01a1c904", spec["native_fragments"])
+
+    def test_manual_candidate_requires_source_and_native_fragments(self):
+        spec = {
+            "source_fragments": ["Vector2 velocity", "maxSpeed"],
+            "native_fragments": ["FUN_01a1c904"],
+            "field_offsets": {},
+        }
+        self.assertEqual(
+            verify_manual_native_candidate(spec, "Vector2 velocity; maxSpeed;", "FUN_01a1c904"),
+            [],
+        )
+        self.assertTrue(
+            verify_manual_native_candidate(spec, "Vector2 velocity;", "FUN_01a1c904")
+        )
 
 
 if __name__ == "__main__":
