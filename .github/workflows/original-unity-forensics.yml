@@ -17,6 +17,7 @@ on:
       - "tools/audit_decompiled_gameplay.py"
       - "tools/generate_unity_reconstruction_project.py"
       - "tools/disassemble_gameplay_methods.py"
+      - "tests/test_disassemble_gameplay_methods.py"
       - "tools/build_wasm_recovery_manifest.py"
       - "tools/verify_wasm_primitives.py"
       - "tools/audit_player_runtime.py"
