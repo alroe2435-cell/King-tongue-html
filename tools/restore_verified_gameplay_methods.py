@@ -44,6 +44,11 @@ METHODS = [
     ("Shoot", "FirstPoint", ""),
     ("Player", "StartBall", ""),
     ("Player", "FootStep", ""),
+    # Animator parameter names and camera constants are resolved from the exact Ghidra summary row before these bodies can be applied.
+    ("Player", "StopHook", ""),
+    ("Player", "Punch", "float angle"),
+    ("Player", "StartHook", "Vector2 point"),
+    ("Camera2D", "SetAspectRatio", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
