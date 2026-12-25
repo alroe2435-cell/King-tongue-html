@@ -42,7 +42,7 @@ def duplicate_meta_guids(root):
     """Unity asset GUIDs must be unique across the project."""
     groups = {}
     for meta in root.rglob("*.meta"):
-        match = re.search(r"^guid:\\s*([0-9a-f]{32})", meta.read_text(errors="replace"), re.M)
+        match = re.search(r"^guid:\s*([0-9a-f]{32})", meta.read_text(errors="replace"), re.M)
         if match:
             groups.setdefault(match.group(1), []).append(str(meta.relative_to(root)))
     return {guid: sorted(paths) for guid, paths in groups.items() if len(paths) > 1}
