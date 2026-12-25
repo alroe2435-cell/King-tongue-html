@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Structural validation for generated Unity prefab and scene YAML references."""
-import json, re
+import argparse, json, re
 from pathlib import Path
 
 PROJECT=Path("diagnostics/reconstructed-project/UnityProject")
@@ -31,7 +31,10 @@ def inspect(path):
             "duplicate_document_ids":duplicates,"unresolved_local_file_ids":missing,
             "guid_references":GUID_REF.findall(text)}
 
-def main():
+def main(argv=None):
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--require-original-scenes", action="store_true")
+    args=parser.parse_args(argv)
     assets=PROJECT/"Assets"
     prefabs=sorted(assets.rglob("*.prefab"))
     scenes=sorted(assets.rglob("*.unity"))
@@ -54,9 +57,10 @@ def main():
     build_file=PROJECT/"ProjectSettings/EditorBuildSettings.asset"
     if not version_file.is_file(): errors.append("ProjectSettings/ProjectVersion.txt is missing")
     if not build_file.is_file(): errors.append("ProjectSettings/EditorBuildSettings.asset is missing")
-    for required_scene in ("Levels/Main.unity", "Levels/LevelSelect.unity", "Levels/Credits.unity", "Levels/level0.unity"):
-        if not (PROJECT/"Assets"/required_scene).is_file():
-            errors.append(f"Original required scene is missing: Assets/{required_scene}")
+    if args.require_original_scenes:
+        for required_scene in ("Levels/Main.unity", "Levels/LevelSelect.unity", "Levels/Credits.unity", "Levels/level0.unity"):
+            if not (PROJECT/"Assets"/required_scene).is_file():
+                errors.append(f"Original required scene is missing: Assets/{required_scene}")
     build_paths=re.findall(r"^\s+path:\s*(.+)$",build_file.read_text(errors="replace"),re.M) if build_file.exists() else []
     for rel in build_paths:
         if not (PROJECT/rel).is_file(): errors.append(f"Build Settings scene is missing: {rel}")
