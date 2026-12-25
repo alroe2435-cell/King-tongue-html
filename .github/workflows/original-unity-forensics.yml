@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/original-unity-forensics.yml"
       - "tools/export_monobehaviour_data.py"
+      - "tools/animator_parameters.py"
+      - "tests/test_animator_parameters.py"
       - "tools/export_il2cpp_field_layout.py"
       - "tools/audit_assetripper_scene_scripts.py"
       - "tools/restore_main_menu_serialized_fields.py"
@@ -53,6 +55,7 @@ jobs:
           set -euo pipefail
           python3 -m py_compile \
             tools/export_monobehaviour_data.py \
+            tools/animator_parameters.py \
             tools/export_il2cpp_field_layout.py \
             tools/audit_assetripper_scene_scripts.py \
             tools/promote_assetripper_project.py \
@@ -69,6 +72,7 @@ jobs:
             tools/restore_verified_gameplay_methods.py \
             tools/validate_unity_reconstruction_project.py \
             tests/test_dynamic_gameplay_restore.py \
+            tests/test_animator_parameters.py \
             tests/test_cross_system_gameplay_audit.py \
             tests/test_disassemble_gameplay_methods.py \
             tools/ghidra-scripts/DecompileGameplay.py \
@@ -79,6 +83,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_disassemble_gameplay_methods.py'
           python3 -m unittest discover -s tests -p 'test_unity_project_validator.py'
           python3 -m unittest discover -s tests -p 'test_extract_il2cpp_game_api.py'
+          python3 -m unittest discover -s tests -p 'test_animator_parameters.py'
 
       - name: Download and verify the exact original release
         env:
