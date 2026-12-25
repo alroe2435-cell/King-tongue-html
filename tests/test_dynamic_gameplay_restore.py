@@ -107,6 +107,18 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         )
         self.assertEqual(result, [])
 
+    def test_explicit_method_overload_is_not_suppressed_by_another_signature(self):
+        candidate = self.candidate(**{
+            "class": "Player",
+            "name": "StartMove",
+            "parameters": "float deltaTime",
+        })
+        result = evidence_gated_candidates(
+            {"methods": [candidate]},
+            {"methods": [self.native()]},
+        )
+        self.assertEqual(result, [("Player", "StartMove", "float deltaTime", "0x123456")])
+
     def test_rejects_explicit_whitelist_duplicates(self):
         explicit_class, explicit_name, explicit_params = METHODS[0]
         result = evidence_gated_candidates(
@@ -139,14 +151,14 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
 
     def test_player_fixed_update_has_native_reviewed_restoration_spec(self):
         self.assertIn(("Player", "FixedUpdate", ""), METHODS)
-        spec = MANUAL_NATIVE_RESTORATIONS[("Player", "FixedUpdate")]
+        spec = MANUAL_NATIVE_RESTORATIONS[("Player", "FixedUpdate", "")]
         self.assertEqual(spec["field_offsets"]["Player"]["maxSpeed"], "0x3C")
         self.assertEqual(spec["field_offsets"]["Player"]["<r2D>k__BackingField"], "0xE8")
         self.assertIn("FUN_01a1c904", spec["native_fragments"])
 
     def test_shoot_first_point_has_verified_source_and_field_evidence(self):
         self.assertIn(("Shoot", "FirstPoint", ""), METHODS)
-        spec = MANUAL_NATIVE_RESTORATIONS[("Shoot", "FirstPoint")]
+        spec = MANUAL_NATIVE_RESTORATIONS[("Shoot", "FirstPoint", "")]
         self.assertEqual(spec["field_offsets"]["Shoot"]["source"], "0x30")
         self.assertEqual(spec["field_offsets"]["Shoot"]["middlePoints"], "0x58")
         self.assertIn("FUN_00be32ac", spec["native_fragments"])
@@ -171,7 +183,7 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         body = 'Cpp2ILHelpers.NoteDecompilerIssue("Unmanaged memory load: [1AC9E30]");'
         self.assertTrue(source_body_requires_manual_review(body, None))
         self.assertFalse(source_body_requires_manual_review(
-            body, MANUAL_NATIVE_RESTORATIONS[("Player", "FixedUpdate")]
+            body, MANUAL_NATIVE_RESTORATIONS[("Player", "FixedUpdate", "")]
         ))
 
 
