@@ -335,7 +335,7 @@ MANUAL_NATIVE_RESTORATIONS = {
 
 
 def dump_class_body(text: str, name: str, base: str) -> str:
-    pattern = r"(?m)^public (?:abstract )?class " + re.escape(name) + r"\s*:\s*" + re.escape(base) + r"\b[^\n]*"
+    pattern = r"(?m)^(?:public|internal) (?:abstract |sealed |static |partial )*class " + re.escape(name) + r"\s*:\s*" + re.escape(base) + r"\b[^\n]*"
     match = re.search(pattern, text)
     if not match:
         return ""
