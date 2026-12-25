@@ -28,6 +28,79 @@ def method_body(path: Path, name: str, parameters: str = "") -> str:
     return text[opening + 1:closing]
 
 
+def write_native_review_packet():
+    audit_path = ROOT / "gameplay-source-audit/gameplay-source-audit.json"
+    native_path = ROOT / "ghidra-gameplay/ghidra-gameplay-summary.json"
+    source_dir = ROOT / "decompiled-gameplay"
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    native = json.loads(native_path.read_text(encoding="utf-8"))
+    review_targets = {
+        "Player": {"Awake", "Update", "LateUpdate", "UpdateRotation", "Punch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"},
+        "Shoot": {"LastPoint", "FirstPoint", "Update", "LateUpdate", "FixedUpdate", "IsHooked"},
+        "GameState": {"Awake", "Start", "Next", "DoRestart", "Collect", "OnQuit"},
+        "Level": {"Awake", "Start", "OnDestroy"},
+        "Mob": {"Awake", "Start", "Update", "FixedUpdate", "SetProjectile", "OnCollisionEnter2D"},
+        "Camera2D": {"Awake", "LateUpdate", "FitPosition", "SetAspectRatio", "Shake"},
+        "Banana": {"Init", "LateUpdate", "Reset"},
+    }
+    rows = []
+    for row in audit.get("methods", []):
+        class_name, method_name = row.get("class"), row.get("name")
+        if method_name not in review_targets.get(class_name, set()):
+            continue
+        rvas = sorted(set(str(value) for value in row.get("api_rvas", []) if value))
+        if len(rvas) != 1:
+            continue
+        matches = [item for item in native.get("methods", [])
+                   if item.get("class") == class_name and str(item.get("rva")) == rvas[0]
+                   and item.get("status") == "decompiled"
+                   and item.get("first_instruction_bytes_match") is True
+                   and item.get("instruction_count_matches") is True]
+        if len(matches) != 1:
+            continue
+        source_path = source_dir / f"{class_name}.cs"
+        if not source_path.is_file():
+            continue
+        source_text = source_path.read_text(encoding="utf-8", errors="replace")
+        found = find_method(source_text, method_name, row.get("parameters", ""))
+        if not found:
+            continue
+        _, opening, closing = found
+        ghidra_path = ROOT / "ghidra-gameplay" / str(matches[0].get("output", ""))
+        if not ghidra_path.is_file():
+            continue
+        rows.append({
+            "class": class_name, "method": method_name,
+            "parameters": row.get("parameters", ""), "rva": rvas[0],
+            "source_audit": row.get("triage"),
+            "instruction_count": matches[0].get("expected_instruction_count"),
+            "source_body": source_text[opening + 1:closing].strip(),
+            "native_pseudocode": ghidra_path.read_text(encoding="utf-8", errors="replace").strip(),
+        })
+    rows.sort(key=lambda item: (item["class"], item["method"], item["parameters"]))
+    out = ROOT / "native-review-packet"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "native-review-packet.json").write_text(json.dumps(rows, indent=2) + "\\n", encoding="utf-8")
+    lines = ["# Native-backed gameplay review packet", "",
+             f"- Methods included: **{len(rows)}**",
+             "- Entries require exact class/signature/RVA joins and matching native bytes/instruction counts.", ""]
+    for item in rows:
+        lines += [f"## {item['class']}.{item['method']}({item['parameters']})",
+                  f"- RVA: {item['rva']}", f"- Source audit: {item['source_audit']}",
+                  f"- Native instructions: {item['instruction_count']}", "",
+                  "### Recovered C# body", *["    " + line for line in item["source_body"].splitlines()], "",
+                  "### Original ARM64 Ghidra pseudocode", *["    " + line for line in item["native_pseudocode"].splitlines()], ""]
+    (out / "native-review-packet.md").write_text("\\n".join(lines), encoding="utf-8")
+    print("NATIVE REVIEW PACKET METHODS:", len(rows))
+    for item in rows:
+        print(f"REVIEW {item['class']}.{item['method']}({item['parameters']}) RVA={item['rva']} source={item['source_audit']} instructions={item['instruction_count']}")
+    for item in rows:
+        if item["class"] == "Player" and item["method"] in {"Update", "Awake", "UpdateRotation", "Punch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"}:
+            print(f"===== REVIEW CANDIDATE {item['class']}.{item['method']} ({item['rva']}) C# =====")
+            print(item["source_body"][:5000])
+            print(f"===== REVIEW CANDIDATE {item['class']}.{item['method']} ({item['rva']}) NATIVE =====")
+            print(item["native_pseudocode"][:7000])
+
 def main():
     player = EXPORT / "Player.cs"
     game_state = EXPORT / "GameState.cs"
@@ -38,6 +111,7 @@ def main():
     # invoking analytics. Reset it to the original stub before the safer policy runs.
     empty_method(game_state, "OnQuit")
     restore_main()
+    write_native_review_packet()
 
     fixed_update = method_body(player, "FixedUpdate")
     if "velocity.normalized" not in fixed_update or "normalizedVelocity * speedLimit" not in fixed_update:
