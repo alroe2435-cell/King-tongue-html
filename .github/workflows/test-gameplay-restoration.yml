@@ -10,6 +10,8 @@ on:
       - "tools/audit_cross_system_gameplay.py"
       - "tools/retest_player_restoration.py"
       - "tools/disassemble_gameplay_methods.py"
+      - "tools/validate_unity_reconstruction_project.py"
+      - "tests/test_unity_project_validator.py"
       - "tests/test_cross_system_gameplay_audit.py"
       - "tests/test_disassemble_gameplay_methods.py"
       - "tests/test_dynamic_gameplay_restore.py"
@@ -37,6 +39,7 @@ jobs:
             tools/audit_cross_system_gameplay.py \
             tools/retest_player_restoration.py \
             tools/disassemble_gameplay_methods.py \
+            tools/validate_unity_reconstruction_project.py \
             tests/test_dynamic_gameplay_restore.py \
             tests/test_cross_system_gameplay_audit.py \
             tests/test_disassemble_gameplay_methods.py
@@ -44,4 +47,5 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_dynamic_gameplay_restore.py' -v
           python -m unittest discover -s tests -p 'test_cross_system_gameplay_audit.py' -v
-          python -m unittest discover -s tests -p 'test_disassemble_gameplay_methods.py' -v -v
+          python -m unittest discover -s tests -p 'test_disassemble_gameplay_methods.py' -v
+          python -m unittest discover -s tests -p 'test_unity_project_validator.py' -v -v
