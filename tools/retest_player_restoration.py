@@ -77,17 +77,17 @@ def write_native_review_packet():
         disassembly_matches = [item for item in disassembly.get("methods", [])
                                if item.get("class") == class_name and str(item.get("rva")) == rvas[0]]
         source_path = source_dir / f"{class_name}.cs"
-        if not source_path.is_file():
-            continue
-        source_text = source_path.read_text(encoding="utf-8", errors="replace")
-        found = find_method(source_text, method_name, row.get("parameters", ""))
-        if not found:
-            continue
-        _, opening, closing = found
+        source_text = source_path.read_text(encoding="utf-8", errors="replace") if source_path.is_file() else ""
+        found = find_method(source_text, method_name, row.get("parameters", "")) if source_text else None
+        source_body = ""
+        source_body_status = "not_recovered_by_cpp2il"
+        if found:
+            _, opening, closing = found
+            source_body = source_text[opening + 1:closing].strip()
+            source_body_status = "recovered"
         ghidra_path = ROOT / "ghidra-gameplay" / str(matches[0].get("output", ""))
         if not ghidra_path.is_file():
             continue
-        source_body = source_text[opening + 1:closing].strip()
         unresolved_call_targets = []
         for target_rva in re.findall(r"Method not found @([0-9A-Fa-f]+)", source_body):
             normalized = target_rva.lower().lstrip("0")
@@ -99,6 +99,7 @@ def write_native_review_packet():
             "class": class_name, "method": method_name,
             "parameters": row.get("parameters", ""), "rva": rvas[0],
             "source_audit": row.get("triage"),
+            "source_body_status": source_body_status,
             "unresolved_call_targets": unresolved_call_targets,
             "instruction_count": matches[0].get("expected_instruction_count"),
             "static_string_references": matches[0].get("static_string_references", []),
@@ -200,7 +201,7 @@ def write_native_review_packet():
     for item in rows:
         if (item["class"], item["method"]) in review_non_player:
             print("===== REVIEW CANDIDATE {}.{} ({}) C# =====".format(item["class"], item["method"], item["rva"]))
-            print(item["source_body"][:3500])
+            print(item["source_body"][:3500] if item["source_body"] else "No exact recovered C# body; native evidence retained.")
             print("===== REVIEW CANDIDATE {}.{} ({}) NATIVE =====".format(item["class"], item["method"], item["rva"]))
             print(item["native_pseudocode"][:9000])
             if item["class"] == "Shoot":
