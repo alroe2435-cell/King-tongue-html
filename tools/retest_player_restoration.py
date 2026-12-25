@@ -5,6 +5,7 @@ import json
 import re
 
 from restore_verified_gameplay_methods import dump_class_body, find_method, main as restore_main
+from disassemble_gameplay_methods import FULL_AUDIT_CLASSES
 
 ROOT = Path("diagnostics")
 EXPORT = ROOT / "assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp"
@@ -49,11 +50,7 @@ def write_native_review_packet():
                 })
     disassembly_path = ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json"
     disassembly = json.loads(disassembly_path.read_text(encoding="utf-8")) if disassembly_path.is_file() else {}
-    full_review_classes = {
-        "Player", "Shoot", "GameState", "Level", "Mob", "Camera2D", "Banana",
-        "KingTongueMain", "Feedback", "WalkingMob", "FlyingMob", "TargetingMob",
-        "MobPortal", "Portal", "Bumper", "InfiniteSpike",
-    }
+    full_review_classes = FULL_AUDIT_CLASSES
     review_targets = {
         "Player": {"Awake", "Update", "LateUpdate", "UpdateRotation", "Punch", "Keke", "LastPunch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"},
         "Shoot": {"LastPoint", "FirstPoint", "Update", "LateUpdate", "FixedUpdate", "IsHooked", "ApplyHook", "MoveHook", "CheckMiddlePoints", "Grap"},
