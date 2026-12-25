@@ -376,7 +376,9 @@ def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str,
     }
     allowed_classes = {
         "KingTongueMain", "GameState", "Player", "Shoot",
-        "Level", "Mob", "Camera2D", "Banana",
+        "Level", "Mob", "Camera2D", "Banana", "Feedback",
+        "WalkingMob", "FlyingMob", "TargetingMob", "MobPortal",
+        "Portal", "Bumper", "InfiniteSpike",
     }
     native_rows = native.get("methods", [])
     candidates = []
