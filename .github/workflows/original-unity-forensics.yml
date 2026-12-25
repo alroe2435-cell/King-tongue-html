@@ -17,17 +17,13 @@ on:
       - "tools/audit_decompiled_gameplay.py"
       - "tools/generate_unity_reconstruction_project.py"
       - "tools/disassemble_gameplay_methods.py"
-      - "tools/check_webgl_readiness.py"
       - "tools/build_wasm_recovery_manifest.py"
       - "tools/verify_wasm_primitives.py"
-      - "tools/restore_verified_gameplay_methods.py"
       - "tools/audit_player_runtime.py"
-      - "tests/test_dynamic_gameplay_restore.py"
       - "tools/promote_assetripper_project.py"
       - "wasm/test_recovered_core.js"
       - "wasm/recovered_core.cpp"
       - "tools/ghidra-scripts/DecompileGameplay.py"
-      - "tools/validate_unity_reconstruction_project.py"
 
 permissions:
   contents: read
