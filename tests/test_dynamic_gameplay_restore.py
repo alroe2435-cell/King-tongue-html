@@ -6,6 +6,19 @@ from tools.audit_player_runtime import exact_audit_row
 
 
 class ExactSignatureMappingTests(unittest.TestCase):
+    def test_native_constant_gameplay_methods_are_registered_and_gated(self):
+        expected = {
+            ("Player", "StopHook", ""),
+            ("Player", "Punch", "float angle"),
+            ("Player", "StartHook", "Vector2 point"),
+            ("Camera2D", "SetAspectRatio", ""),
+        }
+        self.assertTrue(expected.issubset(set(METHODS)))
+        self.assertTrue(expected.issubset(set(MANUAL_NATIVE_RESTORATIONS)))
+        for key in expected:
+            spec = MANUAL_NATIVE_RESTORATIONS[key]
+            self.assertTrue(spec.get("required_static_strings") or spec.get("required_static_floats"))
+
     def test_manual_body_template_requires_and_substitutes_native_string_and_float_constants(self):
         spec = {
             "body_template": 'animator.SetTrigger({{trigger}}); speed = {{speed}};',
