@@ -20,6 +20,14 @@ BUILTIN_GUIDS={
     "0000000000000000e000000000000000",
 }
 
+def required_scene_errors(assets, require_original_scenes):
+    if not require_original_scenes:
+        return []
+    required = ("Levels/Main.unity", "Levels/LevelSelect.unity", "Levels/Credits.unity", "Levels/level0.unity")
+    return [f"Original required scene is missing: Assets/{rel}"
+            for rel in required if not (assets/rel).is_file()]
+
+
 def inspect(path):
     text=path.read_text(encoding="utf-8",errors="replace")
     ids=[int(x) for x in DOC.findall(text)]
@@ -57,10 +65,7 @@ def main(argv=None):
     build_file=PROJECT/"ProjectSettings/EditorBuildSettings.asset"
     if not version_file.is_file(): errors.append("ProjectSettings/ProjectVersion.txt is missing")
     if not build_file.is_file(): errors.append("ProjectSettings/EditorBuildSettings.asset is missing")
-    if args.require_original_scenes:
-        for required_scene in ("Levels/Main.unity", "Levels/LevelSelect.unity", "Levels/Credits.unity", "Levels/level0.unity"):
-            if not (PROJECT/"Assets"/required_scene).is_file():
-                errors.append(f"Original required scene is missing: Assets/{required_scene}")
+    errors.extend(required_scene_errors(assets, args.require_original_scenes))
     build_paths=re.findall(r"^\s+path:\s*(.+)$",build_file.read_text(errors="replace"),re.M) if build_file.exists() else []
     for rel in build_paths:
         if not (PROJECT/rel).is_file(): errors.append(f"Build Settings scene is missing: {rel}")
