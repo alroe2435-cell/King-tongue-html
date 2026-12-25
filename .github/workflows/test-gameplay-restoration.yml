@@ -13,6 +13,9 @@ on:
       - "tools/validate_unity_reconstruction_project.py"
       - "tools/extract_il2cpp_game_api.py"
       - "tools/ghidra-scripts/DecompileGameplay.py"
+      - "tools/animator_parameters.py"
+      - "tools/export_monobehaviour_data.py"
+      - "tests/test_animator_parameters.py"
       - "tests/test_extract_il2cpp_game_api.py"
       - "tests/test_unity_project_validator.py"
       - "tests/test_cross_system_gameplay_audit.py"
@@ -49,6 +52,8 @@ jobs:
             tools/validate_unity_reconstruction_project.py \
             tools/extract_il2cpp_game_api.py \
             tools/ghidra-scripts/DecompileGameplay.py \
+            tools/animator_parameters.py \
+            tools/export_monobehaviour_data.py \
             tests/test_dynamic_gameplay_restore.py \
             tests/test_cross_system_gameplay_audit.py \
             tests/test_disassemble_gameplay_methods.py
@@ -58,4 +63,5 @@ jobs:
           python -m unittest discover -s tests -p 'test_cross_system_gameplay_audit.py' -v
           python -m unittest discover -s tests -p 'test_disassemble_gameplay_methods.py' -v
           python -m unittest discover -s tests -p 'test_unity_project_validator.py' -v
-          python -m unittest discover -s tests -p 'test_extract_il2cpp_game_api.py' -v -v
+          python -m unittest discover -s tests -p 'test_extract_il2cpp_game_api.py' -v
+          python -m unittest discover -s tests -p 'test_animator_parameters.py' -v -v
