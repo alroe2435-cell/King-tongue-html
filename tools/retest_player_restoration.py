@@ -80,6 +80,7 @@ def write_native_review_packet():
             "source_audit": row.get("triage"),
             "instruction_count": matches[0].get("expected_instruction_count"),
             "static_string_references": matches[0].get("static_string_references", []),
+            "static_float_references": matches[0].get("static_float_references", []),
             "native_disassembly": disassembly_matches[0].get("disassembly", "") if len(disassembly_matches) == 1 else "",
             "source_body": source_text[opening + 1:closing].strip(),
             "native_pseudocode": ghidra_path.read_text(encoding="utf-8", errors="replace").strip(),
@@ -98,6 +99,9 @@ def write_native_review_packet():
                   "### Resolved original IL2CPP strings",
                   *["    {} = {}".format(row.get("symbol"), row.get("string"))
                     for row in item["static_string_references"] if row.get("status") == "resolved"],
+                  "### Resolved original native constants",
+                  *["    {} = {}".format(row.get("symbol"), row.get("value"))
+                    for row in item["static_float_references"] if row.get("status") == "resolved"],
                   "",
                   "### Recovered C# body", *["    " + line for line in item["source_body"].splitlines()], "",
                   "### Original ARM64 Ghidra pseudocode", *["    " + line for line in item["native_pseudocode"].splitlines()], "",
@@ -112,13 +116,17 @@ def write_native_review_packet():
             if string_row.get("status") == "resolved":
                 print("RESOLVED STRING {}.{} {} = {}".format(
                     item["class"], item["method"], string_row.get("symbol"), string_row.get("string")))
+        for float_row in item["static_float_references"]:
+            if float_row.get("status") == "resolved":
+                print("RESOLVED FLOAT {}.{} {} = {}".format(
+                    item["class"], item["method"], float_row.get("symbol"), float_row.get("value")))
     for item in rows:
         if item["class"] == "Player" and item["method"] in {"Update", "Awake", "UpdateRotation", "Punch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"}:
             print(f"===== REVIEW CANDIDATE {item['class']}.{item['method']} ({item['rva']}) C# =====")
             print(item["source_body"][:5000])
             print(f"===== REVIEW CANDIDATE {item['class']}.{item['method']} ({item['rva']}) NATIVE =====")
             print(item["native_pseudocode"][:7000])
-            if item["method"] in {"UpdateRotation", "Punch", "StartPunch", "StopHook", "StartHook"}:
+            if item["method"] in {"UpdateRotation", "Punch", "StartPunch", "StopHook", "StartHook"} or (item["class"], item["method"]) == ("Camera2D", "SetAspectRatio"):
                 print("===== ORIGINAL ARM64 DISASSEMBLY {}.{} =====".format(item["class"], item["method"]))
                 print(item["native_disassembly"][:9000])
     review_non_player = {
