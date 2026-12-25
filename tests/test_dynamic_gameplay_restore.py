@@ -72,6 +72,20 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         row.update(overrides)
         return row
 
+    def test_dynamic_candidates_cover_additional_original_gameplay_classes(self):
+        for class_name in ("Feedback", "WalkingMob", "FlyingMob", "TargetingMob",
+                           "MobPortal", "Portal", "Bumper", "InfiniteSpike"):
+            candidate = self.candidate(**{
+                "class": class_name,
+                "name": "RecoveredAction",
+                "parameters": "",
+            })
+            result = evidence_gated_candidates(
+                {"methods": [candidate]},
+                {"methods": [self.native(**{"class": class_name})]},
+            )
+            self.assertEqual(result, [(class_name, "RecoveredAction", "", "0x123456")])
+
     def test_accepts_unique_clean_native_verified_method(self):
         result = evidence_gated_candidates(
             {"methods": [self.candidate()]},
