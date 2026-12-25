@@ -1,6 +1,6 @@
 import unittest
 
-from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, evidence_gated_candidates, verify_manual_native_candidate
+from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, evidence_gated_candidates, source_body_requires_manual_review, verify_manual_native_candidate
 from tools.audit_decompiled_gameplay import build_api_method_index, method_parameters, normalize_parameters
 from tools.audit_player_runtime import exact_audit_row
 
@@ -157,6 +157,13 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         self.assertTrue(
             verify_manual_native_candidate(spec, "Vector2 velocity;", "FUN_01a1c904")
         )
+
+    def test_unresolved_cpp2il_body_requires_native_review_exception(self):
+        body = 'Cpp2ILHelpers.NoteDecompilerIssue("Unmanaged memory load: [1AC9E30]");'
+        self.assertTrue(source_body_requires_manual_review(body, None))
+        self.assertFalse(source_body_requires_manual_review(
+            body, MANUAL_NATIVE_RESTORATIONS[("Player", "FixedUpdate")]
+        ))
 
 
 if __name__ == "__main__":
