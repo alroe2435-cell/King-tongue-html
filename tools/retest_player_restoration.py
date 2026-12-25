@@ -251,6 +251,11 @@ def write_native_review_packet():
         "WalkingMob": "Mob", "FlyingMob": "Mob", "TargetingMob": "Mob",
         "MobPortal": "MonoBehaviour", "Portal": "MonoBehaviour", "Bumper": "MonoBehaviour",
         "InfiniteSpike": "MonoBehaviour",
+        "Home": "MonoBehaviour", "SoundButton": "MonoBehaviour", "Save": "MonoBehaviour",
+        "LoadingScreen": "MonoBehaviour", "PathAttribute": "PropertyAttribute",
+        "SoundExtensions": "object", "FMODOneShotEventEmitter": "MonoBehaviour",
+        "FMODUtils": "object", "SoundManager": "MonoBehaviour", "Settings": "MonoBehaviour",
+        "LevelSelect": "MonoBehaviour", "Tutorial": "MonoBehaviour", "Victory": "MonoBehaviour",
     }
     for class_name, fallback_base in class_bases.items():
         declaration = re.search(
