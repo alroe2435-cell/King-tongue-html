@@ -32,13 +32,21 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Locate latest successful original forensic artifact
+      - name: Locate exact upstream forensic artifact
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          RUN_ID="$(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            RUN_ID="$UPSTREAM_RUN_ID"
+            CONCLUSION="${{ github.event.workflow_run.conclusion }}"
+            test "$CONCLUSION" = "success"
+          else
+            RUN_ID="$(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          fi
           test -n "$RUN_ID"
           test "$RUN_ID" != "null"
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
@@ -53,11 +61,12 @@ jobs:
           repository: ${{ github.repository }}
           path: diagnostics
 
-      - name: Reapply native-reviewed Player restoration
+      - name: Reapply evidence-gated gameplay restoration
         run: |
           set -euo pipefail
-          python -m py_compile tools/retest_player_restoration.py tools/restore_verified_gameplay_methods.py
+          python -m py_compile tools/retest_player_restoration.py tools/restore_verified_gameplay_methods.py tools/audit_cross_system_gameplay.py
           python tools/retest_player_restoration.py
+          python tools/audit_cross_system_gameplay.py
 
       - name: Sync updated scripts and restoration manifest into Unity project
         run: |
@@ -90,6 +99,8 @@ jobs:
             diagnostics/reconstructed-project/UnityProject
             diagnostics/verified-gameplay-restoration.json
             diagnostics/verified-gameplay-restoration.md
+            diagnostics/cross-system-gameplay-audit/cross-system-gameplay-audit.json
+            diagnostics/cross-system-gameplay-audit/cross-system-gameplay-audit.md
             diagnostics/webgl-readiness.json
             diagnostics/webgl-readiness.md
             diagnostics/reconstructed-project/unity-project-validation.json
