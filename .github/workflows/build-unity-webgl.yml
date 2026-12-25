@@ -11,6 +11,10 @@ permissions:
   actions: read
   contents: read
 
+concurrency:
+  group: king-tongue-webgl-readiness-v2
+  cancel-in-progress: true
+
 jobs:
   webgl:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
