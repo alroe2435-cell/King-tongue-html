@@ -29,6 +29,7 @@ METHODS = [
     ("Player", "IsDead", ""),
     ("Player", "FixedUpdate", ""),
     ("Player", "StartPunch", ""),
+    ("Player", "UpdateRotation", ""),
     ("Player", "StartMove", ""),
     ("Player", "UpdateInteractivity", "bool value"),
     ("Player", "EndPunch", ""),
@@ -50,6 +51,53 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Player", "UpdateRotation", ""): {
+        "body": """
+        Vector3 euler = currentRotation.eulerAngles;
+        float angle = euler.z;
+        if (Mathf.Cos(angle * Mathf.Deg2Rad) < 0f)
+        {
+            spriteRenderer.localRotation = Quaternion.Euler(0f, 0f, angle + 180f);
+            spriteRenderer.localScale = new Vector3(-1f, 1f, 1f);
+        }
+        else
+        {
+            spriteRenderer.localRotation = currentRotation;
+            spriteRenderer.localScale = Vector3.one;
+        }
+    """,
+        "source_fragments": [
+            "Quaternion quaternion = currentRotation;",
+            "Quaternion.Internal_ToEulerRad(currentRotation)",
+            "Quaternion.Internal_MakePositive(euler)",
+            "spriteRenderer.localRotation = currentRotation;",
+            "transform2.localScale = localScale;",
+        ],
+        "native_fragments": [
+            "param_1 + 0x9c",
+            "param_1 + 0xa0",
+            "param_1 + 0xa4",
+            "param_1 + 0xa8",
+            "FUN_019b9d78",
+            "FUN_019b9cc4",
+            "cosf(fVar7 * DAT_01bc5690)",
+            "param_1 + 0x60",
+            "FUN_019dbcfc",
+            "PTR_DAT_02491998",
+            "*(undefined4 *)(lVar1 + 0xc)",
+            "*(undefined4 *)(lVar1 + 0x10)",
+            "*(undefined4 *)(lVar1 + 0x14)",
+            "FUN_019dbff8",
+            "0xbf800000",
+            "0x3f800000",
+        ],
+        "field_offsets": {
+            "Player": {
+                "currentRotation": "0x9C",
+                "spriteRenderer": "0x60",
+            },
+        },
+    },
     ("Player", "StartPunch", ""): {
         "body": """
         punching = true;
