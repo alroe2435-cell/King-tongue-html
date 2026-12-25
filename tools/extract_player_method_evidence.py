@@ -53,7 +53,7 @@ def main():
         opening = match.end() - 1
         end = block_end(shoot_text, opening) if match.group("tail") == "{" else match.end()
         body = shoot_text[match.start():end]
-        line = shoot_text.count("\\n", 0, match.start()) + 1
+        line = shoot_text.count("\n", 0, match.start()) + 1
         signature = match.group("signature").strip()
         sections += [
             f"## Shoot.{name} (source line {line})", "",
