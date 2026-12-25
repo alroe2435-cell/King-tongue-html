@@ -51,6 +51,49 @@ def original_instruction_bytes(row, minimum=24):
     return result[:minimum]
 
 
+def resolve_il2cpp_static_string(pointer_symbol):
+    """Resolve a Ghidra PTR_DAT global that points to an IL2CPP UTF-16 string."""
+    match = re.fullmatch(r"PTR_DAT_([0-9a-fA-F]+)", str(pointer_symbol))
+    if not match:
+        return {"symbol": str(pointer_symbol), "status": "invalid_symbol"}
+    memory = currentProgram.getMemory()
+    address_space = currentProgram.getAddressFactory().getDefaultAddressSpace()
+    try:
+        global_address = address_space.getAddress(int(match.group(1), 16))
+        if not memory.contains(global_address):
+            return {"symbol": str(pointer_symbol), "status": "global_address_unmapped"}
+        pointer_value = memory.getLong(global_address)
+        if pointer_value < 0:
+            pointer_value = pointer_value & 0xffffffffffffffff
+        target_address = address_space.getAddress(pointer_value)
+        if not memory.contains(target_address):
+            return {"symbol": str(pointer_symbol), "status": "target_unmapped",
+                    "pointer_value": hex(pointer_value)}
+        length = memory.getInt(target_address.add(0x10))
+        if length < 1 or length > 512:
+            return {"symbol": str(pointer_symbol), "status": "invalid_string_length",
+                    "pointer_value": hex(pointer_value), "length": length}
+        chars = []
+        for index in range(length):
+            low = memory.getByte(target_address.add(0x14 + index * 2)) & 0xff
+            high = memory.getByte(target_address.add(0x15 + index * 2)) & 0xff
+            codepoint = low | (high << 8)
+            if codepoint < 32 and codepoint not in (9, 10, 13):
+                return {"symbol": str(pointer_symbol), "status": "non_text_payload",
+                        "pointer_value": hex(pointer_value), "length": length}
+            chars.append(unichr(codepoint) if codepoint > 127 else chr(codepoint))
+        return {"symbol": str(pointer_symbol), "status": "resolved",
+                "pointer_value": hex(pointer_value), "string": "".join(chars)}
+    except Exception as exc:
+        return {"symbol": str(pointer_symbol), "status": "resolution_error",
+                "error": str(exc)[:300]}
+
+
+def resolve_static_strings(c_text):
+    symbols = sorted(set(re.findall(r"PTR_DAT_[0-9a-fA-F]+", c_text)))
+    return [resolve_il2cpp_static_string(symbol) for symbol in symbols]
+
+
 def locate_original_code(row):
     raw = original_instruction_bytes(row)
     if len(raw) < 8:
@@ -232,6 +275,12 @@ for method_index, item in enumerate(prepared, 1):
             continue
 
         c_text = result.getDecompiledFunction().getC()
+        static_strings = resolve_static_strings(c_text)
+        for string_row in static_strings:
+            if string_row.get("status") == "resolved":
+                print("[Ghidra] IL2CPP static string %s = %s" % (
+                    string_row.get("symbol"), string_row.get("string")
+                ), flush=True)
         filename = item["safe_name"] + ".c"
         with open(os.path.join(out_dir, filename), "w") as output:
             output.write(c_text)
@@ -251,6 +300,7 @@ for method_index, item in enumerate(prepared, 1):
                         "program_image_base": image_base,
                         "memory_block_name": memory_block_name,
                         "ghidra_instruction_preview": instruction_preview,
+                        "static_string_references": static_strings,
                         "output": filename, "c_bytes": len(c_text)})
     except Exception as exc:
         records.append({"class": item["class"], "signature": item["signature"],
@@ -271,13 +321,23 @@ for method_index, item in enumerate(prepared, 1):
 
 decompiler.dispose()
 
+static_string_rows = []
+for method_row in records:
+    static_string_rows.extend(method_row.get("static_string_references", []))
+unique_static_strings = {}
+for string_row in static_string_rows:
+    unique_static_strings[string_row.get("symbol", "")] = string_row
+
 summary = {
-    "format": "king-tongue-ghidra-gameplay-decompilation-v6-exact-byte-location",
+    "format": "king-tongue-ghidra-gameplay-decompilation-v7-static-string-recovery",
     "program": currentProgram.getName(),
     "selected_method_count": len(methods),
     "prepared_function_count": len(prepared),
     "decompiled_method_count": sum(1 for item in records if item.get("status") == "decompiled"),
     "failed_method_count": sum(1 for item in records if item.get("status") != "decompiled"),
+    "static_string_reference_count": len(unique_static_strings),
+    "resolved_static_string_count": sum(1 for item in unique_static_strings.values() if item.get("status") == "resolved"),
+    "static_string_references": list(unique_static_strings.values()),
     "methods": records
 }
 with open(os.path.join(out_dir, "ghidra-gameplay-summary.json"), "w") as handle:
