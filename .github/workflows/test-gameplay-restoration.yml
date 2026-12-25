@@ -11,7 +11,6 @@ on:
       - "tools/retest_player_restoration.py"
       - "tools/disassemble_gameplay_methods.py"
       - "tools/validate_unity_reconstruction_project.py"
-            tools/validate_unity_reconstruction_project.py \
       - "tools/resolve_unity_asset_case_collisions.py"
       - "tools/extract_il2cpp_game_api.py"
       - "tools/ghidra-scripts/DecompileGameplay.py"
@@ -24,6 +23,7 @@ on:
       - "tests/test_disassemble_gameplay_methods.py"
       - "tests/test_dynamic_gameplay_restore.py"
       - ".github/workflows/test-gameplay-restoration.yml"
+
 
 permissions:
   contents: read
