@@ -1,0 +1,34 @@
+name: King Tongue - test gameplay restoration logic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/restore_verified_gameplay_methods.py"
+      - "tools/audit_decompiled_gameplay.py"
+      - "tools/audit_player_runtime.py"
+      - "tests/test_dynamic_gameplay_restore.py"
+      - ".github/workflows/test-gameplay-restoration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-restoration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile restoration tooling
+        run: |
+          python -m py_compile \
+            tools/restore_verified_gameplay_methods.py \
+            tools/audit_decompiled_gameplay.py \
+            tools/audit_player_runtime.py \
+            tests/test_dynamic_gameplay_restore.py
+      - name: Run evidence-gate unit tests
+        run: python -m unittest discover -s tests -p 'test_dynamic_gameplay_restore.py' -v
