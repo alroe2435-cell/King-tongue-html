@@ -14,6 +14,8 @@ from pathlib import Path
 CORE = [
     "KingTongueMain.cs", "GameState.cs", "Player.cs", "Shoot.cs",
     "Level.cs", "Mob.cs", "Camera2D.cs", "Banana.cs",
+    "Feedback.cs", "WalkingMob.cs", "FlyingMob.cs", "TargetingMob.cs",
+    "MobPortal.cs", "Portal.cs", "Bumper.cs", "InfiniteSpike.cs",
 ]
 PATTERNS = {
     "decompiler_issue_calls": r"Cpp2ILHelpers\.NoteDecompilerIssue\s*\(",
