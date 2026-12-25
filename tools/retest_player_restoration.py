@@ -49,6 +49,11 @@ def write_native_review_packet():
                 })
     disassembly_path = ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json"
     disassembly = json.loads(disassembly_path.read_text(encoding="utf-8")) if disassembly_path.is_file() else {}
+    full_review_classes = {
+        "Player", "Shoot", "GameState", "Level", "Mob", "Camera2D", "Banana",
+        "KingTongueMain", "Feedback", "WalkingMob", "FlyingMob", "TargetingMob",
+        "MobPortal", "Portal", "Bumper", "InfiniteSpike",
+    }
     review_targets = {
         "Player": {"Awake", "Update", "LateUpdate", "UpdateRotation", "Punch", "Keke", "LastPunch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"},
         "Shoot": {"LastPoint", "FirstPoint", "Update", "LateUpdate", "FixedUpdate", "IsHooked", "ApplyHook", "MoveHook", "CheckMiddlePoints", "Grap"},
@@ -63,7 +68,7 @@ def write_native_review_packet():
         class_name, method_name = row.get("class"), row.get("name")
         rvas = sorted(set(str(value) for value in row.get("api_rvas", []) if value))
         normalized_own_rvas = {value.lower().replace("0x", "").lstrip("0") for value in rvas}
-        if method_name not in review_targets.get(class_name, set()) and not normalized_own_rvas.intersection({"8d6bbc", "8f2384", "903774", "90d6d8"}):
+        if class_name not in full_review_classes and method_name not in review_targets.get(class_name, set()) and not normalized_own_rvas.intersection({"8d6bbc", "8f2384", "903774", "90d6d8"}):
             continue
         if len(rvas) != 1:
             continue
