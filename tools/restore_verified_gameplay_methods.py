@@ -176,28 +176,18 @@ MANUAL_NATIVE_RESTORATIONS = {
     },
     ("Shoot", "FirstPoint"): {
         "body": """
-        if (middlePoints.Count > 0)
+        if (CollectionExtensions.Any(middlePoints))
         {
-            return middlePoints[0];
+            return CollectionExtensions.First(middlePoints);
         }
 
-        if ((object)source != null)
-        {
-            Transform sourceTransform = source.transform;
-            if ((object)sourceTransform != null)
-            {
-                return sourceTransform.position;
-            }
-        }
-
-        throw new NullReferenceException();
+        return source.transform.position;
     """,
         "source_fragments": [
             "CollectionExtensions.Any(middlePoints)",
             "CollectionExtensions.First(middlePoints)",
-            "source.transform",
-            "transform.position",
-            "new NullReferenceException()",
+            "Transform transform = source.transform;",
+            "return transform.position;",
         ],
         "native_fragments": [
             "param_1 + 0x58",
