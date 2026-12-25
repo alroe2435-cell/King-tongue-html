@@ -28,6 +28,7 @@ METHODS = [
     ("Player", "GetInteractivity", ""),
     ("Player", "IsDead", ""),
     ("Player", "FixedUpdate", ""),
+    ("Player", "StartPunch", ""),
     ("Player", "StartMove", ""),
     ("Player", "UpdateInteractivity", "bool value"),
     ("Player", "EndPunch", ""),
@@ -49,6 +50,37 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Player", "StartPunch", ""): {
+        "body": """
+        punching = true;
+        currentRotation = Quaternion.Euler(0f, 0f, punchAngle);
+        UpdateRotation();
+    """,
+        "source_fragments": [
+            "punching__BackingField = true;",
+            "float num = punchAngle;",
+            "Quaternion.Internal_FromEulerRad((Vector3)0)",
+            "currentRotation = (Quaternion)0;",
+            "UpdateRotation();",
+        ],
+        "native_fragments": [
+            "*(undefined1 *)(param_1 + 0x30) = 1;",
+            "*(float *)(param_1 + 0xac) * fVar3",
+            "FUN_019b9de8(0,0)",
+            "*(undefined4 *)(param_1 + 0x9c)",
+            "*(undefined4 *)(param_1 + 0xa0)",
+            "*(float *)(param_1 + 0xa4) = fVar3",
+            "*(undefined4 *)(param_1 + 0xa8)",
+            "Player_private_void_UpdateRotation_8F10A8(param_1)",
+        ],
+        "field_offsets": {
+            "Player": {
+                "<punching>k__BackingField": "0x30",
+                "currentRotation": "0x9C",
+                "punchAngle": "0xAC",
+            },
+        },
+    },
     ("Player", "FixedUpdate", ""): {
         "body": """
         Vector2 velocity = r2D.velocity;
