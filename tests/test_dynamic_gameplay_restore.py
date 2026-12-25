@@ -124,6 +124,19 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         )
         self.assertEqual(result, [])
 
+    def test_requires_manual_review_for_game_state_quit_analytics(self):
+        candidate = self.candidate(**{
+            "class": "GameState",
+            "name": "OnQuit",
+            "parameters": "",
+        })
+        native = self.native(**{"class": "GameState"})
+        result = evidence_gated_candidates(
+            {"methods": [candidate]},
+            {"methods": [native]},
+        )
+        self.assertEqual(result, [])
+
 
 if __name__ == "__main__":
     unittest.main()
