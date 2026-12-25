@@ -48,7 +48,7 @@ TARGETS = {
     "KingTongueMain": ["Start(", "ResetTimeScale", "set_timeScale", "get_timeScale"],
 }
 MAX_FUNCTION_BYTES = 0x4000
-EXTRA_RVAS = {0x8F2384, 0x90D6D8}  # exact unresolved Cpp2IL call targets from Player/Shoot methods
+EXTRA_RVAS = {0x8D6BBC, 0x8F2384, 0x903774, 0x90D6D8}  # exact call targets recovered from Player/Shoot native bodies
 
 
 def method_rvas(api):
