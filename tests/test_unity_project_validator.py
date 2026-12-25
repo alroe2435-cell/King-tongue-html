@@ -53,8 +53,8 @@ class UnityAssetIdentityTests(unittest.TestCase):
     def test_detects_duplicate_unity_meta_guids(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "A.meta").write_text("fileFormatVersion: 2\\nguid: 0123456789abcdef0123456789abcdef\\n")
-            (root / "B.meta").write_text("fileFormatVersion: 2\\nguid: 0123456789abcdef0123456789abcdef\\n")
+            (root / "A.meta").write_text("fileFormatVersion: 2\nguid: 0123456789abcdef0123456789abcdef\n")
+            (root / "B.meta").write_text("fileFormatVersion: 2\nguid: 0123456789abcdef0123456789abcdef\n")
             duplicates = duplicate_meta_guids(root)
             self.assertEqual(list(duplicates), ["0123456789abcdef0123456789abcdef"])
             self.assertEqual(len(duplicates["0123456789abcdef0123456789abcdef"]), 2)
@@ -62,8 +62,8 @@ class UnityAssetIdentityTests(unittest.TestCase):
     def test_unique_unity_meta_guids_pass(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "A.meta").write_text("guid: 0123456789abcdef0123456789abcdef\\n")
-            (root / "B.meta").write_text("guid: fedcba9876543210fedcba9876543210\\n")
+            (root / "A.meta").write_text("guid: 0123456789abcdef0123456789abcdef\n")
+            (root / "B.meta").write_text("guid: fedcba9876543210fedcba9876543210\n")
             self.assertEqual(duplicate_meta_guids(root), {})
 
 
