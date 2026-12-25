@@ -36,7 +36,7 @@ concurrency:
 jobs:
   inspect-original-runtime:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
       RELEASE_TAG: Fun
       ASSET_NAME: king-tongue-1-2-4.1.zip
