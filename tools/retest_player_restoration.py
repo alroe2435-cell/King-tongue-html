@@ -35,6 +35,8 @@ def write_native_review_packet():
     source_dir = ROOT / "decompiled-gameplay"
     audit = json.loads(audit_path.read_text(encoding="utf-8"))
     native = json.loads(native_path.read_text(encoding="utf-8"))
+    disassembly_path = ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json"
+    disassembly = json.loads(disassembly_path.read_text(encoding="utf-8")) if disassembly_path.is_file() else {}
     review_targets = {
         "Player": {"Awake", "Update", "LateUpdate", "UpdateRotation", "Punch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"},
         "Shoot": {"LastPoint", "FirstPoint", "Update", "LateUpdate", "FixedUpdate", "IsHooked"},
@@ -59,6 +61,8 @@ def write_native_review_packet():
                    and item.get("instruction_count_matches") is True]
         if len(matches) != 1:
             continue
+        disassembly_matches = [item for item in disassembly.get("methods", [])
+                               if item.get("class") == class_name and str(item.get("rva")) == rvas[0]]
         source_path = source_dir / f"{class_name}.cs"
         if not source_path.is_file():
             continue
@@ -76,6 +80,7 @@ def write_native_review_packet():
             "source_audit": row.get("triage"),
             "instruction_count": matches[0].get("expected_instruction_count"),
             "static_string_references": matches[0].get("static_string_references", []),
+            "native_disassembly": disassembly_matches[0].get("disassembly", "") if len(disassembly_matches) == 1 else "",
             "source_body": source_text[opening + 1:closing].strip(),
             "native_pseudocode": ghidra_path.read_text(encoding="utf-8", errors="replace").strip(),
         })
@@ -95,7 +100,8 @@ def write_native_review_packet():
                     for row in item["static_string_references"] if row.get("status") == "resolved"],
                   "",
                   "### Recovered C# body", *["    " + line for line in item["source_body"].splitlines()], "",
-                  "### Original ARM64 Ghidra pseudocode", *["    " + line for line in item["native_pseudocode"].splitlines()], ""]
+                  "### Original ARM64 Ghidra pseudocode", *["    " + line for line in item["native_pseudocode"].splitlines()], "",
+                  "### Original ARM64 disassembly", *["    " + line for line in item["native_disassembly"].splitlines()], ""]
     (out / "native-review-packet.md").write_text("\n".join(lines), encoding="utf-8")
     print("NATIVE REVIEW PACKET METHODS:", len(rows))
     for item in rows:
@@ -112,6 +118,9 @@ def write_native_review_packet():
             print(item["source_body"][:5000])
             print(f"===== REVIEW CANDIDATE {item['class']}.{item['method']} ({item['rva']}) NATIVE =====")
             print(item["native_pseudocode"][:7000])
+            if item["method"] in {"UpdateRotation", "Punch", "StartPunch", "StopHook", "StartHook"}:
+                print("===== ORIGINAL ARM64 DISASSEMBLY {}.{} =====".format(item["class"], item["method"]))
+                print(item["native_disassembly"][:9000])
     review_non_player = {
         ("Shoot", "LastPoint"), ("GameState", "DoRestart"), ("Level", "Start"),
         ("Mob", "Awake"), ("Mob", "OnCollisionEnter2D"), ("Camera2D", "Awake"),
