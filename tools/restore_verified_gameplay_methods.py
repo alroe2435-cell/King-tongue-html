@@ -343,6 +343,39 @@ def dump_class_body(text: str, name: str, base: str) -> str:
     return text[match.start():end if end >= 0 else len(text)]
 
 
+def resolve_manual_body_template(spec: dict, ghidra_row: dict) -> tuple[str, list[str]]:
+    body = spec.get("body_template", spec.get("body", ""))
+    failures = []
+    string_rows = {
+        row.get("symbol"): row.get("string")
+        for row in ghidra_row.get("static_string_references", [])
+        if row.get("status") == "resolved"
+    }
+    float_rows = {
+        row.get("symbol"): row.get("value")
+        for row in ghidra_row.get("static_float_references", [])
+        if row.get("status") == "resolved"
+    }
+    for symbol, placeholder in spec.get("required_static_strings", {}).items():
+        value = string_rows.get(symbol)
+        token = "{{" + placeholder + "}}"
+        if not isinstance(value, str) or token not in body:
+            failures.append(f"Required static string is unresolved: {symbol}.")
+            continue
+        body = body.replace(token, json.dumps(value))
+    for symbol, placeholder in spec.get("required_static_floats", {}).items():
+        value = float_rows.get(symbol)
+        token = "{{" + placeholder + "}}"
+        if not isinstance(value, (int, float)) or token not in body:
+            failures.append(f"Required static float is unresolved: {symbol}.")
+            continue
+        literal = format(float(value), ".9g")
+        if "." not in literal and "e" not in literal.lower():
+            literal += ".0"
+        body = body.replace(token, literal + "f")
+    return body, failures
+
+
 def verify_manual_native_candidate(spec: dict, source_body: str, native_text: str) -> list[str]:
     failures = []
     if any(fragment not in source_body for fragment in spec["source_fragments"]):
@@ -479,6 +512,9 @@ def main() -> None:
     native = json.loads(NATIVE_PATH.read_text(encoding="utf-8")) if NATIVE_PATH.is_file() else {}
     audit_rows = audit.get("methods", [])
     native_rows = native.get("methods", [])
+    ghidra_path = ROOT / "ghidra-gameplay" / "ghidra-gameplay-summary.json"
+    ghidra_summary = json.loads(ghidra_path.read_text(encoding="utf-8")) if ghidra_path.is_file() else {}
+    ghidra_rows = ghidra_summary.get("methods", [])
     dynamic_methods = evidence_gated_candidates(audit, native)
     candidate_methods = [(cls, name, params, None) for cls, name, params in METHODS] + dynamic_methods
     results = []
@@ -562,7 +598,19 @@ def main() -> None:
                 errors.extend(f"{class_name}.{method_name}: {failure}" for failure in manual_failures)
                 results.append({"class": class_name, "method": method_name, "status": "blocked_manual_native_review", "evidence_failures": manual_failures})
                 continue
-            replacement_body = manual_spec["body"]
+            ghidra_matches = [
+                row for row in ghidra_rows
+                if row.get("class") == class_name and str(row.get("rva")) == rvas[0]
+            ]
+            if len(ghidra_matches) != 1:
+                errors.append(f"{class_name}.{method_name}: exact Ghidra summary row is missing or ambiguous.")
+                results.append({"class": class_name, "method": method_name, "status": "blocked_ghidra_summary_mapping"})
+                continue
+            replacement_body, template_failures = resolve_manual_body_template(manual_spec, ghidra_matches[0])
+            if template_failures:
+                errors.extend(f"{class_name}.{method_name}: {failure}" for failure in template_failures)
+                results.append({"class": class_name, "method": method_name, "status": "blocked_static_constant_resolution", "evidence_failures": template_failures})
+                continue
             restoration_basis = "manual_reconstruction_from_verified_native_and_field_evidence"
 
         source_compact = re.sub(r"\s+", " ", replacement_body).strip()
