@@ -176,14 +176,14 @@ def write_native_review_packet():
             print(item["native_pseudocode"][:7000])
             print(item["native_disassembly"][:9000])
     for item in rows:
-        if item["class"] == "Player" and item["method"] in {"Update", "Awake", "UpdateRotation", "Punch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"}:
+        if item["class"] == "Player" and item["method"] in {"Update", "Awake", "UpdateRotation", "Punch", "Keke", "LastPunch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"}:
             print("===== REVIEW CANDIDATE {}.{} ({}) C# =====".format(item["class"], item["method"], item["rva"]))
             source_limit = 18000 if item["method"] == "Update" else 10000
             native_limit = 28000 if item["method"] == "Update" else (14000 if item["method"] == "OnCollisionEnter2D" else 10000)
             print(item["source_body"][:source_limit])
             print("===== REVIEW CANDIDATE {}.{} ({}) NATIVE =====".format(item["class"], item["method"], item["rva"]))
             print(item["native_pseudocode"][:native_limit])
-            if item["method"] in {"Update", "UpdateRotation", "Punch", "StartPunch", "StopHook", "StartHook", "OnCollisionEnter2D"}:
+            if item["method"] in {"Update", "UpdateRotation", "Punch", "Keke", "LastPunch", "StartPunch", "StopHook", "StartHook", "OnCollisionEnter2D"}:
                 print("===== ORIGINAL ARM64 DISASSEMBLY {}.{} =====".format(item["class"], item["method"]))
                 disassembly_limit = 36000 if item["method"] == "Update" else 18000
                 print(item["native_disassembly"][:disassembly_limit])
