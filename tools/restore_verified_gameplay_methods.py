@@ -49,7 +49,7 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
-    ("Player", "FixedUpdate"): {
+    ("Player", "FixedUpdate", ""): {
         "body": """
         Vector2 velocity = r2D.velocity;
         float speedLimit = maxSpeed;
@@ -80,7 +80,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             },
         },
     },
-    ("Mob", "Freeze"): {
+    ("Mob", "Freeze", ""): {
         "body": """
         if (!apparitionCompleted || isFreezed || isProjectile)
         {
@@ -130,7 +130,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             },
         },
     },
-    ("Mob", "Unfreeze"): {
+    ("Mob", "Unfreeze", ""): {
         "body": """
         if (!isFreezed)
         {
@@ -174,7 +174,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             },
         },
     },
-    ("Shoot", "FirstPoint"): {
+    ("Shoot", "FirstPoint", ""): {
         "body": """
         if (CollectionExtensions.Any(middlePoints))
         {
@@ -204,7 +204,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             },
         },
     },
-    ("Player", "StartBall"): {
+    ("Player", "StartBall", ""): {
         "body": """
         if (!ball)
         {
@@ -233,7 +233,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             "public const Sounds ktTransform = 47;",
         ],
     },
-    ("Player", "FootStep"): {
+    ("Player", "FootStep", ""): {
         "body": """
         Transform playerTransform = base.transform;
         FMODUtils.Play(Sounds.ktHitWall, update3DAttributes: false, playerTransform);
@@ -288,7 +288,7 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
 
 def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str, str, str]]:
     """Add only uniquely mapped, clean methods from the audited original core classes."""
-    explicit = {(cls, name) for cls, name, _ in METHODS}
+    explicit = {(cls, name, params.strip()) for cls, name, params in METHODS}
     # These methods are marker-free but have side effects that need dedicated
     # semantic review before their bodies can be promoted into the Unity project.
     manual_review_required = {
@@ -307,7 +307,7 @@ def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str,
         params = row.get("parameters")
         if cls not in allowed_classes or not name or params is None:
             continue
-        if (cls, name) in explicit or (cls, name) in manual_review_required:
+        if (cls, name, str(params).strip()) in explicit or (cls, name) in manual_review_required:
             continue
         if row.get("triage") != "no_decompiler_markers":
             continue
@@ -408,7 +408,7 @@ def main() -> None:
             and str(row.get("parameters", "")).strip() == params.strip()
         ]
         audit_row = matching_audit[0] if len(matching_audit) == 1 else None
-        manual_spec = MANUAL_NATIVE_RESTORATIONS.get(key)
+        manual_spec = MANUAL_NATIVE_RESTORATIONS.get((class_name, method_name, params.strip()))
         if not audit_row or (audit_row.get("triage") != "no_decompiler_markers" and manual_spec is None):
             errors.append(f"{class_name}.{method_name}: source audit did not certify a marker-free candidate or an explicit native-reviewed exception.")
             results.append({"class": class_name, "method": method_name, "status": "blocked_source_audit"})
