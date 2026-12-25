@@ -1,5 +1,6 @@
 def extract_animator_parameters(tree):
-    parameters = tree.get("m_AnimatorParameters", []) if isinstance(tree, dict) else []
+    parameters = (tree.get("m_AnimatorParameters", []) if isinstance(tree, dict)
+                  else getattr(tree, "m_AnimatorParameters", []))
     result = []
     for parameter in parameters or []:
         if isinstance(parameter, dict):
