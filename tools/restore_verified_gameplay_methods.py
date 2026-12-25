@@ -27,6 +27,7 @@ METHODS = [
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
     ("Player", "GetInteractivity", ""),
     ("Player", "IsDead", ""),
+    ("Player", "FixedUpdate", ""),
     ("Player", "StartMove", ""),
     ("Player", "UpdateInteractivity", "bool value"),
     ("Player", "EndPunch", ""),
@@ -48,6 +49,37 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Player", "FixedUpdate"): {
+        "body": """
+        Vector2 velocity = r2D__BackingField.velocity;
+        float speedLimit = maxSpeed;
+        if (velocity.magnitude > speedLimit)
+        {
+            Vector2 normalizedVelocity = velocity.normalized;
+            r2D__BackingField.velocity = normalizedVelocity * speedLimit;
+        }
+    """,
+        "source_fragments": [
+            "Vector2 velocity = r2D__BackingField.velocity;",
+            "float num = maxSpeed;",
+            "Rigidbody2D rigidbody2D = r2D__BackingField;",
+            "rigidbody2D.velocity = velocity3;",
+        ],
+        "native_fragments": [
+            "param_3 + 0xe8",
+            "param_3 + 0x3c",
+            "FUN_01a1c874",
+            "FUN_01a1c904",
+            "DAT_01bc9e30",
+            "SQRT(fVar3 * fVar3 + param_2 * param_2)",
+        ],
+        "field_offsets": {
+            "Player": {
+                "maxSpeed": "0x3C",
+                "<r2D>k__BackingField": "0xE8",
+            },
+        },
+    },
     ("Mob", "Freeze"): {
         "body": """
         if (!apparitionCompleted || isFreezed || isProjectile)
