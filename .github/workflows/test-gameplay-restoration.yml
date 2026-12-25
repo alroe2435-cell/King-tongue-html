@@ -8,6 +8,7 @@ on:
       - "tools/audit_decompiled_gameplay.py"
       - "tools/audit_player_runtime.py"
       - "tools/audit_cross_system_gameplay.py"
+      - "tools/retest_player_restoration.py"
       - "tests/test_cross_system_gameplay_audit.py"
       - "tests/test_dynamic_gameplay_restore.py"
       - ".github/workflows/test-gameplay-restoration.yml"
@@ -32,6 +33,7 @@ jobs:
             tools/audit_decompiled_gameplay.py \
             tools/audit_player_runtime.py \
             tools/audit_cross_system_gameplay.py \
+            tools/retest_player_restoration.py \
             tests/test_dynamic_gameplay_restore.py \
             tests/test_cross_system_gameplay_audit.py
       - name: Run evidence-gate and cross-system audit tests
