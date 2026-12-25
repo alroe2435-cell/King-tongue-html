@@ -13,6 +13,7 @@ CORE = {
     "WaveData", "WaveMobData", "Mob", "Banana", "Save", "Settings",
     "LevelSelect", "Tutorial", "Victory", "SoundManager", "Camera2D",
     "GameplayTweaker", "TargetingMob", "WalkingMob", "FlyingMob",
+    "Feedback", "MobPortal", "Portal", "Bumper", "InfiniteSpike",
     "Bananaballon", "Bananabunker", "Bananacopter", "BananaDino",
     "Bananagrenade", "Bananapichon", "Bananazooka", "Banazai",
 }
@@ -26,13 +27,13 @@ def parse(path: Path):
     types = []
     for i, match in enumerate(matches):
         index = int(match.group(2))
-        if not 1702 <= index <= 2150:
-            continue
         start = match.start()
         end = matches[i + 1].start() if i + 1 < len(matches) else len(source)
         block = source[start:end]
         declaration = match.group(1).strip()
         name = type_name(declaration)
+        if not (1702 <= index <= 2150 or name.split(".")[0] in CORE):
+            continue
         fields, methods = [], []
         lines = block.splitlines()
         in_fields = False
