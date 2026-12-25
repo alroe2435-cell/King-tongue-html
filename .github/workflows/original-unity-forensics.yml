@@ -19,6 +19,7 @@ on:
       - "tools/validate_unity_reconstruction_project.py"
       - "tools/disassemble_gameplay_methods.py"
       - "tests/test_disassemble_gameplay_methods.py"
+      - "tests/test_unity_project_validator.py"
       - "tools/build_wasm_recovery_manifest.py"
       - "tools/verify_wasm_primitives.py"
       - "tools/audit_player_runtime.py"
@@ -68,10 +69,12 @@ jobs:
             tests/test_dynamic_gameplay_restore.py \
             tests/test_cross_system_gameplay_audit.py \
             tests/test_disassemble_gameplay_methods.py \
-            tools/ghidra-scripts/DecompileGameplay.py
+            tools/ghidra-scripts/DecompileGameplay.py \
+            tools/validate_unity_reconstruction_project.py
           python3 -m unittest discover -s tests -p 'test_dynamic_gameplay_restore.py'
           python3 -m unittest discover -s tests -p 'test_cross_system_gameplay_audit.py'
           python3 -m unittest discover -s tests -p 'test_disassemble_gameplay_methods.py'
+          python3 -m unittest discover -s tests -p 'test_unity_project_validator.py'
 
       - name: Download and verify the exact original release
         env:
