@@ -95,8 +95,16 @@ def select_methods(api):
                     "signature": signature,
                     "selection_reasons": reasons,
                 })
+    missing_api_targets = sorted(EXTRA_RVAS - extra_found)
+    for rva in missing_api_targets:
+        selected.append({
+            "class": "UnresolvedCallTarget",
+            "rva": hex(rva),
+            "signature": "unresolved_call_target_" + hex(rva),
+            "selection_reasons": ["synthetic_unresolved_call_target"],
+        })
     selected.sort(key=lambda item: int(item["rva"], 16))
-    return selected, sorted(EXTRA_RVAS - extra_found)
+    return selected, missing_api_targets
 
 
 def main():
@@ -174,6 +182,7 @@ def main():
         "selected_method_count": len(selected),
         "unresolved_call_target_rvas": [hex(value) for value in sorted(EXTRA_RVAS)],
         "unresolved_call_targets_not_found": [hex(value) for value in unresolved_call_targets_not_found],
+        "synthetic_unresolved_call_target_count": sum(1 for item in selected if "synthetic_unresolved_call_target" in item.get("selection_reasons", [])),
         "disassembled_method_count": len(rows),
         "instruction_count": sum(row.get("instruction_count", 0) for row in rows),
         "methods": rows,
