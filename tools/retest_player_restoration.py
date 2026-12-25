@@ -227,9 +227,15 @@ def write_native_review_packet():
         "MobPortal": "MonoBehaviour", "Portal": "MonoBehaviour", "Bumper": "MonoBehaviour",
         "InfiniteSpike": "MonoBehaviour",
     }
-    for class_name, base_name in class_bases.items():
+    for class_name, fallback_base in class_bases.items():
+        declaration = re.search(
+            r"(?m)^public (?:abstract )?class " + re.escape(class_name) + r"\s*:\s*([^\n]+)",
+            dump,
+        )
+        base_name = declaration.group(1).strip() if declaration else fallback_base
         class_text = dump_class_body(dump, class_name, base_name)
         fields = re.findall(r"(?m)^\s*(?:public|private|protected|internal)\s+.+?\s+([^\s;]+)\s*;\s*//\s*(0x[0-9A-Fa-f]+)", class_text)
+        print("CLASS BASE {}: {}".format(class_name, base_name if declaration else "not found"))
         print("FIELD OFFSETS {}: ".format(class_name) + ", ".join("{}={}".format(name, offset) for name, offset in fields))
 
 def main():
