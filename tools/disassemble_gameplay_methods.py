@@ -48,6 +48,7 @@ TARGETS = {
     "KingTongueMain": ["Start(", "ResetTimeScale", "set_timeScale", "get_timeScale"],
 }
 MAX_FUNCTION_BYTES = 0x4000
+EXTRA_RVAS = {0x8F2384, 0x90D6D8}  # exact unresolved Cpp2IL call targets from Player/Shoot methods
 
 
 def method_rvas(api):
@@ -67,6 +68,37 @@ def method_rvas(api):
     return sorted(addresses)
 
 
+def select_methods(api):
+    selected = []
+    extra_found = set()
+    for type_info in api.get("types", []):
+        class_name = type_info.get("name", "")
+        for method in type_info.get("methods", []):
+            signature = method.get("signature", "")
+            rva_text = method.get("rva")
+            if not rva_text:
+                continue
+            try:
+                rva = int(rva_text, 16)
+            except (TypeError, ValueError):
+                continue
+            reasons = []
+            if class_name in TARGETS and any(term in signature for term in TARGETS[class_name]):
+                reasons.append("core_gameplay_target")
+            if rva in EXTRA_RVAS:
+                reasons.append("unresolved_call_target")
+                extra_found.add(rva)
+            if reasons:
+                selected.append({
+                    "class": class_name,
+                    "rva": rva_text,
+                    "signature": signature,
+                    "selection_reasons": reasons,
+                })
+    selected.sort(key=lambda item: int(item["rva"], 16))
+    return selected, sorted(EXTRA_RVAS - extra_found)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--api", default="diagnostics/il2cpp-game-api.json")
@@ -80,20 +112,7 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     api = json.loads(Path(args.api).read_text(encoding="utf-8"))
 
-    selected = []
-    for type_info in api.get("types", []):
-        class_name = type_info.get("name", "")
-        if class_name not in TARGETS:
-            continue
-        for method in type_info.get("methods", []):
-            signature = method.get("signature", "")
-            if any(term in signature for term in TARGETS[class_name]) and method.get("rva"):
-                selected.append({
-                    "class": class_name,
-                    "rva": method["rva"],
-                    "signature": signature,
-                })
-    selected.sort(key=lambda item: int(item["rva"], 16))
+    selected, unresolved_call_targets_not_found = select_methods(api)
 
     all_starts = method_rvas(api)
     rows = []
@@ -153,6 +172,8 @@ def main():
         "known_method_start_count": len(all_starts),
         "max_function_bytes": MAX_FUNCTION_BYTES,
         "selected_method_count": len(selected),
+        "unresolved_call_target_rvas": [hex(value) for value in sorted(EXTRA_RVAS)],
+        "unresolved_call_targets_not_found": [hex(value) for value in unresolved_call_targets_not_found],
         "disassembled_method_count": len(rows),
         "instruction_count": sum(row.get("instruction_count", 0) for row in rows),
         "methods": rows,
