@@ -350,6 +350,11 @@ UNSAFE_MARKERS = (
     "Unknown result type",
 )
 
+
+def source_body_requires_manual_review(source_body: str, manual_spec: dict | None) -> bool:
+    return any(marker in source_body for marker in UNSAFE_MARKERS) and manual_spec is None
+
+
 def block_end(text: str, opening: int) -> int:
     depth = 0
     state = "code"
@@ -466,7 +471,7 @@ def main() -> None:
         tm, to, tc = target_method
         source_body = source_text[so + 1:sc]
         target_body = target_text[to + 1:tc]
-        if any(marker in source_body for marker in UNSAFE_MARKERS) and manual_spec is None:
+        if source_body_requires_manual_review(source_body, manual_spec):
             errors.append(f"{class_name}.{method_name}: decompiled body contains unresolved markers.")
             results.append({"class": class_name, "method": method_name, "status": "blocked_body_markers"})
             continue
