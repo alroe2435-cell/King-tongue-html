@@ -1,15 +1,7 @@
 name: King Tongue - extract Unity game assets
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
-  workflow_run:
-    workflows:
-      - King Tongue - inspect original game and prepare HTML port
-    types:
-      - completed
 
 permissions:
   contents: read
