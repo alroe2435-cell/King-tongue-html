@@ -3,6 +3,7 @@ import unittest
 from tools.audit_cross_system_gameplay import CORE_CLASSES, build_report, signature_parts
 from tools.audit_decompiled_gameplay import CORE as SOURCE_AUDIT_FILES
 from tools.disassemble_gameplay_methods import FULL_AUDIT_CLASSES
+from tools.restore_verified_gameplay_methods import ALLOWED_CLASSES
 
 
 class CrossSystemGameplayAuditTests(unittest.TestCase):
@@ -10,6 +11,7 @@ class CrossSystemGameplayAuditTests(unittest.TestCase):
         source_classes = {name.removesuffix(".cs") for name in SOURCE_AUDIT_FILES}
         self.assertEqual(source_classes, set(CORE_CLASSES))
         self.assertEqual(source_classes, FULL_AUDIT_CLASSES)
+        self.assertEqual(source_classes, ALLOWED_CLASSES)
 
     def test_signature_parser_preserves_overload_parameters(self):
         self.assertEqual(
