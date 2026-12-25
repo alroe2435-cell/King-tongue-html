@@ -95,6 +95,27 @@ def resolve_il2cpp_static_string(pointer_symbol):
                 "error": str(exc)[:300]}
 
 
+def resolve_il2cpp_static_float(symbol):
+    match = re.fullmatch(r"DAT_([0-9a-fA-F]+)", str(symbol))
+    if not match:
+        return {"symbol": str(symbol), "status": "invalid_symbol"}
+    try:
+        address = currentProgram.getAddressFactory().getDefaultAddressSpace().getAddress(
+            int(match.group(1), 16)
+        )
+        memory = currentProgram.getMemory()
+        if not memory.contains(address):
+            return {"symbol": str(symbol), "status": "address_unmapped"}
+        return {"symbol": str(symbol), "status": "resolved", "value": memory.getFloat(address)}
+    except Exception as exc:
+        return {"symbol": str(symbol), "status": "resolution_error", "error": str(exc)[:300]}
+
+
+def resolve_static_floats(c_text):
+    symbols = sorted(set(re.findall(r"DAT_[0-9a-fA-F]+", c_text)))
+    return [resolve_il2cpp_static_float(symbol) for symbol in symbols]
+
+
 def resolve_static_strings(c_text):
     symbols = sorted(set(re.findall(r"PTR_DAT_[0-9a-fA-F]+", c_text)))
     return [resolve_il2cpp_static_string(symbol) for symbol in symbols]
@@ -282,10 +303,16 @@ for method_index, item in enumerate(prepared, 1):
 
         c_text = result.getDecompiledFunction().getC()
         static_strings = resolve_static_strings(c_text)
+        static_floats = resolve_static_floats(c_text)
         for string_row in static_strings:
             if string_row.get("status") == "resolved":
                 print("[Ghidra] IL2CPP static string %s = %s" % (
                     string_row.get("symbol"), string_row.get("string")
+                ), flush=True)
+        for float_row in static_floats:
+            if float_row.get("status") == "resolved":
+                print("[Ghidra] IL2CPP static float %s = %.9g" % (
+                    float_row.get("symbol"), float_row.get("value")
                 ), flush=True)
         filename = item["safe_name"] + ".c"
         with open(os.path.join(out_dir, filename), "w") as output:
@@ -307,6 +334,7 @@ for method_index, item in enumerate(prepared, 1):
                         "memory_block_name": memory_block_name,
                         "ghidra_instruction_preview": instruction_preview,
                         "static_string_references": static_strings,
+                        "static_float_references": static_floats,
                         "output": filename, "c_bytes": len(c_text)})
     except Exception as exc:
         records.append({"class": item["class"], "signature": item["signature"],
@@ -328,11 +356,16 @@ for method_index, item in enumerate(prepared, 1):
 decompiler.dispose()
 
 static_string_rows = []
+static_float_rows = []
 for method_row in records:
     static_string_rows.extend(method_row.get("static_string_references", []))
+    static_float_rows.extend(method_row.get("static_float_references", []))
 unique_static_strings = {}
+unique_static_floats = {}
 for string_row in static_string_rows:
     unique_static_strings[string_row.get("symbol", "")] = string_row
+for float_row in static_float_rows:
+    unique_static_floats[float_row.get("symbol", "")] = float_row
 
 summary = {
     "format": "king-tongue-ghidra-gameplay-decompilation-v7-static-string-recovery",
@@ -344,6 +377,9 @@ summary = {
     "static_string_reference_count": len(unique_static_strings),
     "resolved_static_string_count": sum(1 for item in unique_static_strings.values() if item.get("status") == "resolved"),
     "static_string_references": list(unique_static_strings.values()),
+    "static_float_reference_count": len(unique_static_floats),
+    "resolved_static_float_count": sum(1 for item in unique_static_floats.values() if item.get("status") == "resolved"),
+    "static_float_references": list(unique_static_floats.values()),
     "methods": records
 }
 with open(os.path.join(out_dir, "ghidra-gameplay-summary.json"), "w") as handle:
