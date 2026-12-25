@@ -2,6 +2,7 @@
 """Restore only gameplay methods corroborated by clean C# and native Ghidra evidence."""
 from __future__ import annotations
 import json
+import math
 import re
 from pathlib import Path
 
