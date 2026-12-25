@@ -6,6 +6,7 @@
 import json
 import os
 import re
+import struct
 import time
 from jpype import JArray, JByte
 from ghidra.app.decompiler import DecompInterface
@@ -107,10 +108,26 @@ def resolve_il2cpp_static_string(pointer_symbol):
             if decoded.get("status") == "resolved":
                 decoded["pointer_value"] = hex(pointer_value)
                 return decoded
+        pointer_candidate = address_space.getAddress(pointer_value) if pointer_value else target_address
+        pointer_decode = decode_il2cpp_string_at(pointer_candidate, pointer_symbol, "indirect_pointer")
+        try:
+            target_data = currentProgram.getListing().getDataAt(target_address)
+            target_type = target_data.getDataType().getName() if target_data else "no_data"
+        except Exception:
+            target_type = "unavailable"
+        try:
+            pointer_data = currentProgram.getListing().getDataAt(pointer_candidate)
+            pointer_type = pointer_data.getDataType().getName() if pointer_data else "no_data"
+        except Exception:
+            pointer_type = "unavailable"
         return {"symbol": str(pointer_symbol), "status": "unresolved",
                 "direct_status": direct.get("status"),
                 "direct_length": direct.get("length"),
-                "pointer_value": hex(pointer_value) if pointer_value else "0"}
+                "pointer_value": hex(pointer_value) if pointer_value else "0",
+                "pointer_target_status": pointer_decode.get("status"),
+                "pointer_target_length": pointer_decode.get("length"),
+                "symbol_target_data_type": target_type,
+                "pointer_target_data_type": pointer_type}
     except Exception as exc:
         return {"symbol": str(pointer_symbol), "status": "resolution_error",
                 "error": str(exc)[:300]}
@@ -132,7 +149,9 @@ def resolve_il2cpp_static_float(symbol):
         memory = currentProgram.getMemory()
         if not memory.contains(address):
             return {"symbol": str(symbol), "status": "address_unmapped"}
-        return {"symbol": str(symbol), "status": "resolved", "value": memory.getFloat(address)}
+        raw_bits = memory.getInt(address) & 0xffffffff
+        value = struct.unpack("<f", struct.pack("<I", raw_bits))[0]
+        return {"symbol": str(symbol), "status": "resolved", "value": value, "raw_bits": hex(raw_bits)}
     except Exception as exc:
         return {"symbol": str(symbol), "status": "resolution_error", "error": str(exc)[:300]}
 
@@ -406,6 +425,14 @@ summary = {
     "static_float_reference_count": len(unique_static_floats),
     "resolved_static_float_count": sum(1 for item in unique_static_floats.values() if item.get("status") == "resolved"),
     "static_float_references": list(unique_static_floats.values()),
+    "static_string_resolution_status_counts": {
+        status: sum(1 for item in unique_static_strings.values() if item.get("status") == status)
+        for status in sorted(set(item.get("status", "unknown") for item in unique_static_strings.values()))
+    },
+    "static_float_resolution_status_counts": {
+        status: sum(1 for item in unique_static_floats.values() if item.get("status") == status)
+        for status in sorted(set(item.get("status", "unknown") for item in unique_static_floats.values()))
+    },
     "methods": records
 }
 with open(os.path.join(out_dir, "ghidra-gameplay-summary.json"), "w") as handle:
