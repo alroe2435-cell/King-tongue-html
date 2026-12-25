@@ -173,7 +173,9 @@ def write_native_review_packet():
                 print("STRING REF {}.{} {} status={} path={} pointer={} direct={}".format(
                     item["class"], item["method"], string_row.get("symbol"),
                     string_row.get("status"), string_row.get("resolution_path"),
-                    string_row.get("pointer_value"), string_row.get("direct_status")))
+                    string_row.get("pointer_value"), string_row.get("direct_status"),
+                    string_row.get("pointer_target_status"), string_row.get("symbol_target_data_type"),
+                    string_row.get("pointer_target_data_type")))
         for float_row in item["static_float_references"]:
             if float_row.get("status") == "resolved":
                 print("RESOLVED FLOAT {}.{} {} = {}".format(
