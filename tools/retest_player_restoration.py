@@ -44,8 +44,13 @@ def main():
         raise SystemExit("Player.FixedUpdate did not receive the expected native-reviewed velocity clamp.")
     if method_body(game_state, "OnQuit").strip():
         raise SystemExit("GameState.OnQuit should remain withheld for dedicated analytics review.")
+    shoot = EXPORT / "Shoot.cs"
+    first_point = method_body(shoot, "FirstPoint")
+    if "CollectionExtensions.Any(middlePoints)" not in first_point or "return source.transform.position;" not in first_point:
+        raise SystemExit("Shoot.FirstPoint did not receive the native-reviewed tether endpoint implementation.")
 
     print("PASS: Player.FixedUpdate restored from verified ARM64/field evidence.")
+    print("PASS: Shoot.FirstPoint restored from verified tether field/native evidence.")
     print("PASS: GameState.OnQuit remains withheld pending analytics/native review.")
     report = json.loads((ROOT / "verified-gameplay-restoration.json").read_text(encoding="utf-8"))
     print("RESTORATION ERRORS:", json.dumps(report.get("errors", []), indent=2))
