@@ -109,6 +109,7 @@ jobs:
             diagnostics/cross-system-gameplay-audit/cross-system-gameplay-audit.json
             diagnostics/cross-system-gameplay-audit/cross-system-gameplay-audit.md
             diagnostics/native-review-packet/native-review-packet.json
+            diagnostics/native-review-packet/animator-controller-parameters.json
             diagnostics/native-review-packet/native-review-packet.md
             diagnostics/player-runtime-audit/player-runtime-audit.json
             diagnostics/player-runtime-audit/player-runtime-audit.md
