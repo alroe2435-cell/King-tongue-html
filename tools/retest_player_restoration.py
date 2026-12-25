@@ -50,8 +50,8 @@ def write_native_review_packet():
     disassembly_path = ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json"
     disassembly = json.loads(disassembly_path.read_text(encoding="utf-8")) if disassembly_path.is_file() else {}
     review_targets = {
-        "Player": {"Awake", "Update", "LateUpdate", "UpdateRotation", "Punch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"},
-        "Shoot": {"LastPoint", "FirstPoint", "Update", "LateUpdate", "FixedUpdate", "IsHooked"},
+        "Player": {"Awake", "Update", "LateUpdate", "UpdateRotation", "Punch", "Keke", "LastPunch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"},
+        "Shoot": {"LastPoint", "FirstPoint", "Update", "LateUpdate", "FixedUpdate", "IsHooked", "ApplyHook", "MoveHook", "CheckMiddlePoints", "Grap"},
         "GameState": {"Awake", "Start", "Next", "DoRestart", "Collect", "OnQuit"},
         "Level": {"Awake", "Start", "OnDestroy"},
         "Mob": {"Awake", "Start", "Update", "FixedUpdate", "SetProjectile", "OnCollisionEnter2D"},
@@ -191,7 +191,9 @@ def write_native_review_packet():
             print("===== ORIGINAL ARM64 DISASSEMBLY Camera2D.SetAspectRatio =====")
             print(item["native_disassembly"][:6000])
     review_non_player = {
-        ("Shoot", "LastPoint"), ("GameState", "DoRestart"), ("Level", "Start"),
+        ("Shoot", "LastPoint"), ("Shoot", "ApplyHook"), ("Shoot", "MoveHook"),
+        ("Shoot", "CheckMiddlePoints"), ("Shoot", "Grap"),
+        ("GameState", "DoRestart"), ("Level", "Start"),
         ("Mob", "Awake"), ("Mob", "OnCollisionEnter2D"), ("Camera2D", "Awake"),
         ("Camera2D", "SetAspectRatio"), ("Banana", "Init"), ("Banana", "LateUpdate"),
     }
@@ -200,7 +202,10 @@ def write_native_review_packet():
             print("===== REVIEW CANDIDATE {}.{} ({}) C# =====".format(item["class"], item["method"], item["rva"]))
             print(item["source_body"][:3500])
             print("===== REVIEW CANDIDATE {}.{} ({}) NATIVE =====".format(item["class"], item["method"], item["rva"]))
-            print(item["native_pseudocode"][:4500])
+            print(item["native_pseudocode"][:9000])
+            if item["class"] == "Shoot":
+                print("===== ORIGINAL ARM64 DISASSEMBLY Shoot.{} =====".format(item["method"]))
+                print(item["native_disassembly"][:14000])
     dump_path = ROOT / "il2cpp-dump/arm64-v8a/dump.cs"
     dump = dump_path.read_text(encoding="utf-8", errors="replace") if dump_path.is_file() else ""
     class_bases = {"Player": "MonoBehaviour", "Shoot": "MonoBehaviour", "GameState": "MonoBehaviour",
