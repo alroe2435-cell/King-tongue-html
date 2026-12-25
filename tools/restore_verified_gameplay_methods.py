@@ -505,15 +505,17 @@ def resolve_manual_body_template(spec: dict, ghidra_row: dict) -> tuple[str, lis
     for symbol, placeholder in spec.get("required_static_strings", {}).items():
         value = string_rows.get(symbol)
         token = "{{" + placeholder + "}}"
-        if not isinstance(value, str) or token not in body:
-            failures.append(f"Required static string is unresolved: {symbol}.")
+        if (not isinstance(value, str) or not value.strip()
+                or "\\x00" in value or token not in body):
+            failures.append(f"Required static string is unresolved or invalid: {symbol}.")
             continue
         body = body.replace(token, json.dumps(value))
     for symbol, placeholder in spec.get("required_static_floats", {}).items():
         value = float_rows.get(symbol)
         token = "{{" + placeholder + "}}"
-        if not isinstance(value, (int, float)) or token not in body:
-            failures.append(f"Required static float is unresolved: {symbol}.")
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(float(value)) or token not in body):
+            failures.append(f"Required static float is unresolved or non-finite: {symbol}.")
             continue
         literal = format(float(value), ".9g")
         if "." not in literal and "e" not in literal.lower():
