@@ -1,0 +1,61 @@
+name: King Tongue - inspect original Player native logic
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-player-native-logic.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect-player:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate latest successful original runtime reconstruction
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUN_ID="$(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          test -n "$RUN_ID"
+          test "$RUN_ID" != "null"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Using forensics run $RUN_ID"
+
+      - name: Download original native Player pseudocode
+        uses: actions/download-artifact@v4
+        with:
+          name: king-tongue-original-unity-il2cpp-forensics
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: diagnostics
+
+      - name: Publish evidence for core Player methods
+        run: |
+          set -euo pipefail
+          REPORT="diagnostics/player-runtime-audit/player-runtime-audit.md"
+          PSEUDOCODE="diagnostics/player-runtime-audit/player-movement-native-pseudocode.txt"
+          test -s "$REPORT"
+          test -s "$PSEUDOCODE"
+          {
+            echo "# Original King Tongue Player native analysis"
+            echo
+            cat "$REPORT"
+            echo
+            echo "## Decompiled native ARM64 evidence"
+            echo
+            cat "$PSEUDOCODE"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "===== PLAYER RUNTIME AUDIT ====="
+          cat "$REPORT"
+          echo "===== ORIGINAL PLAYER NATIVE PSEUDOCODE ====="
+          cat "$PSEUDOCODE"
