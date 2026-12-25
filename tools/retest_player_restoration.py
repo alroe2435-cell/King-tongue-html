@@ -2,6 +2,7 @@
 """Reapply current evidence-gated restorations to the latest successful forensic artifact."""
 from pathlib import Path
 import json
+import re
 
 from restore_verified_gameplay_methods import dump_class_body, find_method, main as restore_main
 
