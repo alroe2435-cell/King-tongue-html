@@ -55,22 +55,23 @@ def main():
     report = json.loads((ROOT / "verified-gameplay-restoration.json").read_text(encoding="utf-8"))
     print("RESTORATION ERRORS:", json.dumps(report.get("errors", []), indent=2))
     shoot_source = ROOT / "decompiled-gameplay/Shoot.cs"
-    shoot_method = find_method(shoot_source.read_text(encoding="utf-8", errors="replace"), "FirstPoint", "")
-    if shoot_method:
-        source_text = shoot_source.read_text(encoding="utf-8", errors="replace")
-        _, opening, closing = shoot_method
-        print("===== SHOOT.FIRSTPOINT RECOVERED C# =====")
-        print(source_text[opening + 1:closing])
+    source_text = shoot_source.read_text(encoding="utf-8", errors="replace")
     audit = json.loads((ROOT / "gameplay-source-audit/gameplay-source-audit.json").read_text(encoding="utf-8"))
-    api_rows = [row for row in audit.get("methods", []) if row.get("class") == "Shoot" and row.get("name") == "FirstPoint"]
-    if len(api_rows) == 1 and len(api_rows[0].get("api_rvas", [])) == 1:
-        rva = str(api_rows[0]["api_rvas"][0])
-        native = json.loads((ROOT / "ghidra-gameplay/ghidra-gameplay-summary.json").read_text(encoding="utf-8"))
-        native_rows = [row for row in native.get("methods", []) if row.get("class") == "Shoot" and str(row.get("rva")) == rva]
-        if len(native_rows) == 1:
-            pseudocode = ROOT / "ghidra-gameplay" / native_rows[0]["output"]
-            print("===== SHOOT.FIRSTPOINT ORIGINAL NATIVE PSEUDOCODE =====")
-            print(pseudocode.read_text(encoding="utf-8", errors="replace"))
+    native = json.loads((ROOT / "ghidra-gameplay/ghidra-gameplay-summary.json").read_text(encoding="utf-8"))
+    for method_name in ("FirstPoint", "LastPoint"):
+        shoot_method = find_method(source_text, method_name, "")
+        if shoot_method:
+            _, opening, closing = shoot_method
+            print(f"===== SHOOT.{method_name.upper()} RECOVERED C# =====")
+            print(source_text[opening + 1:closing])
+        api_rows = [row for row in audit.get("methods", []) if row.get("class") == "Shoot" and row.get("name") == method_name]
+        if len(api_rows) == 1 and len(api_rows[0].get("api_rvas", [])) == 1:
+            rva = str(api_rows[0]["api_rvas"][0])
+            native_rows = [row for row in native.get("methods", []) if row.get("class") == "Shoot" and str(row.get("rva")) == rva]
+            if len(native_rows) == 1:
+                pseudocode = ROOT / "ghidra-gameplay" / native_rows[0]["output"]
+                print(f"===== SHOOT.{method_name.upper()} ORIGINAL NATIVE PSEUDOCODE =====")
+                print(pseudocode.read_text(encoding="utf-8", errors="replace"))
     print((ROOT / "verified-gameplay-restoration.md").read_text(encoding="utf-8"))
 
 
