@@ -1,0 +1,80 @@
+name: King Tongue - retest original Player restoration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/retest-player-restoration.yml"
+      - "tools/retest_player_restoration.py"
+      - "tools/restore_verified_gameplay_methods.py"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  retest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Locate latest successful original forensic artifact
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUN_ID="$(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          test -n "$RUN_ID"
+          test "$RUN_ID" != "null"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Using original forensic run $RUN_ID"
+
+      - name: Download original Unity and IL2CPP forensic evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: king-tongue-original-unity-il2cpp-forensics
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: diagnostics
+
+      - name: Reapply native-reviewed Player restoration
+        run: |
+          set -euo pipefail
+          python -m py_compile tools/retest_player_restoration.py tools/restore_verified_gameplay_methods.py
+          python tools/retest_player_restoration.py
+
+      - name: Sync updated scripts and restoration manifest into Unity project
+        run: |
+          set -euo pipefail
+          PROJECT="diagnostics/reconstructed-project/UnityProject"
+          SCRIPT_DIR="Assets/Scripts/Assembly-CSharp"
+          META_DIR="Assets/RecoveredMetadata"
+          test -d "$PROJECT/$SCRIPT_DIR"
+          test -d "$PROJECT/$META_DIR"
+          cp diagnostics/assetripper-export/ExportedProject/$SCRIPT_DIR/Player.cs "$PROJECT/$SCRIPT_DIR/Player.cs"
+          cp diagnostics/assetripper-export/ExportedProject/$SCRIPT_DIR/GameState.cs "$PROJECT/$SCRIPT_DIR/GameState.cs"
+          cp diagnostics/verified-gameplay-restoration.json "$PROJECT/$META_DIR/VerifiedGameplayMethodRestoration.json"
+          python tools/check_webgl_readiness.py
+          cat diagnostics/verified-gameplay-restoration.md
+          cat diagnostics/webgl-readiness.md
+
+      - name: Upload retested original Unity project
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-tongue-player-restoration-retest
+          path: |
+            diagnostics/reconstructed-project/UnityProject
+            diagnostics/verified-gameplay-restoration.json
+            diagnostics/verified-gameplay-restoration.md
+            diagnostics/webgl-readiness.json
+            diagnostics/webgl-readiness.md
+          if-no-files-found: error
+          retention-days: 30
