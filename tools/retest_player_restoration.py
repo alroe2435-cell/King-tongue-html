@@ -3,7 +3,7 @@
 from pathlib import Path
 import json
 
-from restore_verified_gameplay_methods import find_method, main as restore_main
+from restore_verified_gameplay_methods import dump_class_body, find_method, main as restore_main
 
 ROOT = Path("diagnostics")
 EXPORT = ROOT / "assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp"
@@ -100,6 +100,25 @@ def write_native_review_packet():
             print(item["source_body"][:5000])
             print(f"===== REVIEW CANDIDATE {item['class']}.{item['method']} ({item['rva']}) NATIVE =====")
             print(item["native_pseudocode"][:7000])
+    review_non_player = {
+        ("Shoot", "LastPoint"), ("GameState", "DoRestart"), ("Level", "Start"),
+        ("Mob", "Awake"), ("Mob", "OnCollisionEnter2D"), ("Camera2D", "Awake"),
+        ("Camera2D", "SetAspectRatio"), ("Banana", "Init"), ("Banana", "LateUpdate"),
+    }
+    for item in rows:
+        if (item["class"], item["method"]) in review_non_player:
+            print("===== REVIEW CANDIDATE {}.{} ({}) C# =====".format(item["class"], item["method"], item["rva"]))
+            print(item["source_body"][:3500])
+            print("===== REVIEW CANDIDATE {}.{} ({}) NATIVE =====".format(item["class"], item["method"], item["rva"]))
+            print(item["native_pseudocode"][:4500])
+    dump_path = ROOT / "il2cpp-dump/arm64-v8a/dump.cs"
+    dump = dump_path.read_text(encoding="utf-8", errors="replace") if dump_path.is_file() else ""
+    class_bases = {"Player": "MonoBehaviour", "Shoot": "MonoBehaviour", "GameState": "MonoBehaviour",
+                   "Level": "MonoBehaviour", "Mob": "Element", "Camera2D": "MonoBehaviour", "Banana": "MonoBehaviour"}
+    for class_name, base_name in class_bases.items():
+        class_text = dump_class_body(dump, class_name, base_name)
+        fields = re.findall(r"(?m)^\s*(?:public|private|protected|internal)\s+.+?\s+([^\s;]+)\s*;\s*//\s*(0x[0-9A-Fa-f]+)", class_text)
+        print("FIELD OFFSETS {}: ".format(class_name) + ", ".join("{}={}".format(name, offset) for name, offset in fields))
 
 def main():
     player = EXPORT / "Player.cs"
