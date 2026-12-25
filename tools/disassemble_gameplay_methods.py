@@ -53,6 +53,7 @@ FULL_AUDIT_CLASSES = {
     "Player", "Shoot", "GameState", "Level", "Mob", "Camera2D", "Banana",
     "KingTongueMain", "Feedback", "WalkingMob", "FlyingMob", "TargetingMob",
     "MobPortal", "Portal", "Bumper", "InfiniteSpike",
+    "Home", "SoundButton", "Save", "LoadingScreen", "PathAttribute", "SoundExtensions", "FMODOneShotEventEmitter", "FMODUtils", "SoundManager", "Settings", "LevelSelect", "Tutorial", "Victory"
 }
 
 
