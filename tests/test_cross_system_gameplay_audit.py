@@ -32,11 +32,13 @@ class CrossSystemGameplayAuditTests(unittest.TestCase):
         ]}
         report = build_report(api, audit, native, ghidra, restoration)
         self.assertEqual(len(report["methods"]), 2)
-        first, second = report["methods"]
-        self.assertTrue(first["native_verified"])
-        self.assertEqual(first["restoration_status"], "restored_from_verified_source")
-        self.assertFalse(second["native_verified"])
-        self.assertEqual(second["source_audit"], "requires_native_review")
+        by_parameters = {row["parameters"]: row for row in report["methods"]}
+        verified = by_parameters["float deltaTime"]
+        unverified = by_parameters["Vector2 direction"]
+        self.assertTrue(verified["native_verified"])
+        self.assertEqual(verified["restoration_status"], "restored_from_verified_source")
+        self.assertFalse(unverified["native_verified"])
+        self.assertEqual(unverified["source_audit"], "requires_native_review")
 
     def test_duplicate_audit_rows_are_not_treated_as_verified(self):
         api = {"types": [{"name": "Player", "methods": [
