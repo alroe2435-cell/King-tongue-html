@@ -28,7 +28,7 @@ permissions:
 
 concurrency:
   group: king-tongue-fast-restoration-tests-v1
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test-restoration:
