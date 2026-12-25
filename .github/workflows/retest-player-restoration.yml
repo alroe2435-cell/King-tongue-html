@@ -10,6 +10,7 @@ on:
       - "tools/audit_cross_system_gameplay.py"
       - "tools/check_webgl_readiness.py"
       - "tools/validate_unity_reconstruction_project.py"
+      - "tools/resolve_unity_asset_case_collisions.py"
       - "tests/test_dynamic_gameplay_restore.py"
       - "tests/test_cross_system_gameplay_audit.py"
   workflow_run:
@@ -92,7 +93,8 @@ jobs:
             echo "SYNCED original restored script: $SCRIPT.cs"
           done
           cp diagnostics/verified-gameplay-restoration.json "$PROJECT/$META_DIR/VerifiedGameplayMethodRestoration.json"
-          python -m py_compile tools/validate_unity_reconstruction_project.py tools/check_webgl_readiness.py
+          python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py
+          python tools/resolve_unity_asset_case_collisions.py --assets "$PROJECT/Assets"
           python tools/validate_unity_reconstruction_project.py --require-original-scenes
           python tools/check_webgl_readiness.py
           cat diagnostics/verified-gameplay-restoration.md
@@ -118,5 +120,6 @@ jobs:
             diagnostics/webgl-readiness.md
             diagnostics/reconstructed-project/unity-project-validation.json
             diagnostics/reconstructed-project/unity-project-validation.md
+            diagnostics/reconstructed-project/asset-case-collision-resolution.json
           if-no-files-found: error
           retention-days: 30
