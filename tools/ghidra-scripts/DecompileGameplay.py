@@ -58,7 +58,7 @@ def decode_il2cpp_string_at(target_address, symbol, resolution_path):
         return {"symbol": str(symbol), "status": "target_unmapped",
                 "resolution_path": resolution_path}
     length = memory.getInt(target_address.add(0x10))
-    if length < 0 or length > 512:
+    if length <= 0 or length > 512:
         return {"symbol": str(symbol), "status": "invalid_string_length",
                 "resolution_path": resolution_path, "length": length}
     chars = []
