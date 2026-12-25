@@ -51,48 +51,74 @@ def original_instruction_bytes(row, minimum=24):
     return result[:minimum]
 
 
+def decode_il2cpp_string_at(target_address, symbol, resolution_path):
+    memory = currentProgram.getMemory()
+    if not memory.contains(target_address):
+        return {"symbol": str(symbol), "status": "target_unmapped",
+                "resolution_path": resolution_path}
+    length = memory.getInt(target_address.add(0x10))
+    if length < 0 or length > 512:
+        return {"symbol": str(symbol), "status": "invalid_string_length",
+                "resolution_path": resolution_path, "length": length}
+    chars = []
+    for index in range(length):
+        low = memory.getByte(target_address.add(0x14 + index * 2)) & 0xff
+        high = memory.getByte(target_address.add(0x15 + index * 2)) & 0xff
+        codepoint = low | (high << 8)
+        if codepoint < 32 and codepoint not in (9, 10, 13):
+            return {"symbol": str(symbol), "status": "non_text_payload",
+                    "resolution_path": resolution_path, "length": length}
+        if codepoint > 127:
+            try:
+                chars.append(unichr(codepoint))
+            except NameError:
+                chars.append(chr(codepoint))
+        else:
+            chars.append(chr(codepoint))
+    return {"symbol": str(symbol), "status": "resolved",
+            "resolution_path": resolution_path, "string": "".join(chars),
+            "length": length}
+
+
 def resolve_il2cpp_static_string(pointer_symbol):
-    """Resolve a Ghidra PTR_DAT global that points to an IL2CPP UTF-16 string."""
+    """Resolve a Ghidra PTR_DAT label to an IL2CPP UTF-16 string object."""
     match = re.fullmatch(r"PTR_DAT_([0-9a-fA-F]+)", str(pointer_symbol))
     if not match:
         return {"symbol": str(pointer_symbol), "status": "invalid_symbol"}
     memory = currentProgram.getMemory()
     address_space = currentProgram.getAddressFactory().getDefaultAddressSpace()
     try:
-        global_address = address_space.getAddress(int(match.group(1), 16))
-        if not memory.contains(global_address):
-            return {"symbol": str(pointer_symbol), "status": "global_address_unmapped"}
-        pointer_value = memory.getLong(global_address)
+        target_address = address_space.getAddress(int(match.group(1), 16))
+        direct = decode_il2cpp_string_at(target_address, pointer_symbol, "symbol_target")
+        if direct.get("status") == "resolved":
+            return direct
+
+        pointer_value = memory.getLong(target_address)
         if pointer_value < 0:
             pointer_value = pointer_value & 0xffffffffffffffff
-        target_address = address_space.getAddress(pointer_value)
-        if not memory.contains(target_address):
-            return {"symbol": str(pointer_symbol), "status": "target_unmapped",
-                    "pointer_value": hex(pointer_value)}
-        length = memory.getInt(target_address.add(0x10))
-        if length < 1 or length > 512:
-            return {"symbol": str(pointer_symbol), "status": "invalid_string_length",
-                    "pointer_value": hex(pointer_value), "length": length}
-        chars = []
-        for index in range(length):
-            low = memory.getByte(target_address.add(0x14 + index * 2)) & 0xff
-            high = memory.getByte(target_address.add(0x15 + index * 2)) & 0xff
-            codepoint = low | (high << 8)
-            if codepoint < 32 and codepoint not in (9, 10, 13):
-                return {"symbol": str(pointer_symbol), "status": "non_text_payload",
-                        "pointer_value": hex(pointer_value), "length": length}
-            if codepoint > 127:
-                try:
-                    chars.append(unichr(codepoint))
-                except NameError:
-                    chars.append(chr(codepoint))
-            else:
-                chars.append(chr(codepoint))
-        return {"symbol": str(pointer_symbol), "status": "resolved",
-                "pointer_value": hex(pointer_value), "string": "".join(chars)}
+        candidates = []
+        if pointer_value:
+            candidates.append((pointer_value, "indirect_pointer"))
+            image_base = currentProgram.getImageBase().getOffset()
+            candidates.append((image_base + pointer_value, "image_base_plus_pointer"))
+        for candidate_value, path in candidates:
+            candidate = address_space.getAddress(candidate_value)
+            decoded = decode_il2cpp_string_at(candidate, pointer_symbol, path)
+            if decoded.get("status") == "resolved":
+                decoded["pointer_value"] = hex(pointer_value)
+                return decoded
+        return {"symbol": str(pointer_symbol), "status": "unresolved",
+                "direct_status": direct.get("status"),
+                "direct_length": direct.get("length"),
+                "pointer_value": hex(pointer_value) if pointer_value else "0"}
     except Exception as exc:
         return {"symbol": str(pointer_symbol), "status": "resolution_error",
                 "error": str(exc)[:300]}
+
+
+def resolve_static_strings(c_text):
+    symbols = sorted(set(re.findall(r"PTR_DAT_[0-9a-fA-F]+", c_text)))
+    return [resolve_il2cpp_static_string(symbol) for symbol in symbols]
 
 
 def resolve_il2cpp_static_float(symbol):
