@@ -21,6 +21,10 @@ permissions:
   actions: read
   contents: read
 
+concurrency:
+  group: king-tongue-restoration-retest-v2
+  cancel-in-progress: true
+
 jobs:
   retest:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
