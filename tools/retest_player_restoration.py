@@ -75,6 +75,7 @@ def write_native_review_packet():
             "parameters": row.get("parameters", ""), "rva": rvas[0],
             "source_audit": row.get("triage"),
             "instruction_count": matches[0].get("expected_instruction_count"),
+            "static_string_references": matches[0].get("static_string_references", []),
             "source_body": source_text[opening + 1:closing].strip(),
             "native_pseudocode": ghidra_path.read_text(encoding="utf-8", errors="replace").strip(),
         })
@@ -88,13 +89,23 @@ def write_native_review_packet():
     for item in rows:
         lines += [f"## {item['class']}.{item['method']}({item['parameters']})",
                   f"- RVA: {item['rva']}", f"- Source audit: {item['source_audit']}",
-                  f"- Native instructions: {item['instruction_count']}", "",
+                  f"- Native instructions: {item['instruction_count']}",
+                  "### Resolved original IL2CPP strings",
+                  *["    {} = {}".format(row.get("symbol"), row.get("string"))
+                    for row in item["static_string_references"] if row.get("status") == "resolved"],
+                  "",
                   "### Recovered C# body", *["    " + line for line in item["source_body"].splitlines()], "",
                   "### Original ARM64 Ghidra pseudocode", *["    " + line for line in item["native_pseudocode"].splitlines()], ""]
     (out / "native-review-packet.md").write_text("\n".join(lines), encoding="utf-8")
     print("NATIVE REVIEW PACKET METHODS:", len(rows))
     for item in rows:
-        print(f"REVIEW {item['class']}.{item['method']}({item['parameters']}) RVA={item['rva']} source={item['source_audit']} instructions={item['instruction_count']}")
+        print("REVIEW {}.{}({}) RVA={} source={} instructions={}".format(
+            item["class"], item["method"], item["parameters"], item["rva"],
+            item["source_audit"], item["instruction_count"]))
+        for string_row in item["static_string_references"]:
+            if string_row.get("status") == "resolved":
+                print("RESOLVED STRING {}.{} {} = {}".format(
+                    item["class"], item["method"], string_row.get("symbol"), string_row.get("string")))
     for item in rows:
         if item["class"] == "Player" and item["method"] in {"Update", "Awake", "UpdateRotation", "Punch", "StartPunch", "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"}:
             print(f"===== REVIEW CANDIDATE {item['class']}.{item['method']} ({item['rva']}) C# =====")
