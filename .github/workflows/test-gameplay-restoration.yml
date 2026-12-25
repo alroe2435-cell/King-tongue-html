@@ -12,6 +12,7 @@ on:
       - "tools/disassemble_gameplay_methods.py"
       - "tools/validate_unity_reconstruction_project.py"
       - "tools/extract_il2cpp_game_api.py"
+      - "tools/ghidra-scripts/DecompileGameplay.py"
       - "tests/test_extract_il2cpp_game_api.py"
       - "tests/test_unity_project_validator.py"
       - "tests/test_cross_system_gameplay_audit.py"
@@ -47,6 +48,7 @@ jobs:
             tools/disassemble_gameplay_methods.py \
             tools/validate_unity_reconstruction_project.py \
             tools/extract_il2cpp_game_api.py \
+            tools/ghidra-scripts/DecompileGameplay.py \
             tests/test_dynamic_gameplay_restore.py \
             tests/test_cross_system_gameplay_audit.py \
             tests/test_disassemble_gameplay_methods.py
