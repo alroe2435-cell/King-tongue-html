@@ -63,7 +63,7 @@ def write_native_review_packet():
         class_name, method_name = row.get("class"), row.get("name")
         rvas = sorted(set(str(value) for value in row.get("api_rvas", []) if value))
         normalized_own_rvas = {value.lower().replace("0x", "").lstrip("0") for value in rvas}
-        if method_name not in review_targets.get(class_name, set()) and not normalized_own_rvas.intersection({"8f2384", "90d6d8"}):
+        if method_name not in review_targets.get(class_name, set()) and not normalized_own_rvas.intersection({"8d6bbc", "8f2384", "903774", "90d6d8"}):
             continue
         if len(rvas) != 1:
             continue
