@@ -121,12 +121,25 @@ for obj in env.objects:
     if obj.type.name != "AnimatorController":
         continue
     try:
-        tree = obj.read_typetree()
+        try:
+            tree = obj.read_typetree()
+        except Exception:
+            tree = obj.read()
+        parameters = extract_animator_parameters(tree)
+        if not parameters:
+            try:
+                typed_data = obj.read()
+                parameters = extract_animator_parameters(typed_data)
+                tree_name = getattr(typed_data, "m_Name", "")
+            except Exception:
+                tree_name = ""
+        else:
+            tree_name = tree.get("m_Name", "") if isinstance(tree, dict) else getattr(tree, "m_Name", "")
         animator_controllers.append({
             "path_id": int(obj.path_id),
             "serialized_file_key": stable_file_key(obj.assets_file),
-            "name": str(tree.get("m_Name", "") or ""),
-            "parameters": extract_animator_parameters(tree),
+            "name": str(tree_name or ""),
+            "parameters": parameters,
         })
     except Exception as exc:
         animator_controller_errors.append({
