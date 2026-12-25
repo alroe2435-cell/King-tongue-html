@@ -229,7 +229,7 @@ def write_native_review_packet():
     }
     for class_name, fallback_base in class_bases.items():
         declaration = re.search(
-            r"(?m)^public (?:abstract )?class " + re.escape(class_name) + r"\s*:\s*([^\n]+)",
+            r"(?m)^(?:public|internal) (?:abstract |sealed |static |partial )*class " + re.escape(class_name) + r"\s*:\s*([^\n]+)",
             dump,
         )
         base_name = declaration.group(1).strip() if declaration else fallback_base
