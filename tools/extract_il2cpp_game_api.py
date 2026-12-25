@@ -14,6 +14,7 @@ CORE = {
     "LevelSelect", "Tutorial", "Victory", "SoundManager", "Camera2D",
     "GameplayTweaker", "TargetingMob", "WalkingMob", "FlyingMob",
     "Feedback", "MobPortal", "Portal", "Bumper", "InfiniteSpike",
+    "Home", "SoundButton", "Save", "LoadingScreen", "PathAttribute", "SoundExtensions", "FMODOneShotEventEmitter", "FMODUtils", "SoundManager", "Settings", "LevelSelect", "Tutorial", "Victory",
     "Bananaballon", "Bananabunker", "Bananacopter", "BananaDino",
     "Bananagrenade", "Bananapichon", "Bananazooka", "Banazai",
 }
