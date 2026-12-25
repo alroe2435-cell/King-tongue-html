@@ -1,11 +1,20 @@
 import unittest
 
-from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, evidence_gated_candidates, source_body_requires_manual_review, verify_manual_native_candidate
+from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, dump_class_body, evidence_gated_candidates, source_body_requires_manual_review, verify_manual_native_candidate
 from tools.audit_decompiled_gameplay import build_api_method_index, method_parameters, normalize_parameters
 from tools.audit_player_runtime import exact_audit_row
 
 
 class ExactSignatureMappingTests(unittest.TestCase):
+    def test_dump_class_body_recognizes_sealed_feedback_singleton(self):
+        dump = """public sealed class Feedback : MonoBehaviour
+{
+    private static Feedback instance; // 0x0
+}
+// Namespace: """
+        body = dump_class_body(dump, "Feedback", "MonoBehaviour")
+        self.assertIn("private static Feedback instance", body)
+
     def test_extracts_parameters_from_api_signature(self):
         self.assertEqual(
             method_parameters("public void MoveController(float deltaTime, Vector2 direction)"),
