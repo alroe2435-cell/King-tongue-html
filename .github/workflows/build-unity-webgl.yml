@@ -2,12 +2,6 @@ name: King Tongue - genuine Unity WebGL build
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/build-unity-webgl.yml"
-      - ".github/workflows/original-unity-forensics.yml"
-      - "tools/check_webgl_readiness.py"
   workflow_run:
     workflows: ["King Tongue - original Unity and IL2CPP forensics", "King Tongue - retest original Player restoration"]
     types: [completed]
