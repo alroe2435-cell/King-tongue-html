@@ -51,12 +51,12 @@ METHOD_RE = re.compile(
 MANUAL_NATIVE_RESTORATIONS = {
     ("Player", "FixedUpdate"): {
         "body": """
-        Vector2 velocity = r2D__BackingField.velocity;
+        Vector2 velocity = r2D.velocity;
         float speedLimit = maxSpeed;
         if (velocity.magnitude > speedLimit)
         {
             Vector2 normalizedVelocity = velocity.normalized;
-            r2D__BackingField.velocity = normalizedVelocity * speedLimit;
+            r2D.velocity = normalizedVelocity * speedLimit;
         }
     """,
         "source_fragments": [
