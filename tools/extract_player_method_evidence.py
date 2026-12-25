@@ -13,7 +13,7 @@ CRITICAL = {
     "UpdateRotation", "StartMove", "Punch", "StartPunch", "EndPunch",
     "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D",
 }
-SHOOT_CRITICAL = {"FirstPoint", "FixedUpdate", "IsHooked", "IsConnectedTo"}
+SHOOT_CRITICAL = {"FirstPoint", "LastPoint", "FixedUpdate", "IsHooked", "IsConnectedTo"}
 
 
 def main():
