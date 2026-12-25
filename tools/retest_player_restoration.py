@@ -80,7 +80,7 @@ def write_native_review_packet():
     rows.sort(key=lambda item: (item["class"], item["method"], item["parameters"]))
     out = ROOT / "native-review-packet"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "native-review-packet.json").write_text(json.dumps(rows, indent=2) + "\\n", encoding="utf-8")
+    (out / "native-review-packet.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
     lines = ["# Native-backed gameplay review packet", "",
              f"- Methods included: **{len(rows)}**",
              "- Entries require exact class/signature/RVA joins and matching native bytes/instruction counts.", ""]
@@ -90,7 +90,7 @@ def write_native_review_packet():
                   f"- Native instructions: {item['instruction_count']}", "",
                   "### Recovered C# body", *["    " + line for line in item["source_body"].splitlines()], "",
                   "### Original ARM64 Ghidra pseudocode", *["    " + line for line in item["native_pseudocode"].splitlines()], ""]
-    (out / "native-review-packet.md").write_text("\\n".join(lines), encoding="utf-8")
+    (out / "native-review-packet.md").write_text("\n".join(lines), encoding="utf-8")
     print("NATIVE REVIEW PACKET METHODS:", len(rows))
     for item in rows:
         print(f"REVIEW {item['class']}.{item['method']}({item['parameters']}) RVA={item['rva']} source={item['source_audit']} instructions={item['instruction_count']}")
