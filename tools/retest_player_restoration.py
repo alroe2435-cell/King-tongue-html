@@ -53,10 +53,12 @@ def write_native_review_packet():
         if short_name in {"Feedback", "MobPortal", "Portal", "Bumper", "InfiniteSpike"}:
             print("API TYPE FIELDS {}: {}".format(
                 short_name, " | ".join(type_row.get("fields", []))))
+    animator_controllers = []
     animator_inventory_path = ROOT / "unity-monobehaviour-inventory.json"
     if animator_inventory_path.is_file():
         animator_inventory = json.loads(animator_inventory_path.read_text(encoding="utf-8"))
-        for controller in animator_inventory.get("animator_controllers", []):
+        animator_controllers = animator_inventory.get("animator_controllers", [])
+        for controller in animator_controllers:
             parameters = controller.get("parameters", [])
             if parameters:
                 print("ANIMATOR CONTROLLER {} path_id={} PARAMETERS {}".format(
@@ -149,9 +151,17 @@ def write_native_review_packet():
     out = ROOT / "native-review-packet"
     out.mkdir(parents=True, exist_ok=True)
     (out / "native-review-packet.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+    (out / "animator-controller-parameters.json").write_text(
+        json.dumps(animator_controllers, indent=2) + "\n", encoding="utf-8")
     lines = ["# Native-backed gameplay review packet", "",
              f"- Methods included: **{len(rows)}**",
-             "- Entries require exact class/signature/RVA joins and matching native bytes/instruction counts.", ""]
+             f"- AnimatorControllers inspected: **{len(animator_controllers)}**",
+             "- Entries require exact class/signature/RVA joins and matching native bytes/instruction counts.", "",
+             "## Original AnimatorController parameters", ""]
+    for controller in animator_controllers:
+        if controller.get("parameters"):
+            lines.append("- {}: {}".format(controller.get("name"), controller.get("parameters")))
+    lines.append("")
     for item in rows:
         lines += [f"## {item['class']}.{item['method']}({item['parameters']})",
                   f"- RVA: {item['rva']}", f"- Source audit: {item['source_audit']}",
