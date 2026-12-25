@@ -69,7 +69,7 @@ def build_report(api, source_audit, native, ghidra, restoration):
             ghidra_row = ghidra_matches[0] if len(ghidra_matches) == 1 else {}
             restoration_row = restoration_matches[0] if len(restoration_matches) == 1 else {}
             native_verified = (
-                native_row.get("status") == "decompiled"
+                bool(native_row.get("instruction_count", 0))
                 and ghidra_row.get("status") == "decompiled"
                 and ghidra_row.get("first_instruction_bytes_match") is True
                 and ghidra_row.get("instruction_count_matches") is True
