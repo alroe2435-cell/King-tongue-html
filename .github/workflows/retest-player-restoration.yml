@@ -7,6 +7,10 @@ on:
       - ".github/workflows/retest-player-restoration.yml"
       - "tools/retest_player_restoration.py"
       - "tools/restore_verified_gameplay_methods.py"
+  workflow_run:
+    workflows: ["King Tongue - original Unity and IL2CPP forensics"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   actions: read
