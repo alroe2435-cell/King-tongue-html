@@ -93,7 +93,7 @@ jobs:
           done
           cp diagnostics/verified-gameplay-restoration.json "$PROJECT/$META_DIR/VerifiedGameplayMethodRestoration.json"
           python -m py_compile tools/validate_unity_reconstruction_project.py tools/check_webgl_readiness.py
-          python tools/validate_unity_reconstruction_project.py || echo "::warning::Unity project structure validation reported unresolved references; report retained for diagnosis."
+          python tools/validate_unity_reconstruction_project.py --require-original-scenes || echo "::warning::Unity project structure validation reported unresolved references; report retained for diagnosis."
           python tools/check_webgl_readiness.py
           cat diagnostics/verified-gameplay-restoration.md
           cat diagnostics/webgl-readiness.md
