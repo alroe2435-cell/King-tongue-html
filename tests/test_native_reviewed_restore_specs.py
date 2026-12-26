@@ -1,0 +1,38 @@
+import unittest
+
+from tools.restore_verified_gameplay_methods import (
+    MANUAL_NATIVE_RESTORATIONS,
+    verify_manual_native_candidate,
+)
+
+
+class NativeReviewedShootTests(unittest.TestCase):
+    def test_cross_product_requires_and_matches_native_evidence(self):
+        key = ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
+
+        self.assertEqual(
+            spec["body"].strip(),
+            "return vector1.x * vector2.y - vector1.y * vector2.x;",
+        )
+        self.assertEqual(
+            verify_manual_native_candidate(spec, source, native, disassembly),
+            [],
+        )
+
+    def test_cross_product_rejects_missing_native_instruction(self):
+        key = ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "fmul\ts0, s0, s3"
+
+        failures = verify_manual_native_candidate(spec, source, native, disassembly)
+        self.assertTrue(any("disassembly is missing" in item for item in failures))
+
+
+if __name__ == "__main__":
+    unittest.main()
