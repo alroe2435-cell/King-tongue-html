@@ -13,20 +13,20 @@ EXPECTED_SPEEDS = {"KingTongue0": 100, "KingTongue1": 130, "KingTongue2": 150, "
 EXPECTED_ELASTICITY = {"KingTongue0": 5, "KingTongue1": 10, "KingTongue2": 10, "KingTongue3": 10}
 
 def guid_for(meta: Path) -> str:
-    match = re.search(r"(?m)^guid:\\s*([0-9a-fA-F]{32})\\s*$", meta.read_text(errors="replace"))
+    match = re.search(r"(?m)^guid:\s*([0-9a-fA-F]{32})\s*$", meta.read_text(errors="replace"))
     if not match:
         raise ValueError(f"Missing GUID in {meta}")
     return match.group(1).lower()
 
 def docs(text: str):
-    chunks = re.split(r"(?m)(?=^--- !u!\\d+ &)", text)
+    chunks = re.split(r"(?m)(?=^--- !u!\d+ &)", text)
     for chunk in chunks:
-        header = re.match(r"(?m)^--- !u!(\\d+) &(-?\\d+)", chunk)
+        header = re.match(r"(?m)^--- !u!(\d+) &(-?\d+)", chunk)
         if header:
             yield int(header.group(1)), int(header.group(2)), chunk
 
 def field(block: str, name: str):
-    match = re.search(r"(?m)^  " + re.escape(name) + r":\\s*(.*?)\\s*$", block)
+    match = re.search(r"(?m)^  " + re.escape(name) + r":\s*(.*?)\s*$", block)
     return match.group(1).strip() if match else None
 
 def main():
@@ -54,9 +54,9 @@ def main():
             failures.append(f"{name}: original Player or Shoot prefab missing")
             continue
         player_components = [b for cid, _, b in docs(player_prefab.read_text(errors="replace"))
-                             if cid == 114 and re.search(r"(?m)^  m_Script: \\{[^}]*guid: " + player_guid, b)]
+                             if cid == 114 and re.search(r"(?m)^  m_Script: \{[^}]*guid: " + player_guid, b)]
         shoot_components = [b for cid, _, b in docs(shoot_prefab.read_text(errors="replace"))
-                            if cid == 114 and re.search(r"(?m)^  m_Script: \\{[^}]*guid: " + shoot_guid, b)]
+                            if cid == 114 and re.search(r"(?m)^  m_Script: \{[^}]*guid: " + shoot_guid, b)]
         if len(player_components) != 1:
             failures.append(f"{name}: expected one Player component, found {len(player_components)}")
             continue
@@ -69,7 +69,7 @@ def main():
             failures.append(f"{name}: spriteRenderer reference is null/missing")
         if not container or "fileID: 0" in container:
             failures.append(f"{name}: container reference is null/missing")
-        expected_shoot_guid = re.search(r"guid:\\s*([0-9a-fA-F]{32})", shoot_ref or "")
+        expected_shoot_guid = re.search(r"guid:\s*([0-9a-fA-F]{32})", shoot_ref or "")
         expected_path = (ASSETS / "Resources/prefabs/player" / f"{name}Shoot.prefab").resolve()
         guid_map = {}
         for meta in ASSETS.rglob("*.meta"):
@@ -99,7 +99,7 @@ def main():
               "scope":"Serialized prefab wiring and original field values only; does not claim runtime behavior is verified."}
     out = ROOT / "player-runtime-audit/player-shoot-prefab-wiring.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2)+"\\n")
+    out.write_text(json.dumps(report, indent=2)+"\n")
     md = ["# Original Player/Shoot prefab wiring", "", f"- Status: **{report['status']}**",
           f"- Player prefabs verified: **{len(player_rows)}/4**",
           f"- Shoot prefabs verified: **{len(shoot_rows)}/4**", "",
@@ -108,8 +108,8 @@ def main():
         md.append(f"| {p['player']} | {p['maxSpeed']} | {sh['shootSpeed']} | {sh['elasticity']} |")
     if failures: md += ["", "## Failures", *[f"- {x}" for x in failures]]
     md += ["", "This verifies serialized source assets and preserved script GUIDs, not playable runtime behavior.", ""]
-    (out.with_suffix(".md")).write_text("\\n".join(md), encoding="utf-8")
-    print("\\n".join(md))
+    (out.with_suffix(".md")).write_text("\n".join(md), encoding="utf-8")
+    print("\n".join(md))
     if failures: raise SystemExit(1)
 
 if __name__ == "__main__":
