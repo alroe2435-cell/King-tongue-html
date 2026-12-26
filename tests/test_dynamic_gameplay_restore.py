@@ -280,6 +280,26 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         self.assertEqual(spec["field_offsets"]["Player"]["currentRotation"], "0x9C")
         self.assertEqual(spec["field_offsets"]["Player"]["punchAngle"], "0xAC")
         self.assertIn("Player_private_void_UpdateRotation_8F10A8(param_1)", spec["native_fragments"])
+    def test_shoot_awake_has_verified_line_renderer_and_point_list_setup(self):
+        self.assertIn(("Shoot", "Awake", ""), METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[("Shoot", "Awake", "")]
+        self.assertEqual(spec["field_offsets"]["Shoot"], {
+            "lineRenderer": "0x50",
+            "middlePoints": "0x58",
+        })
+        self.assertIn("Shoot_public_void_Stop_8F6ED4(param_1)", spec["native_fragments"])
+        self.assertIn("Shoot_private_void_Init_9001E8(param_1)", spec["native_fragments"])
+
+    def test_shoot_source_init_has_verified_source_and_rigidbody_fields(self):
+        self.assertIn(("Shoot", "Init", "GameObject source"), METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[("Shoot", "Init", "GameObject source")]
+        self.assertEqual(spec["field_offsets"]["Shoot"], {
+            "source": "0x30",
+            "sourceRigidbody": "0x38",
+        })
+        self.assertIn("FUN_00acb5ac", spec["native_fragments"])
+        self.assertIn("this.source = source;", spec["body"])
+
     def test_shoot_init_has_verified_native_hook_state_reset(self):
         self.assertIn(("Shoot", "Init", ""), METHODS)
         spec = MANUAL_NATIVE_RESTORATIONS[("Shoot", "Init", "")]
