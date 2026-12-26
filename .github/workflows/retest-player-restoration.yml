@@ -56,12 +56,14 @@ jobs:
             CONCLUSION="${{ github.event.workflow_run.conclusion }}"
             test "$CONCLUSION" = "success"
           fi
-          mapfile -t LISTED_RUNS < <(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 20 --json databaseId --jq '.[].databaseId')
           RUN_IDS=()
-          if [ "$EVENT_NAME" = "workflow_run" ] && [ -n "${UPSTREAM_RUN_ID:-}" ]; then
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            test -n "${UPSTREAM_RUN_ID:-}"
             RUN_IDS+=("$UPSTREAM_RUN_ID")
+          else
+            mapfile -t LISTED_RUNS < <(gh run list --workflow original-unity-forensics.yml --branch main --commit "$GITHUB_SHA" --status success --limit 20 --json databaseId --jq '.[].databaseId')
+            RUN_IDS+=("${LISTED_RUNS[@]}")
           fi
-          RUN_IDS+=("${LISTED_RUNS[@]}")
           SELECTED_RUN=""
           for RUN_ID in "${RUN_IDS[@]}"; do
             [ -n "$RUN_ID" ] || continue
