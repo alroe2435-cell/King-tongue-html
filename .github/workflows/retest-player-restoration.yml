@@ -67,7 +67,7 @@ jobs:
             test -n "${UPSTREAM_RUN_ID:-}"
             RUN_IDS+=("$UPSTREAM_RUN_ID")
           else
-            mapfile -t LISTED_RUNS < <(gh run list --workflow original-unity-forensics.yml --branch main --commit "$GITHUB_SHA" --status success --limit 20 --json databaseId --jq '.[].databaseId')
+            mapfile -t LISTED_RUNS < <(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 20 --json databaseId --jq '.[].databaseId')
             RUN_IDS+=("${LISTED_RUNS[@]}")
           fi
           SELECTED_RUN=""
