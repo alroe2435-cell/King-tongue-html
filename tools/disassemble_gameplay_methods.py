@@ -56,7 +56,8 @@ FULL_AUDIT_CLASSES = {
     "Home", "SoundButton", "Save", "LoadingScreen", "PathAttribute", "SoundExtensions", "FMODOneShotEventEmitter", "FMODUtils", "SoundManager", "Settings", "LevelSelect", "Tutorial", "Victory",
     "LevelData", "WaveData", "WaveMobData", "GameplayTweaker",
     "Bananaballon", "Bananabunker", "Bananacopter", "BananaDino",
-    "Bananagrenade", "Bananapichon", "Bananazooka", "Banazai"
+    "Bananagrenade", "Bananapichon", "Bananazooka", "Banazai",
+    "Element", "Resetable", "FirePreview"
 }
 
 
