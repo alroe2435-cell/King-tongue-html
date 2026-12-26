@@ -280,6 +280,21 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
         self.assertEqual(spec["field_offsets"]["Player"]["currentRotation"], "0x9C")
         self.assertEqual(spec["field_offsets"]["Player"]["punchAngle"], "0xAC")
         self.assertIn("Player_private_void_UpdateRotation_8F10A8(param_1)", spec["native_fragments"])
+    def test_shoot_init_has_verified_native_hook_state_reset(self):
+        self.assertIn(("Shoot", "Init", ""), METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[("Shoot", "Init", "")]
+        expected = {
+            "lineRenderer": "0x50",
+            "direction": "0x40",
+            "connectedTransform": "0x70",
+            "connectedTransformRigidbody": "0x78",
+            "middlePoints": "0x58",
+            "currentSmoothElasticity": "0x98",
+        }
+        self.assertEqual(spec["field_offsets"]["Shoot"], expected)
+        self.assertIn("FUN_019cdc9c", spec["native_fragments"])
+        self.assertIn("middlePoints.Clear();", spec["body"])
+
     def test_shoot_stop_has_verified_native_reference_cleanup(self):
         self.assertIn(("Shoot", "Stop", ""), METHODS)
         spec = MANUAL_NATIVE_RESTORATIONS[("Shoot", "Stop", "")]
