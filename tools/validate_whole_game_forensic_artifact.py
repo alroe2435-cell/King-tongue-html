@@ -5,8 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from disassemble_gameplay_methods import FULL_AUDIT_CLASSES
-from validate_forensic_artifact import validate as validate_player_artifact
+try:
+    from tools.disassemble_gameplay_methods import FULL_AUDIT_CLASSES
+    from tools.validate_forensic_artifact import validate as validate_player_artifact
+except ModuleNotFoundError:
+    from disassemble_gameplay_methods import FULL_AUDIT_CLASSES
+    from validate_forensic_artifact import validate as validate_player_artifact
 
 
 def read_json(path: Path) -> dict:
