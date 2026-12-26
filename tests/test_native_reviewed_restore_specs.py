@@ -64,6 +64,22 @@ class NativeReviewedShootTests(unittest.TestCase):
             [],
         )
 
+    def test_project_point_on_line_clamps_to_original_segment(self):
+        key = ("Shoot", "ProjectPointOnLine", "Vector2 lineA, Vector2 lineB, Vector2 point")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\\n".join(spec["source_fragments"])
+        native = "\\n".join(spec["native_fragments"])
+        disassembly = "\\n".join(spec["native_disassembly_fragments"])
+
+        body = [line.strip() for line in spec["body"].strip().splitlines()]
+        self.assertIn("float projection = Vector2.Dot(point - lineA, direction);", body)
+        self.assertIn("if (projection >= segmentLength)", body)
+        self.assertIn("return lineA + direction * projection;", body)
+        self.assertEqual(
+            verify_manual_native_candidate(spec, source, native, disassembly),
+            [],
+        )
+
     def test_get_total_distance_uses_planar_path_segments(self):
         key = ("Shoot", "GetTotalDistance", "")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
