@@ -204,18 +204,17 @@ def main() -> int:
     dump_text = dump_path.read_text(encoding="utf-8") if dump_path.is_file() else ""
     native = read_json(native_path)
     cross = read_json(cross_path)
-    target_sources = {}
-    for class_name in CLASSES:
-        path = project_scripts / f"{class_name}.cs"
-        if path.is_file():
-            target_sources[class_name] = path.read_text(encoding="utf-8")
-
     cross_methods = cross.get("methods", [])
     class_names = tuple(sorted({
         str(row.get("class"))
         for row in cross_methods
         if row.get("class") and (project_scripts / f"{row.get('class')}.cs").is_file()
     }))
+    target_sources = {}
+    for class_name in class_names:
+        path = project_scripts / f"{class_name}.cs"
+        if path.is_file():
+            target_sources[class_name] = path.read_text(encoding="utf-8")
     methods = verify_auto_properties(
         dump_text,
         target_sources,
