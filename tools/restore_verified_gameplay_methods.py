@@ -51,6 +51,7 @@ METHODS = [
     ("Mob", "Unfreeze", ""),
     ("Shoot", "FirstPoint", ""),
     ("Shoot", "LastPoint", ""),
+    ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2"),
     ("Player", "StartBall", ""),
     ("Player", "FootStep", ""),
     # Animator parameter names and camera constants are resolved from the exact Ghidra summary row before these bodies can be applied.
@@ -65,6 +66,25 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2"): {
+        "body": """
+        return vector1.x * vector2.y - vector1.y * vector2.x;
+    """,
+        "source_fragments": [
+            "object obj = vector1 * obj2;",
+            "object obj3 = obj4 * vector2;",
+            "return (float)obj - (float)obj3;",
+        ],
+        "native_fragments": [
+            "return param_1 * param_4 - param_2 * param_3;",
+        ],
+        "native_disassembly_fragments": [
+            "fmul\ts0, s0, s3",
+            "fmul\ts1, s1, s2",
+            "fsub\ts0, s0, s1",
+        ],
+        "field_offsets": {},
+    },
     ("Shoot", "Awake", ""): {
         "body": """
         lineRenderer = GetComponent<LineRenderer>();
