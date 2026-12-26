@@ -271,6 +271,15 @@ def main():
         dump_text = DUMP.read_text(encoding="utf-8", errors="replace")
         dump_method_index = build_dump_method_index(dump_text)
         player_layout = dump_class_body(dump_text, "Player", "MonoBehaviour")
+        player_api_methods = sorted(
+            (rva, row)
+            for rva, rows in dump_method_index.items()
+            for row in rows if row.get("type") == "Player"
+        )
+        sections += ["", "## Original Player method RVA index", ""]
+        for rva, row in player_api_methods:
+            sections.append("{} — {}".format(hex(rva), row.get("declaration")))
+        sections.append("")
         sections += ["", "## Original IL2CPP Player field layout", ""]
         sections += ["```csharp", player_layout or "Player class layout not found.", "```"]
         shoot_layout = dump_class_body(dump_text, "Shoot", "MonoBehaviour")
