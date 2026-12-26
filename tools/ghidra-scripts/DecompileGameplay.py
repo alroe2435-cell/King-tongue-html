@@ -143,15 +143,41 @@ def resolve_il2cpp_static_float(symbol):
     if not match:
         return {"symbol": str(symbol), "status": "invalid_symbol"}
     try:
-        address = currentProgram.getAddressFactory().getDefaultAddressSpace().getAddress(
-            int(match.group(1), 16)
-        )
+        raw_address = int(match.group(1), 16)
+        image_base = currentProgram.getImageBase().getOffset()
+        address_space = currentProgram.getAddressFactory().getDefaultAddressSpace()
         memory = currentProgram.getMemory()
-        if not memory.contains(address):
-            return {"symbol": str(symbol), "status": "address_unmapped"}
-        raw_bits = memory.getInt(address) & 0xffffffff
-        value = struct.unpack("<f", struct.pack("<I", raw_bits))[0]
-        return {"symbol": str(symbol), "status": "resolved", "value": value, "raw_bits": hex(raw_bits)}
+        candidates = [
+            (raw_address, "symbol_address"),
+            (image_base + raw_address, "image_base_plus_symbol_address"),
+        ]
+        seen = set()
+        failures = []
+        for candidate_value, resolution_path in candidates:
+            if candidate_value in seen:
+                continue
+            seen.add(candidate_value)
+            address = address_space.getAddress(candidate_value)
+            if not memory.contains(address):
+                failures.append({"address": hex(candidate_value), "status": "address_unmapped"})
+                continue
+            try:
+                raw_bits = memory.getInt(address) & 0xffffffff
+                value = struct.unpack("<f", struct.pack("<I", raw_bits))[0]
+            except Exception as read_error:
+                failures.append({"address": hex(candidate_value), "status": "read_error",
+                                 "error": str(read_error)[:200]})
+                continue
+            if value != value or value == float("inf") or value == float("-inf"):
+                failures.append({"address": hex(candidate_value), "status": "non_finite"})
+                continue
+            return {
+                "symbol": str(symbol), "status": "resolved", "value": value,
+                "raw_bits": hex(raw_bits), "address": hex(candidate_value),
+                "resolution_path": resolution_path,
+            }
+        return {"symbol": str(symbol), "status": "unresolved",
+                "candidate_failures": failures}
     except Exception as exc:
         return {"symbol": str(symbol), "status": "resolution_error", "error": str(exc)[:300]}
 
