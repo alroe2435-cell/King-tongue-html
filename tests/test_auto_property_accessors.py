@@ -1,0 +1,72 @@
+import unittest
+
+from tools.verify_auto_property_accessors import verify_auto_properties
+
+
+DUMP = """
+public class Sample : MonoBehaviour // TypeDefIndex: 1
+{
+    [CompilerGenerated]
+    private bool <enabled>k__BackingField; // 0x20
+
+    // RVA: 0x1000 Offset: 0x1000 VA: 0x1000
+    public bool get_enabled() { }
+
+    // RVA: 0x1008 Offset: 0x1008 VA: 0x1008
+    public void set_enabled(bool value) { }
+}
+"""
+
+TARGET = "public bool enabled { get; set; }\n"
+
+NATIVE = [
+    {
+        "class": "Sample",
+        "rva": "0x1000",
+        "disassembly": (
+            "00001000: 39408000 ldrb w0, [x0, #32]\n"
+            "00001004: d65f03c0 ret\n"
+        ),
+    },
+    {
+        "class": "Sample",
+        "rva": "0x1008",
+        "disassembly": (
+            "00001008: 12000028 and w8, w1, #0x1\n"
+            "0000100c: 39008008 strb w8, [x0, #32]\n"
+            "00001010: d65f03c0 ret\n"
+        ),
+    },
+]
+
+CROSS = [
+    {"class": "Sample", "method": "get_enabled", "parameters": "", "rva": "0x1000", "native_verified": True},
+    {"class": "Sample", "method": "set_enabled", "parameters": "bool value", "rva": "0x1008", "native_verified": True},
+]
+
+
+class AutoPropertyAccessorTests(unittest.TestCase):
+    def test_verifies_auto_property_getter_and_setter(self):
+        methods = verify_auto_properties(DUMP, {"Sample": TARGET}, NATIVE, CROSS, ("Sample",))
+        self.assertEqual({row["method"] for row in methods}, {"get_enabled", "set_enabled"})
+        self.assertTrue(all(row["status"] == "already_restored_auto_property" for row in methods))
+
+    def test_rejects_native_accessor_with_wrong_field_offset(self):
+        native = [dict(row) for row in NATIVE]
+        native[0]["disassembly"] = native[0]["disassembly"].replace("#32", "#40")
+        methods = verify_auto_properties(DUMP, {"Sample": TARGET}, native, CROSS, ("Sample",))
+        self.assertEqual({row["method"] for row in methods}, {"set_enabled"})
+
+    def test_rejects_non_auto_target_property(self):
+        methods = verify_auto_properties(
+            DUMP,
+            {"Sample": "public bool enabled => false;\n"},
+            NATIVE,
+            CROSS,
+            ("Sample",),
+        )
+        self.assertEqual(methods, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
