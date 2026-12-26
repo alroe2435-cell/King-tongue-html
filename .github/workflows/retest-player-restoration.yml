@@ -18,8 +18,6 @@ on:
       - "tests/test_whole_game_forensic_artifact.py"
       - "tools/verify_auto_property_accessors.py"
       - "tests/test_auto_property_accessors.py"
-      - "tools/audit_full_game_restoration.py"
-      - "tests/test_full_game_restoration_audit.py"
       - "tests/test_native_reviewed_restore_specs.py"
       - "tools/validate_unity_reconstruction_project.py"
       - "tools/resolve_unity_asset_case_collisions.py"
