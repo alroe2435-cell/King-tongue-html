@@ -106,7 +106,6 @@ MANUAL_NATIVE_RESTORATIONS = {
         "source_fragments": [
             "obj5 = source;",
             "obj7 = obj8;",
-            "public void Init(GameObject source)",
         ],
         "native_fragments": [
             "PTR_DAT_0248fa48",
