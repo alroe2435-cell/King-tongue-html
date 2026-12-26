@@ -9,6 +9,7 @@ on:
       - "tools/restore_verified_gameplay_methods.py"
       - "tools/audit_cross_system_gameplay.py"
       - "tools/check_webgl_readiness.py"
+      - "tools/extract_player_method_evidence.py"
       - "tools/validate_forensic_artifact.py"
       - "tools/validate_unity_reconstruction_project.py"
       - "tools/resolve_unity_asset_case_collisions.py"
