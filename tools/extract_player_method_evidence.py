@@ -180,6 +180,46 @@ def main():
                 sections.append("")
             else:
                 sections += ["Native pseudocode file not found.", ""]
+    # The retest artifact contains additional Player methods outside the
+    # short controller audit, plus the serialized AnimatorController parameter
+    # inventory needed to validate trigger/bool/float names.
+    retest_packet_path = Path("diagnostics/retest/native-review-packet/native-review-packet.json")
+    animator_parameters_path = Path("diagnostics/retest/native-review-packet/animator-controller-parameters.json")
+    if animator_parameters_path.is_file():
+        animator_parameters = json.loads(animator_parameters_path.read_text(encoding="utf-8"))
+        sections += ["", "## Serialized original AnimatorController parameters", ""]
+        for controller in animator_parameters:
+            sections.append(
+                "- {} (path ID {}): {}".format(
+                    controller.get("name"), controller.get("path_id"),
+                    controller.get("parameters", [])
+                )
+            )
+    if retest_packet_path.is_file():
+        packet = json.loads(retest_packet_path.read_text(encoding="utf-8"))
+        extra_methods = {"StartBall", "FootStep", "Reset", "Spawn", "LateUpdate",
+                         "Kick", "Keke", "LastPunch", "Love", "SlowMotion"}
+        sections += ["", "## Additional native-backed Player methods", ""]
+        for item in packet:
+            if item.get("class") != "Player" or item.get("method") not in extra_methods:
+                continue
+            sections += [
+                "### Player.{}({}) — RVA {}".format(
+                    item.get("method"), item.get("parameters", ""), item.get("rva")
+                ), "",
+                "- Source audit: {}".format(item.get("source_audit")),
+                "- Native instructions: {}".format(item.get("instruction_count")),
+                "- Static strings: {}".format(item.get("static_string_references", [])),
+                "- Static floats: {}".format(item.get("static_float_references", [])),
+                "- Unresolved call mappings: {}".format(item.get("unresolved_call_targets", [])),
+                "",
+                "RECOVERED C# BODY:",
+                item.get("source_body", ""),
+                "",
+                "ORIGINAL GHIDRA PSEUDOCODE:",
+                item.get("native_pseudocode", ""),
+                "",
+            ]
     if DUMP.is_file():
         dump_text = DUMP.read_text(encoding="utf-8", errors="replace")
         dump_method_index = build_dump_method_index(dump_text)
