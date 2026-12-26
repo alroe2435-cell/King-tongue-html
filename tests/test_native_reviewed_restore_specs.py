@@ -57,5 +57,21 @@ class NativeReviewedShootTests(unittest.TestCase):
         )
 
 
+    def test_get_total_distance_uses_planar_path_segments(self):
+        key = ("Shoot", "GetTotalDistance", "")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\\n".join(spec["source_fragments"])
+        native = "\\n".join(spec["native_fragments"])
+        disassembly = "\\n".join(spec["native_disassembly_fragments"])
+
+        body = [line.strip() for line in spec["body"].strip().splitlines()]
+        self.assertIn("Vector2 planarDelta = VectorExtensions.To2D(delta);", body)
+        self.assertIn("totalDistance += planarDelta.magnitude;", body)
+        self.assertEqual(
+            verify_manual_native_candidate(spec, source, native, disassembly),
+            [],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
