@@ -46,6 +46,26 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
         self.assertIn("full_core_system_audit", core_rows[0]["selection_reasons"])
         self.assertNotIn("UnrelatedMenu", [row["class"] for row in selected])
 
+    def test_level_wave_tuning_and_banana_variants_are_in_full_game_audit(self):
+        api = {"types": [
+            {"name": "LevelData", "methods": [
+                {"signature": "public void Validate()", "rva": "0x1001"}
+            ]},
+            {"name": "WaveData", "methods": [
+                {"signature": "public void StartWave()", "rva": "0x1002"}
+            ]},
+            {"name": "GameplayTweaker", "methods": [
+                {"signature": "public void Apply()", "rva": "0x1003"}
+            ]},
+            {"name": "Bananazooka", "methods": [
+                {"signature": "public void Fire()", "rva": "0x1004"}
+            ]},
+        ]}
+        selected, _ = select_methods(api)
+        selected_classes = {row["class"] for row in selected}
+        self.assertTrue({"LevelData", "WaveData", "GameplayTweaker", "Bananazooka"}.issubset(selected_classes))
+        self.assertTrue(all("full_core_system_audit" in row["selection_reasons"] for row in selected))
+
     def test_reports_call_target_when_api_has_no_matching_method(self):
         selected, missing = select_methods({"types": []})
         self.assertEqual(len(selected), 4)
