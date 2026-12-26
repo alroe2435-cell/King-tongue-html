@@ -634,11 +634,11 @@ MANUAL_NATIVE_RESTORATIONS = {
             "DAT_02614c34",
         ],
         "native_disassembly_fragments": [
-            "ldr x0, [x19, #88]",
-            "bl ae32ac",
-            "b ae36bc",
-            "bl 18d4dcc",
-            "b 18db8c8",
+            "f9402e60",
+            "94078c9d",
+            "14078d99",
+            "943f535a",
+            "143f6e14",
         ],
         "field_offsets": {
             "Shoot": {
