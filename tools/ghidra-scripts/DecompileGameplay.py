@@ -393,7 +393,7 @@ for method_index, item in enumerate(prepared, 1):
         c_text = result.getDecompiledFunction().getC()
         # Emit original Player controller pseudocode into Actions logs for review.
         if item["class"] == "Player":
-            player_method = re.search(r"\\b(\\w+)\\s*\\(", item["signature"])
+            player_method = re.search(r"\b(\w+)\s*\(", item["signature"])
             player_method_name = player_method.group(1) if player_method else ""
             if player_method_name in {
                 "Awake", "Update", "FixedUpdate", "LateUpdate", "Spawn", "Reset",
