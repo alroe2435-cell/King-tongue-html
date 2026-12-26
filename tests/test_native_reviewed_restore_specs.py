@@ -10,9 +10,9 @@ class NativeReviewedShootTests(unittest.TestCase):
     def test_cross_product_requires_and_matches_native_evidence(self):
         key = ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
-        source = "\\n".join(spec["source_fragments"])
-        native = "\\n".join(spec["native_fragments"])
-        disassembly = "\\n".join(spec["native_disassembly_fragments"])
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
 
         self.assertEqual(
             spec["body"].strip(),
@@ -26,9 +26,9 @@ class NativeReviewedShootTests(unittest.TestCase):
     def test_cross_product_rejects_missing_native_instruction(self):
         key = ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
-        source = "\\n".join(spec["source_fragments"])
-        native = "\\n".join(spec["native_fragments"])
-        disassembly = "fmul\\ts0, s0, s3"
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "fmul\ts0, s0, s3"
 
         failures = verify_manual_native_candidate(spec, source, native, disassembly)
         self.assertTrue(any("disassembly is missing" in item for item in failures))
@@ -36,9 +36,9 @@ class NativeReviewedShootTests(unittest.TestCase):
     def test_get_all_points_preserves_original_chain_order(self):
         key = ("Shoot", "GetAllPoints", "")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
-        source = "\\n".join(spec["source_fragments"])
-        native = "\\n".join(spec["native_fragments"])
-        disassembly = "\\n".join(spec["native_disassembly_fragments"])
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
 
         self.assertEqual(
             [line.strip() for line in spec["body"].strip().splitlines()],
@@ -60,9 +60,9 @@ class NativeReviewedShootTests(unittest.TestCase):
     def test_get_total_distance_uses_planar_path_segments(self):
         key = ("Shoot", "GetTotalDistance", "")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
-        source = "\\n".join(spec["source_fragments"])
-        native = "\\n".join(spec["native_fragments"])
-        disassembly = "\\n".join(spec["native_disassembly_fragments"])
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
 
         body = [line.strip() for line in spec["body"].strip().splitlines()]
         self.assertIn("Vector2 planarDelta = VectorExtensions.To2D(delta);", body)
