@@ -52,6 +52,7 @@ METHODS = [
     ("Shoot", "FirstPoint", ""),
     ("Shoot", "LastPoint", ""),
     ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2"),
+    ("Shoot", "GetAllPoints", ""),
     ("Player", "StartBall", ""),
     ("Player", "FootStep", ""),
     # Animator parameter names and camera constants are resolved from the exact Ghidra summary row before these bodies can be applied.
@@ -66,6 +67,49 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Shoot", "GetAllPoints", ""): {
+        "body": """
+        List<Vector3> points = new List<Vector3>();
+        points.Add(transform.position);
+        points.AddRange(middlePoints);
+        points.Add(source.transform.position);
+        return points;
+    """,
+        "source_fragments": [
+            "List<Vector3> list = null;",
+            "Transform transform = base.transform;",
+            "Vector3 position = transform.position;",
+            "list.AddRange(middlePoints);",
+            "Transform transform2 = source.transform;",
+            "Vector3 position2 = transform2.position;",
+            "return list;",
+        ],
+        "native_fragments": [
+            "lVar4 = thunk_FUN_00819d54(*(undefined8 *)puVar3);",
+            "FUN_00ed0dcc(lVar4,*(undefined8 *)PTR_DAT_02493378);",
+            "FUN_019d4dcc(param_4,0);",
+            "FUN_019db8c8(lVar5,0);",
+            "FUN_00ed1908(lVar4,*(undefined8 *)(param_4 + 0x58),*(undefined8 *)puVar2);",
+            "FUN_019d74f4(*(long *)(param_4 + 0x30),0);",
+        ],
+        "native_disassembly_fragments": [
+            "bl\tdd0dcc",
+            "bl\t18d4dcc",
+            "bl\t18db8c8",
+            "stp\ts0, s1, [x8, #32]",
+            "str\ts2, [x8, #40]",
+            "bl\tdd1908",
+            "ldr\tx1, [x20, #88]",
+            "ldr\tx0, [x20, #48]",
+            "bl\t18d74f4",
+        ],
+        "field_offsets": {
+            "Shoot": {
+                "source": "0x30",
+                "middlePoints": "0x58",
+            },
+        },
+    },
     ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2"): {
         "body": """
         return vector1.x * vector2.y - vector1.y * vector2.x;
