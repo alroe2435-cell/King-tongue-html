@@ -19,7 +19,8 @@ CORE = [
     "Home.cs", "SoundButton.cs", "Save.cs", "LoadingScreen.cs", "PathAttribute.cs", "SoundExtensions.cs", "FMODOneShotEventEmitter.cs", "FMODUtils.cs", "SoundManager.cs", "Settings.cs", "LevelSelect.cs", "Tutorial.cs", "Victory.cs",
     "LevelData.cs", "WaveData.cs", "WaveMobData.cs", "GameplayTweaker.cs",
     "Bananaballon.cs", "Bananabunker.cs", "Bananacopter.cs", "BananaDino.cs",
-    "Bananagrenade.cs", "Bananapichon.cs", "Bananazooka.cs", "Banazai.cs"
+    "Bananagrenade.cs", "Bananapichon.cs", "Bananazooka.cs", "Banazai.cs",
+    "Element.cs", "Resetable.cs", "FirePreview.cs"
 ]
 PATTERNS = {
     "decompiler_issue_calls": r"Cpp2ILHelpers\.NoteDecompilerIssue\s*\(",
