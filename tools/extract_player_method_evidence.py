@@ -161,7 +161,7 @@ def inspect_player_prefab_serialization(assets_root):
             if script_guid == player_guid:
                 player_components.append((yaml_path, file_id, owner_name, block, docs, transforms))
             elif shoot_guid and script_guid == shoot_guid:
-                shoot_components.append((yaml_path, file_id, owner_name))
+                shoot_components.append((yaml_path, file_id, owner_name, block, docs, transforms, game_objects))
 
     rows += [
         "- Player script GUID: {}".format(player_guid),
@@ -202,6 +202,41 @@ def inspect_player_prefab_serialization(assets_root):
             rows.append("- {}: {}{}".format(field_name, value, resolution))
         if not fields_found:
             rows.append("- No custom Player serialized fields were present in this MonoBehaviour YAML document.")
+    for yaml_path, file_id, owner_name, block, docs, transforms, game_objects in shoot_components[:80]:
+        rows.append("")
+        rows.append("### {} — Shoot MonoBehaviour fileID {}, GameObject {}".format(
+            yaml_path.relative_to(assets_root), file_id, owner_name
+        ))
+        serialized_fields = re.findall(
+            r"(?m)^  ([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*?)\s*$", block
+        )
+        found_fields = 0
+        for field_name, value in serialized_fields:
+            if field_name.startswith("m_") or field_name in {"serializedVersion"}:
+                continue
+            found_fields += 1
+            file_match = re.search(r"fileID:\s*(-?\d+)", value)
+            guid_match = re.search(r"guid:\s*([0-9a-fA-F]{32})", value)
+            resolution = ""
+            if guid_match:
+                resolution = " -> {}".format(
+                    guid_paths.get(guid_match.group(1).lower(), "external/unresolved GUID")
+                )
+            elif file_match:
+                ref_id = int(file_match.group(1))
+                if ref_id == 0:
+                    resolution = " -> null"
+                elif ref_id in transforms:
+                    resolution = " -> Transform of {}".format(transforms[ref_id])
+                elif ref_id in game_objects:
+                    resolution = " -> GameObject {}".format(game_objects[ref_id])
+                elif ref_id in docs:
+                    resolution = " -> local YAML document class {}".format(docs[ref_id][0])
+                else:
+                    resolution = " -> unresolved local fileID"
+            rows.append("- {}: {}{}".format(field_name, value, resolution))
+        if not found_fields:
+            rows.append("- No custom Shoot serialized fields were present in this MonoBehaviour YAML document.")
     rows.append("")
     return rows
 
