@@ -17,7 +17,7 @@ public class Sample : MonoBehaviour // TypeDefIndex: 1
 }
 """
 
-TARGET = "public bool enabled { get; set; }\n"
+TARGET = "public class Sample : MonoBehaviour {\n    public bool enabled { get; set; }\n}\n"
 
 NATIVE = [
     {
@@ -60,7 +60,7 @@ class AutoPropertyAccessorTests(unittest.TestCase):
     def test_rejects_non_auto_target_property(self):
         methods = verify_auto_properties(
             DUMP,
-            {"Sample": "public bool enabled => false;\n"},
+            {"Sample": "public class Sample : MonoBehaviour { public bool enabled => false; }\n"},
             NATIVE,
             CROSS,
             ("Sample",),
