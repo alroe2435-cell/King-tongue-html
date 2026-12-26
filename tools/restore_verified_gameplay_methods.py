@@ -961,12 +961,18 @@ def resolve_manual_body_template(spec: dict, ghidra_row: dict, animator_controll
 
 def verify_manual_native_candidate(spec: dict, source_body: str, native_text: str, native_disassembly: str = "", related_native_texts: list[str] | None = None) -> list[str]:
     failures = []
-    if any(fragment not in source_body for fragment in spec["source_fragments"]):
-        failures.append("Recovered C# semantic fragments do not match the reviewed method.")
-    if any(fragment not in native_text for fragment in spec["native_fragments"]):
-        failures.append("Ghidra native field offsets or Unity call sites do not match the reviewed method.")
-    if any(fragment not in native_disassembly for fragment in spec.get("native_disassembly_fragments", [])):
-        failures.append("Original ARM64 disassembly does not contain the reviewed instruction evidence.")
+    missing_source = [fragment for fragment in spec["source_fragments"] if fragment not in source_body]
+    if missing_source:
+        failures.append("Recovered C# source is missing reviewed fragments: " + " | ".join(missing_source))
+    missing_native = [fragment for fragment in spec["native_fragments"] if fragment not in native_text]
+    if missing_native:
+        failures.append("Ghidra native output is missing reviewed fragments: " + " | ".join(missing_native))
+    missing_disassembly = [
+        fragment for fragment in spec.get("native_disassembly_fragments", [])
+        if fragment not in native_disassembly
+    ]
+    if missing_disassembly:
+        failures.append("Original ARM64 disassembly is missing reviewed fragments: " + " | ".join(missing_disassembly))
     related_fragments = spec.get("related_native_fragments", [])
     if related_fragments and not any(
         all(fragment in related_text for fragment in related_fragments)
