@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-CLASSES = ()
+CLASSES = ("Player", "GameState")
 
 
 def read_json(path: Path) -> dict:
