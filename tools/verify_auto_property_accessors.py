@@ -59,13 +59,14 @@ def parse_dump_class(text: str, class_name: str) -> tuple[dict, dict]:
     method_pattern = re.compile(
         r"(?m)^\s*// RVA:\s*(?P<rva>0x[0-9A-Fa-f]+)[^\n]*\n"
         r"\s*(?P<access>public|private|protected|internal)\s+"
-        r"(?P<return>[\w.<>,?]+)\s+"
+        r"(?P<static>static\s+)?(?P<return>[\w.<>,?]+)\s+"
         r"(?P<method>(?:get|set)_\w+)\((?P<params>[^)]*)\)\s*\{\s*\}"
     )
     for match in method_pattern.finditer(block):
         methods[match.group("method")] = {
             "rva": match.group("rva").lower(),
             "access": match.group("access"),
+            "static": bool(match.group("static")),
             "return": match.group("return"),
             "params": match.group("params").strip(),
         }
@@ -109,6 +110,25 @@ def _instruction_count(disassembly: str) -> int:
     return len(re.findall(r"(?m)^\s*[0-9a-fA-F]+:\s+[0-9a-fA-F]{8}\s+", disassembly))
 
 
+def has_static_accessor_instruction(disassembly: str, kind: str, offset: str) -> bool:
+    number = _offset_number(offset)
+    offset_text = rf"(?:{number}|0x{number:x})"
+    static_pointer = re.search(r"\\bldr\\s+x8,\\s*\\[x(?:0|8),\\s*#184\\]", disassembly)
+    if not static_pointer:
+        return False
+    if kind == "get":
+        if number == 0:
+            pattern = r"\\b(?:ldr|ldrb|ldrh|ldrsw|ldur|ldurh)\\s+\\w+,\\s*\\[x8\\]"
+        else:
+            pattern = rf"\\b(?:ldr|ldrb|ldrh|ldrsw|ldur|ldurh)\\s+\\w+,\\s*\\[x8,\\s*#{offset_text}\\]"
+    else:
+        if number == 0:
+            pattern = r"\\b(?:str|strb|strh|stur|sturh)\\s+\\w+,\\s*\\[x8\\]"
+        else:
+            pattern = rf"\\b(?:str|strb|strh|stur|sturh)\\s+\\w+,\\s*\\[x8,\\s*#{offset_text}\\]"
+    return re.search(pattern, disassembly) is not None
+
+
 def verify_auto_properties(
     dump_text: str,
     target_sources: dict[str, str],
@@ -134,7 +154,7 @@ def verify_auto_properties(
 
         for property_name, field in fields.items():
             target_property = properties.get(property_name)
-            if not target_property or field["static"] or target_property["static"]:
+            if not target_property or field["static"] != target_property["static"]:
                 continue
             if re.sub(r"\s+", "", target_property["type"]) != re.sub(r"\s+", "", field["type"]):
                 continue
@@ -142,7 +162,7 @@ def verify_auto_properties(
             for accessor in ("get", "set"):
                 method_name = f"{accessor}_{property_name}"
                 method = dump_methods.get(method_name)
-                if not method:
+                if not method or method["static"] != field["static"]:
                     continue
                 if method["access"] != (target_property["access"] if accessor == "get" else target_property["set_access"]):
                     continue
@@ -160,11 +180,18 @@ def verify_auto_properties(
                 if not native or not cross or cross.get("native_verified") is not True:
                     continue
                 disassembly = str(native.get("disassembly", ""))
-                if not has_direct_accessor_instruction(disassembly, accessor, field["offset"]):
-                    continue
-                instruction_count = _instruction_count(disassembly)
-                if instruction_count < 2 or instruction_count > 4:
-                    continue
+                if field["static"]:
+                    if not has_static_accessor_instruction(disassembly, accessor, field["offset"]):
+                        continue
+                    instruction_count = _instruction_count(disassembly)
+                    if instruction_count < 4 or instruction_count > 30:
+                        continue
+                else:
+                    if not has_direct_accessor_instruction(disassembly, accessor, field["offset"]):
+                        continue
+                    instruction_count = _instruction_count(disassembly)
+                    if instruction_count < 2 or instruction_count > 4:
+                        continue
                 if accessor == "get" and "ret" not in disassembly:
                     continue
                 if accessor == "set" and not re.search(r"\b(?:ret|b)\s", disassembly):
@@ -185,6 +212,7 @@ def verify_auto_properties(
                         "target_property_is_auto": True,
                         "native_direct_field_access": True,
                         "original_field_layout_verified": True,
+                        "static_property": field["static"],
                         "native_instruction_count": instruction_count,
                     },
                 })
