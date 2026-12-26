@@ -55,8 +55,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          python -m py_compile tools/validate_whole_game_forensic_artifact.py tests/test_whole_game_forensic_artifact.py
+          python -m py_compile tools/validate_whole_game_forensic_artifact.py tests/test_whole_game_forensic_artifact.py tools/restore_verified_gameplay_methods.py tests/test_native_reviewed_restore_specs.py
           python -m unittest discover -s tests -p "test_whole_game_forensic_artifact.py"
+          python -m unittest discover -s tests -p "test_native_reviewed_restore_specs.py"
           if [ "$EVENT_NAME" = "workflow_run" ]; then
             CONCLUSION="${{ github.event.workflow_run.conclusion }}"
             test "$CONCLUSION" = "success"
