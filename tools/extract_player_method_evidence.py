@@ -289,10 +289,17 @@ def main():
                 "ORIGINAL GHIDRA PSEUDOCODE:",
                 item.get("native_pseudocode", ""),
                 "",
+                "ORIGINAL ARM64 DISASSEMBLY:",
+                item.get("native_disassembly", ""),
+                "",
             ]
     if DUMP.is_file():
         dump_text = DUMP.read_text(encoding="utf-8", errors="replace")
         dump_method_index = build_dump_method_index(dump_text)
+        sections += ["", "## Native helper address resolution", ""]
+        for target in ("00a00008", "009dce7c", "00705844", "00ae48d0", "00ae4838", "007139f4"):
+            resolved = resolve_dump_target(target, dump_method_index)
+            sections.append("FUN_{} -> {}".format(target, resolved))
         player_layout = dump_class_body(dump_text, "Player", "MonoBehaviour")
         player_api_methods = sorted(
             (rva, row)
