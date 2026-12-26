@@ -636,7 +636,7 @@ MANUAL_NATIVE_RESTORATIONS = {
         "native_disassembly_fragments": [
             "ldr x0, [x19, #88]",
             "bl ae32ac",
-            "bl ae36bc",
+            "b ae36bc",
             "bl 18d4dcc",
             "b 18db8c8",
         ],
