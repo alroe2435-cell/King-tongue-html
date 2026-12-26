@@ -1,6 +1,6 @@
 import unittest
 
-from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, dump_class_body, evidence_gated_candidates, resolve_manual_body_template, source_body_requires_manual_review, verify_manual_native_candidate
+from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, dump_class_body, evidence_gated_candidates, resolve_animator_parameter_fallback, resolve_manual_body_template, source_body_requires_manual_review, verify_manual_native_candidate
 from tools.audit_decompiled_gameplay import build_api_method_index, method_parameters, normalize_parameters
 from tools.audit_player_runtime import exact_audit_row, collect_methods_by_short_type_name
 
@@ -289,6 +289,69 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
             body, MANUAL_NATIVE_RESTORATIONS[("Player", "FixedUpdate", "")]
         ))
 
+
+
+class OriginalAnimatorParameterFallbackTests(unittest.TestCase):
+    def controller_index(self):
+        return {
+            name: [
+                {"name": "Punch", "type": "Trigger"},
+                {"name": "Shoot", "type": "Trigger"},
+                {"name": "Connected", "type": "Bool"},
+            ]
+            for name in ("kt_state", "ht_state", "pt_state", "qt_state")
+        }
+
+    def test_resolves_exact_original_trigger_parameter_across_all_player_controllers(self):
+        value, error = resolve_animator_parameter_fallback({
+            "name": "Punch",
+            "type": "Trigger",
+            "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"],
+        }, self.controller_index())
+        self.assertEqual(value, "Punch")
+        self.assertIsNone(error)
+
+    def test_resolves_original_hook_trigger_and_connected_bool(self):
+        controllers = self.controller_index()
+        shoot, shoot_error = resolve_animator_parameter_fallback({
+            "name": "Shoot", "type": "Trigger",
+            "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"],
+        }, controllers)
+        connected, connected_error = resolve_animator_parameter_fallback({
+            "name": "Connected", "type": "Bool",
+            "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"],
+        }, controllers)
+        self.assertEqual((shoot, shoot_error), ("Shoot", None))
+        self.assertEqual((connected, connected_error), ("Connected", None))
+
+    def test_fallback_requires_parameter_on_every_original_player_controller(self):
+        controllers = self.controller_index()
+        controllers["pt_state"] = [{"name": "Punch", "type": "Bool"}]
+        value, error = resolve_animator_parameter_fallback({
+            "name": "Punch", "type": "Trigger",
+            "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"],
+        }, controllers)
+        self.assertIsNone(value)
+        self.assertIn("pt_state", error)
+
+    def test_manual_body_uses_verified_controller_parameter_when_pointer_string_is_unresolved(self):
+        spec = {
+            "body_template": 'animator.SetTrigger({{trigger}});',
+            "required_static_strings": {"PTR_DAT_00001000": "trigger"},
+            "animator_parameter_fallbacks": {
+                "trigger": {
+                    "name": "Punch", "type": "Trigger",
+                    "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"],
+                }
+            },
+        }
+        body, failures = resolve_manual_body_template(spec, {
+            "static_string_references": [{
+                "symbol": "PTR_DAT_00001000", "status": "resolution_error"
+            }]
+        }, self.controller_index())
+        self.assertEqual(failures, [])
+        self.assertEqual(body, 'animator.SetTrigger("Punch");')
 
 
 class NativeConstantSafetyTests(unittest.TestCase):
