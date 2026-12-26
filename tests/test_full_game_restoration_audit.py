@@ -3,10 +3,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.audit_full_game_restoration import build_report
+from tools.audit_full_game_restoration import DOMAINS, build_report
+from tools.audit_cross_system_gameplay import CORE_CLASSES
 
 
 class WholeGameRestorationAuditTests(unittest.TestCase):
+    def test_every_audited_original_class_belongs_to_a_game_system(self):
+        domain_classes = set().union(*DOMAINS.values())
+        self.assertEqual(domain_classes, set(CORE_CLASSES))
+
     def write_json(self, root, relative, value):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
