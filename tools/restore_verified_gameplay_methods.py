@@ -11,6 +11,7 @@ SOURCE_DIR = ROOT / "decompiled-gameplay"
 TARGET_DIR = ROOT / "assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp"
 AUDIT_PATH = ROOT / "gameplay-source-audit/gameplay-source-audit.json"
 NATIVE_PATH = ROOT / "ghidra-gameplay/ghidra-gameplay-summary.json"
+DISASSEMBLY_PATH = ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json"
 DUMP_PATH = ROOT / "il2cpp-dump/arm64-v8a/dump.cs"
 OUT = ROOT / "verified-gameplay-restoration.json"
 
@@ -1109,6 +1110,11 @@ def main() -> None:
     native = json.loads(NATIVE_PATH.read_text(encoding="utf-8")) if NATIVE_PATH.is_file() else {}
     audit_rows = audit.get("methods", [])
     native_rows = native.get("methods", [])
+    disassembly_data = (
+        json.loads(DISASSEMBLY_PATH.read_text(encoding="utf-8"))
+        if DISASSEMBLY_PATH.is_file() else {}
+    )
+    disassembly_rows = disassembly_data.get("methods", [])
     ghidra_path = ROOT / "ghidra-gameplay" / "ghidra-gameplay-summary.json"
     ghidra_summary = json.loads(ghidra_path.read_text(encoding="utf-8")) if ghidra_path.is_file() else {}
     ghidra_rows = ghidra_summary.get("methods", [])
@@ -1202,8 +1208,17 @@ def main() -> None:
                     related_path = ROOT / "ghidra-gameplay" / str(related_matches[0].get("output", ""))
                     if related_path.is_file():
                         related_native_texts.append(related_path.read_text(encoding="utf-8", errors="replace"))
+            disassembly_matches = [
+                row for row in disassembly_rows
+                if row.get("class") == class_name
+                and str(row.get("rva", "")).lower() == str(native_row.get("rva", "")).lower()
+            ]
+            native_disassembly = (
+                disassembly_matches[0].get("disassembly", "")
+                if len(disassembly_matches) == 1 else ""
+            )
             manual_failures = verify_manual_native_candidate(
-                manual_spec, source_body, native_text, native_row.get("disassembly", ""),
+                manual_spec, source_body, native_text, native_disassembly,
                 related_native_texts
             )
             if manual_failures:
