@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import re
 """Extract exact recovered Player C# bodies beside the matching native audit evidence."""
 from pathlib import Path
 from audit_decompiled_gameplay import METHOD_RE, block_end
