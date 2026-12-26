@@ -2,11 +2,17 @@ import unittest
 
 from tools.restore_verified_gameplay_methods import (
     MANUAL_NATIVE_RESTORATIONS,
-    verify_manual_native_candidate,
+    verify_manual_native_candidate,\n    is_stub_body,
 )
 
 
 class NativeReviewedShootTests(unittest.TestCase):
+    def test_float_stub_bodies_are_replaceable(self):
+        self.assertTrue(is_stub_body("return 0f;"))
+        self.assertTrue(is_stub_body("\n\treturn 0.0f;\n"))
+        self.assertTrue(is_stub_body("return null;"))
+        self.assertFalse(is_stub_body("return vector1.x * vector2.y;"))
+
     def test_cross_product_requires_and_matches_native_evidence(self):
         key = ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
