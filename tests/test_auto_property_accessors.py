@@ -62,6 +62,49 @@ class AutoPropertyAccessorTests(unittest.TestCase):
         methods = verify_auto_properties(DUMP, {"Sample": TARGET}, native, CROSS, ("Sample",))
         self.assertEqual({row["method"] for row in methods}, {"set_enabled"})
 
+    def test_verifies_static_auto_property_through_static_fields_pointer(self):
+        dump = """
+public class Sample : MonoBehaviour // TypeDefIndex: 1
+{
+    private static bool <enabled>k__BackingField; // 0x0
+
+    // RVA: 0x2000 Offset: 0x2000 VA: 0x2000
+    public static bool get_enabled() { }
+
+    // RVA: 0x2008 Offset: 0x2008 VA: 0x2008
+    public static void set_enabled(bool value) { }
+}
+"""
+        target = "public class Sample : MonoBehaviour { public static bool enabled { get; set; } }"
+        native = [
+            {
+                "class": "Sample",
+                "rva": "0x2000",
+                "disassembly": (
+                    "00002000: f9405c08 ldr x8, [x0, #184]\\n"
+                    "00002004: 39400100 ldrb w0, [x8]\\n"
+                    "00002008: d65f03c0 ret\\n"
+                ),
+            },
+            {
+                "class": "Sample",
+                "rva": "0x2008",
+                "disassembly": (
+                    "00002008: f9405c08 ldr x8, [x0, #184]\\n"
+                    "0000200c: 39000101 strb w1, [x8]\\n"
+                    "00002010: d65f03c0 ret\\n"
+                ),
+            },
+        ]
+        cross = [
+            {"class": "Sample", "method": "get_enabled", "parameters": "", "rva": "0x2000", "native_verified": True},
+            {"class": "Sample", "method": "set_enabled", "parameters": "bool value", "rva": "0x2008", "native_verified": True},
+        ]
+        methods = verify_auto_properties(dump, {"Sample": target}, native, cross, ("Sample",))
+        self.assertEqual({row["method"] for row in methods}, {"get_enabled", "set_enabled"})
+        self.assertTrue(all(row["evidence"]["static_property"] for row in methods))
+
+
     def test_rejects_non_auto_target_property(self):
         methods = verify_auto_properties(
             DUMP,
