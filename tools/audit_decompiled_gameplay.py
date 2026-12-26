@@ -16,7 +16,10 @@ CORE = [
     "Level.cs", "Mob.cs", "Camera2D.cs", "Banana.cs",
     "Feedback.cs", "WalkingMob.cs", "FlyingMob.cs", "TargetingMob.cs",
     "MobPortal.cs", "Portal.cs", "Bumper.cs", "InfiniteSpike.cs",
-    "Home.cs", "SoundButton.cs", "Save.cs", "LoadingScreen.cs", "PathAttribute.cs", "SoundExtensions.cs", "FMODOneShotEventEmitter.cs", "FMODUtils.cs", "SoundManager.cs", "Settings.cs", "LevelSelect.cs", "Tutorial.cs", "Victory.cs"
+    "Home.cs", "SoundButton.cs", "Save.cs", "LoadingScreen.cs", "PathAttribute.cs", "SoundExtensions.cs", "FMODOneShotEventEmitter.cs", "FMODUtils.cs", "SoundManager.cs", "Settings.cs", "LevelSelect.cs", "Tutorial.cs", "Victory.cs",
+    "LevelData.cs", "WaveData.cs", "WaveMobData.cs", "GameplayTweaker.cs",
+    "Bananaballon.cs", "Bananabunker.cs", "Bananacopter.cs", "BananaDino.cs",
+    "Bananagrenade.cs", "Bananapichon.cs", "Bananazooka.cs", "Banazai.cs"
 ]
 PATTERNS = {
     "decompiler_issue_calls": r"Cpp2ILHelpers\.NoteDecompilerIssue\s*\(",
