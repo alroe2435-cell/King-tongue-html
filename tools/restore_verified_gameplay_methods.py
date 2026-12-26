@@ -305,7 +305,10 @@ MANUAL_NATIVE_RESTORATIONS = {
             "Vector3 result = default;",
             "return result;",
         ],
-        "native_fragments": [],
+        "native_fragments": [
+            "UnresolvedCallTarget_unresolved_call_target_0x90d6d8_90d6d8",
+            "DAT_02614c34",
+        ],
         "native_disassembly_fragments": [
             "ldr x0, [x19, #88]",
             "bl ae32ac",
