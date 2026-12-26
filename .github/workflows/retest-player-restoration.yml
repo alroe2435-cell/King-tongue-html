@@ -54,6 +54,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
+          python -m py_compile tools/validate_whole_game_forensic_artifact.py tests/test_whole_game_forensic_artifact.py
+          python -m unittest discover -s tests -p "test_whole_game_forensic_artifact.py"
           if [ "$EVENT_NAME" = "workflow_run" ]; then
             CONCLUSION="${{ github.event.workflow_run.conclusion }}"
             test "$CONCLUSION" = "success"
@@ -129,8 +131,7 @@ jobs:
           test "$SYNCED_COUNT" -gt 0
           echo "SYNCED original Assembly-CSharp source and GUID metadata files: $SYNCED_COUNT"
           cp diagnostics/verified-gameplay-restoration.json "$PROJECT/$META_DIR/VerifiedGameplayMethodRestoration.json"
-          python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py tools/extract_player_method_evidence.py tools/verify_player_shoot_prefab_wiring.py tools/validate_whole_game_forensic_artifact.py
-          python -m unittest discover -s tests -p "test_whole_game_forensic_artifact.py"
+          python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py tools/extract_player_method_evidence.py tools/verify_player_shoot_prefab_wiring.py
           python -m py_compile tools/audit_full_game_restoration.py tests/test_full_game_restoration_audit.py
           python -m unittest discover -s tests -p "test_full_game_restoration_audit.py"
           python tools/audit_full_game_restoration.py
