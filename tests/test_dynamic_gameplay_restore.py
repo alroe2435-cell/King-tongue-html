@@ -2,7 +2,7 @@ import unittest
 
 from tools.restore_verified_gameplay_methods import METHODS, MANUAL_NATIVE_RESTORATIONS, dump_class_body, evidence_gated_candidates, resolve_manual_body_template, source_body_requires_manual_review, verify_manual_native_candidate
 from tools.audit_decompiled_gameplay import build_api_method_index, method_parameters, normalize_parameters
-from tools.audit_player_runtime import exact_audit_row
+from tools.audit_player_runtime import exact_audit_row, select_unique_type_by_short_name
 
 
 class ExactSignatureMappingTests(unittest.TestCase):
@@ -81,6 +81,23 @@ class ExactSignatureMappingTests(unittest.TestCase):
 
 
 class PlayerAuditSignatureTests(unittest.TestCase):
+    def test_player_api_type_resolves_when_namespaced(self):
+        result = select_unique_type_by_short_name([
+            {"name": "Game.Player", "methods": [{"signature": "public void Update()"}]},
+            {"name": "Game.Shoot", "methods": []},
+        ], "Player")
+        self.assertEqual(result["name"], "Game.Player")
+
+    def test_ambiguous_player_api_type_is_not_silently_merged(self):
+        result = select_unique_type_by_short_name([
+            {"name": "Game.Player", "methods": []},
+            {"name": "UI.Player", "methods": []},
+        ], "Player")
+        self.assertEqual(result, {})
+
+    def test_missing_player_api_type_returns_empty(self):
+        self.assertEqual(select_unique_type_by_short_name([], "Player"), {})
+
     def test_exact_signature_selects_correct_overload(self):
         rows = [
             {"class": "Player", "name": "Move", "parameters": "float deltaTime", "triage": "no_decompiler_markers"},
