@@ -411,8 +411,11 @@ class NativeConstantSafetyTests(unittest.TestCase):
             "900064: 943f535a bl 18d4dcc",
             "900078: 143f6e14 b 18db8c8",
         ])
+        native_text = "UnresolvedCallTarget_unresolved_call_target_0x90d6d8_90d6d8 DAT_02614c34"
+        for fragment in spec["native_disassembly_fragments"]:
+            self.assertIn(fragment, native_disassembly)
         failures = verify_manual_native_candidate(
-            spec, source_body, "", native_disassembly
+            spec, source_body, native_text, native_disassembly
         )
         self.assertEqual(failures, [])
 
