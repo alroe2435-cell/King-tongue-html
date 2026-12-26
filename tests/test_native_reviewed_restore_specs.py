@@ -34,5 +34,28 @@ class NativeReviewedShootTests(unittest.TestCase):
         self.assertTrue(any("disassembly is missing" in item for item in failures))
 
 
+    def test_get_all_points_preserves_original_chain_order(self):
+        key = ("Shoot", "GetAllPoints", "")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\\n".join(spec["source_fragments"])
+        native = "\\n".join(spec["native_fragments"])
+        disassembly = "\\n".join(spec["native_disassembly_fragments"])
+
+        self.assertEqual(
+            spec["body"].strip().splitlines(),
+            [
+                "List<Vector3> points = new List<Vector3>();",
+                "points.Add(transform.position);",
+                "points.AddRange(middlePoints);",
+                "points.Add(source.transform.position);",
+                "return points;",
+            ],
+        )
+        self.assertEqual(
+            verify_manual_native_candidate(spec, source, native, disassembly),
+            [],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
