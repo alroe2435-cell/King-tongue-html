@@ -55,6 +55,7 @@ METHODS = [
     ("Shoot", "GetAllPoints", ""),
     ("Shoot", "GetTotalDistance", ""),
     ("Shoot", "ProjectPointOnLine", "Vector2 lineA, Vector2 lineB, Vector2 point"),
+    ("Shoot", "Grap", "Vector2 target"),
     ("Player", "StartBall", ""),
     ("Player", "FootStep", ""),
     # Animator parameter names and camera constants are resolved from the exact Ghidra summary row before these bodies can be applied.
@@ -69,6 +70,84 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Shoot", "Grap", "Vector2 target"): {
+        "body": """
+        Init();
+        Vector3 sourcePosition = source.transform.position;
+        transform.position = sourcePosition;
+        previousSourcePosition = sourcePosition;
+        previousPosition = transform.position;
+        Vector2 sourcePosition2D = VectorExtensions.To2D(sourcePosition);
+        direction = (target - sourcePosition2D).normalized;
+        gameObject.SetActive(true);
+    """,
+        "source_fragments": [
+            "Init();",
+            "Transform transform = base.transform;",
+            "Transform transform2 = source.transform;",
+            "Vector3 position = transform2.position;",
+            "transform.position = target;",
+            "Transform transform3 = source.transform;",
+            "Vector3 position2 = transform3.position;",
+            "previousSourcePosition = target;",
+            "Transform transform4 = base.transform;",
+            "Vector3 position3 = transform4.position;",
+            "previousPosition = target;",
+            "Vector2 vector = VectorExtensions.To2D(target);",
+            "gameObject2.SetActive(value: true);",
+        ],
+        "native_fragments": [
+            "Shoot_private_void_Init_9001E8(param_4);",
+            "lVar2 = FUN_019d4dcc(param_4,0);",
+            "lVar3 = FUN_019d74f4(*(long *)(param_4 + 0x30),0)",
+            "FUN_019db8c8(lVar3,0);",
+            "FUN_019db968(lVar2,0);",
+            "*(undefined4 *)(param_4 + 0x80) = uVar4;",
+            "*(float *)(param_4 + 0x84) = fVar6;",
+            "*(undefined4 *)(param_4 + 0x88) = param_3;",
+            "*(undefined4 *)(param_4 + 0x8c) = uVar4;",
+            "*(float *)(param_4 + 0x90) = fVar6;",
+            "*(undefined4 *)(param_4 + 0x94) = param_3;",
+            "fVar5 = (float)FUN_009c9b20(0);",
+            "fVar6 = SQRT(param_1 * param_1 + param_2 * param_2);",
+            "if (fVar6 <= DAT_01bc9e30)",
+            "param_1 = param_1 / fVar6;",
+            "param_2 = param_2 / fVar6;",
+            "FUN_00f3da10(param_1,param_2,&uStack_50,*(undefined8 *)puVar1);",
+            "*(undefined4 *)(param_4 + 0x48) = uStack_48;",
+            "*(undefined8 *)(param_4 + 0x40) = uStack_50;",
+            "FUN_019d75b0(lVar2,1,0);",
+        ],
+        "native_disassembly_fragments": [
+            "bl\t9001e8",
+            "ldr\tx8, [x19, #48]",
+            "bl\t18d74f4",
+            "bl\t18db8c8",
+            "bl\t18db968",
+            "stp\ts0, s1, [x19, #128]",
+            "str\ts2, [x19, #136]",
+            "stp\ts0, s1, [x19, #140]",
+            "str\ts2, [x19, #148]",
+            "bl\t8c9b20",
+            "fsub\ts9, s9, s10",
+            "fsub\ts8, s8, s11",
+            "fsqrt\ts1, s0",
+            "fdiv\ts0, s9, s1",
+            "fdiv\ts1, s8, s1",
+            "bl\te3da10",
+            "str\tw8, [x19, #72]",
+            "str\tx9, [x19, #64]",
+            "bl\t18d75b0",
+        ],
+        "field_offsets": {
+            "Shoot": {
+                "source": "0x30",
+                "direction": "0x40",
+                "previousSourcePosition": "0x80",
+                "previousPosition": "0x8c",
+            },
+        },
+    },
     ("Shoot", "ProjectPointOnLine", "Vector2 lineA, Vector2 lineB, Vector2 point"): {
         "body": """
         Vector2 segment = lineB - lineA;
