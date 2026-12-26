@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-CLASSES = ("Player", "GameState")
+CLASSES = ()
 
 
 def read_json(path: Path) -> dict:
@@ -20,7 +20,7 @@ def read_json(path: Path) -> dict:
 
 def class_block(text: str, class_name: str) -> str:
     match = re.search(
-        rf"(?m)^\s*(?:public|internal|private)\s+(?:sealed\s+)?class\s+{re.escape(class_name)}(?=\s*(?::|//|\{{))",
+        rf"(?m)^\s*(?:public|internal|private)\s+(?:(?:sealed|abstract|static|partial)\s+)*class\s+{re.escape(class_name)}(?=\s*(?::|//|\{{))",
         text,
     )
     if not match:
@@ -210,16 +210,23 @@ def main() -> int:
         if path.is_file():
             target_sources[class_name] = path.read_text(encoding="utf-8")
 
+    cross_methods = cross.get("methods", [])
+    class_names = tuple(sorted({
+        str(row.get("class"))
+        for row in cross_methods
+        if row.get("class") and (project_scripts / f"{row.get('class')}.cs").is_file()
+    }))
     methods = verify_auto_properties(
         dump_text,
         target_sources,
         native.get("methods", []),
-        cross.get("methods", []),
+        cross_methods,
+        class_names,
     )
     report = {
         "format": "king-tongue-verified-auto-property-accessors-v1",
         "status": "evidence_verified",
-        "classes_scanned": list(CLASSES),
+        "classes_scanned": list(class_names),
         "verified_accessor_count": len(methods),
         "methods": methods,
     }
