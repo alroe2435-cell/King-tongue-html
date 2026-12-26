@@ -86,52 +86,70 @@ def resolve_il2cpp_static_string(pointer_symbol):
     match = re.fullmatch(r"PTR_DAT_([0-9a-fA-F]+)", str(pointer_symbol))
     if not match:
         return {"symbol": str(pointer_symbol), "status": "invalid_symbol"}
-    memory = currentProgram.getMemory()
-    address_space = currentProgram.getAddressFactory().getDefaultAddressSpace()
     try:
-        target_address = address_space.getAddress(int(match.group(1), 16))
-        direct = decode_il2cpp_string_at(target_address, pointer_symbol, "symbol_target")
-        if direct.get("status") == "resolved":
-            return direct
-
-        pointer_value = memory.getLong(target_address)
-        if pointer_value < 0:
-            pointer_value = pointer_value & 0xffffffffffffffff
-        candidates = []
-        if pointer_value:
-            candidates.append((pointer_value, "indirect_pointer"))
-            image_base = currentProgram.getImageBase().getOffset()
-            candidates.append((image_base + pointer_value, "image_base_plus_pointer"))
-        for candidate_value, path in candidates:
-            candidate = address_space.getAddress(candidate_value)
-            decoded = decode_il2cpp_string_at(candidate, pointer_symbol, path)
-            if decoded.get("status") == "resolved":
-                decoded["pointer_value"] = hex(pointer_value)
-                return decoded
-        pointer_candidate = address_space.getAddress(pointer_value) if pointer_value else target_address
-        pointer_decode = decode_il2cpp_string_at(pointer_candidate, pointer_symbol, "indirect_pointer")
-        try:
-            target_data = currentProgram.getListing().getDataAt(target_address)
-            target_type = target_data.getDataType().getName() if target_data else "no_data"
-        except Exception:
-            target_type = "unavailable"
-        try:
-            pointer_data = currentProgram.getListing().getDataAt(pointer_candidate)
-            pointer_type = pointer_data.getDataType().getName() if pointer_data else "no_data"
-        except Exception:
-            pointer_type = "unavailable"
+        raw_address = int(match.group(1), 16)
+        image_base = currentProgram.getImageBase().getOffset()
+        address_space = currentProgram.getAddressFactory().getDefaultAddressSpace()
+        memory = currentProgram.getMemory()
+        symbol_candidates = [
+            (raw_address, "symbol_target"),
+            (image_base + raw_address, "image_base_plus_symbol_target"),
+        ]
+        seen_symbols = set()
+        failures = []
+        for symbol_value, symbol_path in symbol_candidates:
+            if symbol_value in seen_symbols:
+                continue
+            seen_symbols.add(symbol_value)
+            symbol_address = address_space.getAddress(symbol_value)
+            if not memory.contains(symbol_address):
+                failures.append({"address": hex(symbol_value), "path": symbol_path,
+                                 "status": "address_unmapped"})
+                continue
+            direct = decode_il2cpp_string_at(symbol_address, pointer_symbol, symbol_path)
+            if direct.get("status") == "resolved":
+                direct["address"] = hex(symbol_value)
+                return direct
+            try:
+                pointer_value = memory.getLong(symbol_address)
+                if pointer_value < 0:
+                    pointer_value = pointer_value & 0xffffffffffffffff
+            except Exception as read_error:
+                failures.append({"address": hex(symbol_value), "path": symbol_path,
+                                 "status": "pointer_read_error",
+                                 "error": str(read_error)[:200]})
+                continue
+            if not pointer_value:
+                failures.append({"address": hex(symbol_value), "path": symbol_path,
+                                 "status": "null_pointer"})
+                continue
+            pointer_candidates = [
+                (pointer_value, "indirect_pointer"),
+                (image_base + pointer_value, "image_base_plus_pointer"),
+            ]
+            seen_pointers = set()
+            for candidate_value, pointer_path in pointer_candidates:
+                if candidate_value in seen_pointers:
+                    continue
+                seen_pointers.add(candidate_value)
+                candidate = address_space.getAddress(candidate_value)
+                if not memory.contains(candidate):
+                    failures.append({"address": hex(candidate_value), "path": pointer_path,
+                                     "status": "address_unmapped"})
+                    continue
+                decoded = decode_il2cpp_string_at(candidate, pointer_symbol, pointer_path)
+                if decoded.get("status") == "resolved":
+                    decoded["pointer_value"] = hex(pointer_value)
+                    decoded["symbol_address"] = hex(symbol_value)
+                    return decoded
+                failures.append({"address": hex(candidate_value), "path": pointer_path,
+                                 "status": decoded.get("status", "decode_failed"),
+                                 "length": decoded.get("length")})
         return {"symbol": str(pointer_symbol), "status": "unresolved",
-                "direct_status": direct.get("status"),
-                "direct_length": direct.get("length"),
-                "pointer_value": hex(pointer_value) if pointer_value else "0",
-                "pointer_target_status": pointer_decode.get("status"),
-                "pointer_target_length": pointer_decode.get("length"),
-                "symbol_target_data_type": target_type,
-                "pointer_target_data_type": pointer_type}
+                "candidate_failures": failures}
     except Exception as exc:
         return {"symbol": str(pointer_symbol), "status": "resolution_error",
                 "error": str(exc)[:300]}
-
 
 def resolve_static_strings(c_text):
     symbols = sorted(set(re.findall(r"PTR_DAT_[0-9a-fA-F]+", c_text)))
