@@ -96,18 +96,23 @@ jobs:
         run: |
           set -euo pipefail
           PROJECT="diagnostics/reconstructed-project/UnityProject"
-          SCRIPT_DIR="Assets/Scripts/Assembly-CSharp"
+          SOURCE_ROOT="diagnostics/assetripper-export/ExportedProject/Assets/Scripts/Assembly-CSharp"
+          TARGET_ROOT="$PROJECT/Assets/Scripts/Assembly-CSharp"
           META_DIR="Assets/RecoveredMetadata"
-          test -d "$PROJECT/$SCRIPT_DIR"
+          test -d "$SOURCE_ROOT"
+          test -d "$TARGET_ROOT"
           test -d "$PROJECT/$META_DIR"
-          for SCRIPT in Player Shoot GameState Level Mob Camera2D Banana KingTongueMain Feedback WalkingMob FlyingMob TargetingMob MobPortal Portal Bumper InfiniteSpike Home SoundButton Save LoadingScreen PathAttribute SoundExtensions FMODOneShotEventEmitter FMODUtils SoundManager Settings LevelSelect Tutorial Victory; do
-            SOURCE="diagnostics/assetripper-export/ExportedProject/$SCRIPT_DIR/$SCRIPT.cs"
-            TARGET="$PROJECT/$SCRIPT_DIR/$SCRIPT.cs"
-            test -s "$SOURCE"
+          SYNCED_COUNT=0
+          while IFS= read -r -d '' SOURCE; do
+            RELATIVE="${SOURCE#"$SOURCE_ROOT"/}"
+            TARGET="$TARGET_ROOT/$RELATIVE"
+            mkdir -p "$(dirname "$TARGET")"
             cp "$SOURCE" "$TARGET"
             cmp -s "$SOURCE" "$TARGET"
-            echo "SYNCED original restored script: $SCRIPT.cs"
-          done
+            SYNCED_COUNT=$((SYNCED_COUNT + 1))
+          done < <(find "$SOURCE_ROOT" -type f \( -name '*.cs' -o -name '*.cs.meta' \) -print0)
+          test "$SYNCED_COUNT" -gt 0
+          echo "SYNCED original Assembly-CSharp source and GUID metadata files: $SYNCED_COUNT"
           cp diagnostics/verified-gameplay-restoration.json "$PROJECT/$META_DIR/VerifiedGameplayMethodRestoration.json"
           python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py
           python tools/resolve_unity_asset_case_collisions.py --assets "$PROJECT/Assets"
