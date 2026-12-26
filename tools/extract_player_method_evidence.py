@@ -57,20 +57,18 @@ def build_dump_method_index(dump_text):
 def resolve_dump_target(target_hex, method_index):
     """Resolve a Ghidra FUN_x label against dump.cs without guessing ambiguous RVAs."""
     raw = int(target_hex, 16)
-    candidates = [raw, raw - 0x100000, raw + 0x100000]
+    # Ghidra labels use loaded addresses; dump.cs records RVAs. The
+    # loaded image base is 0x100000, so prefer address - image base.
+    candidates = [raw - 0x100000, raw, raw + 0x100000]
     seen = set()
-    matches = []
     for candidate in candidates:
         if candidate < 0 or candidate in seen:
             continue
         seen.add(candidate)
-        for row in method_index.get(candidate, []):
-            matches.append({"rva": hex(candidate), **row})
-    unique = {
-        (row["rva"], row["type"], row["method"], row["declaration"]): row
-        for row in matches
-    }
-    return list(unique.values())
+        matches = method_index.get(candidate, [])
+        if matches:
+            return [{"rva": hex(candidate), **row} for row in matches]
+    return []
 
 
 def main():
