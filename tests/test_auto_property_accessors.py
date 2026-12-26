@@ -4,6 +4,11 @@ from tools.verify_auto_property_accessors import verify_auto_properties
 
 
 DUMP = """
+public class Sample.<>c // TypeDefIndex: 2
+{
+    // nested compiler-generated type must not shadow Sample
+}
+
 public class Sample : MonoBehaviour // TypeDefIndex: 1
 {
     [CompilerGenerated]
