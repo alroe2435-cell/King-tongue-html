@@ -40,6 +40,31 @@ jobs:
           repository: ${{ github.repository }}
           path: diagnostics
 
+      - name: Locate latest successful restoration retest
+        id: retest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RETEST_RUN_ID="$(gh run list --workflow retest-player-restoration.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ -z "$RETEST_RUN_ID" ] || [ "$RETEST_RUN_ID" = "null" ]; then
+            echo "run_id=" >> "$GITHUB_OUTPUT"
+            echo "No successful restoration retest artifact is available."
+          else
+            echo "run_id=$RETEST_RUN_ID" >> "$GITHUB_OUTPUT"
+            echo "Using restoration retest artifact from run $RETEST_RUN_ID"
+          fi
+
+      - name: Download native-backed restoration review packet
+        if: steps.retest.outputs.run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: king-tongue-player-restoration-retest
+          run-id: ${{ steps.retest.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: diagnostics/retest
+
       - name: Extract recovered Player C# method bodies
         run: |
           set -euo pipefail
