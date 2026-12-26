@@ -307,7 +307,7 @@ MANUAL_NATIVE_RESTORATIONS = {
         "native_fragments": [
             "param_1 + 0xb9",
             "FUN_019d4dcc",
-            "FUN_009c9b24",
+            "FMODUtils_public_static_EventInstance_Play_Sounds_sound_bool_update3DAttributes_Transform__8C9B24",
             "0x2f",
         ],
         "field_offsets": {
@@ -329,7 +329,7 @@ MANUAL_NATIVE_RESTORATIONS = {
         ],
         "native_fragments": [
             "FUN_019d4dcc",
-            "FUN_009c9b24",
+            "FMODUtils_public_static_EventInstance_Play_Sounds_sound_bool_update3DAttributes_Transform__8C9B24",
             "0x30",
         ],
         "field_offsets": {},
@@ -441,7 +441,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             "Feedback_public_void_Trigger_Vector2_point_8D6BBC",
             "Shoot_public_void_Grap_Vector2_target_903774",
             "FUN_019b42e4",
-            "FUN_009c9b24",
+            "FMODUtils_public_static_EventInstance_Play_Sounds_sound_bool_update3DAttributes_Transform__8C9B24",
         ],
         "field_offsets": {
             "Player": {
