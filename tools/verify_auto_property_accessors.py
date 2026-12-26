@@ -184,7 +184,7 @@ def verify_auto_properties(
                     if not has_static_accessor_instruction(disassembly, accessor, field["offset"]):
                         continue
                     instruction_count = _instruction_count(disassembly)
-                    if instruction_count < 4 or instruction_count > 30:
+                    if instruction_count < 3 or instruction_count > 30:
                         continue
                 else:
                     if not has_direct_accessor_instruction(disassembly, accessor, field["offset"]):
