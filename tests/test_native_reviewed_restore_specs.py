@@ -64,6 +64,25 @@ class NativeReviewedShootTests(unittest.TestCase):
             [],
         )
 
+    def test_grap_initializes_tongue_from_source_and_normalizes_target(self):
+        key = ("Shoot", "Grap", "Vector2 target")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\\n".join(spec["source_fragments"])
+        native = "\\n".join(spec["native_fragments"])
+        disassembly = "\\n".join(spec["native_disassembly_fragments"])
+
+        body = [line.strip() for line in spec["body"].strip().splitlines()]
+        self.assertIn("transform.position = sourcePosition;", body)
+        self.assertIn("previousSourcePosition = sourcePosition;", body)
+        self.assertIn("direction = (target - sourcePosition2D).normalized;", body)
+        self.assertIn("gameObject.SetActive(true);", body)
+        spec_for_test = dict(spec)
+        spec_for_test["field_offsets"] = {}
+        self.assertEqual(
+            verify_manual_native_candidate(spec_for_test, source, native, disassembly),
+            [],
+        )
+
     def test_project_point_on_line_clamps_to_original_segment(self):
         key = ("Shoot", "ProjectPointOnLine", "Vector2 lineA, Vector2 lineB, Vector2 point")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
