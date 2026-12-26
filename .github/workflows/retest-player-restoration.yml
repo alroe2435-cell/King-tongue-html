@@ -86,13 +86,19 @@ jobs:
             rm -rf "$TMP"
           done
           if [ -z "$SELECTED_RUN" ]; then
-            echo "::error::No matching successful forensic run contains verified Player pseudocode and complete whole-game IL2CPP method selection."
+            if [ "$EVENT_NAME" != "workflow_run" ]; then
+              echo "No successful forensic artifact exists for this exact commit yet; the completion-triggered retest will validate it."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::The completed upstream forensic artifact failed whole-game validation."
             exit 1
           fi
           echo "run_id=$SELECTED_RUN" >> "$GITHUB_OUTPUT"
           echo "Using validated original forensic run $SELECTED_RUN"
 
       - name: Reapply evidence-gated gameplay restoration
+        if: steps.source.outputs.skip != 'true'
         run: |
           set -euo pipefail
           python -m py_compile tools/retest_player_restoration.py tools/restore_verified_gameplay_methods.py tools/audit_player_runtime.py tools/audit_cross_system_gameplay.py
@@ -101,6 +107,7 @@ jobs:
           python tools/audit_cross_system_gameplay.py
 
       - name: Sync updated scripts and restoration manifest into Unity project
+        if: steps.source.outputs.skip != 'true'
         run: |
           set -euo pipefail
           PROJECT="diagnostics/reconstructed-project/UnityProject"
@@ -136,6 +143,7 @@ jobs:
           cat diagnostics/webgl-readiness.md
 
       - name: Upload retested original Unity project
+        if: steps.source.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: king-tongue-whole-game-restoration-retest
