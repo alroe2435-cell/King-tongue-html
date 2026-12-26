@@ -113,19 +113,19 @@ def _instruction_count(disassembly: str) -> int:
 def has_static_accessor_instruction(disassembly: str, kind: str, offset: str) -> bool:
     number = _offset_number(offset)
     offset_text = rf"(?:{number}|0x{number:x})"
-    static_pointer = re.search(r"\\bldr\\s+x8,\\s*\\[x(?:0|8),\\s*#184\\]", disassembly)
+    static_pointer = re.search(r"\bldr\s+x8,\s*\[x(?:0|8),\s*#184\]", disassembly)
     if not static_pointer:
         return False
     if kind == "get":
         if number == 0:
-            pattern = r"\\b(?:ldr|ldrb|ldrh|ldrsw|ldur|ldurh)\\s+\\w+,\\s*\\[x8\\]"
+            pattern = r"\b(?:ldr|ldrb|ldrh|ldrsw|ldur|ldurh)\s+\w+,\s*\[x8\]"
         else:
-            pattern = rf"\\b(?:ldr|ldrb|ldrh|ldrsw|ldur|ldurh)\\s+\\w+,\\s*\\[x8,\\s*#{offset_text}\\]"
+            pattern = rf"\b(?:ldr|ldrb|ldrh|ldrsw|ldur|ldurh)\s+\w+,\s*\[x8,\s*#{offset_text}\]"
     else:
         if number == 0:
-            pattern = r"\\b(?:str|strb|strh|stur|sturh)\\s+\\w+,\\s*\\[x8\\]"
+            pattern = r"\b(?:str|strb|strh|stur|sturh)\s+\w+,\s*\[x8\]"
         else:
-            pattern = rf"\\b(?:str|strb|strh|stur|sturh)\\s+\\w+,\\s*\\[x8,\\s*#{offset_text}\\]"
+            pattern = rf"\b(?:str|strb|strh|stur|sturh)\s+\w+,\s*\[x8,\s*#{offset_text}\]"
     return re.search(pattern, disassembly) is not None
 
 
