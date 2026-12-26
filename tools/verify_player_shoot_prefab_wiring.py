@@ -78,7 +78,7 @@ def main():
         guid_map = {}
         for meta in ASSETS.rglob("*.meta"):
             try:
-                guid_map[guid_for(meta)] = meta.with_suffix("")
+                guid_map[guid_for(meta)] = meta.with_suffix("").resolve()
             except (ValueError, OSError):
                 continue
         if not expected_shoot_guid or guid_map.get(expected_shoot_guid.group(1).lower()) != expected_path:
