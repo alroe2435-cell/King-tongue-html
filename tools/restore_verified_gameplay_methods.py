@@ -136,7 +136,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             "FUN_019d4dcc(param_4,0);",
             "FUN_019db8c8(lVar5,0);",
             "FUN_00ed1908(lVar4,*(undefined8 *)(param_4 + 0x58),*(undefined8 *)puVar2);",
-            "FUN_019d74f4(*(long *)(param_4 + 0x30),0);",
+            "FUN_019d74f4(*(long *)(param_4 + 0x30),0)",
         ],
         "native_disassembly_fragments": [
             "bl\tdd0dcc",
@@ -1301,6 +1301,21 @@ UNSAFE_MARKERS = (
     "Unknown result type",
 )
 
+STUB_BODIES = {
+    "",
+    "return false;",
+    "return true;",
+    "return 0;",
+    "return 0f;",
+    "return 0.0f;",
+    "return null;",
+    "return default;",
+}
+
+
+def is_stub_body(body: str) -> bool:
+    return re.sub(r"\\s+", " ", body).strip() in STUB_BODIES
+
 
 def source_body_requires_manual_review(source_body: str, manual_spec: dict | None) -> bool:
     return any(marker in source_body for marker in UNSAFE_MARKERS) and manual_spec is None
@@ -1493,7 +1508,7 @@ def main() -> None:
         target_compact = re.sub(r"\s+", " ", target_body).strip()
         if source_compact == target_compact:
             status = "already_restored"
-        elif target_compact in {"", "return false;", "return true;", "return 0;", "return null;", "return default;"}:
+        elif is_stub_body(target_body):
             target_text = target_text[:to + 1] + replacement_body + target_text[tc:]
             target_path.write_text(target_text, encoding="utf-8")
             status = "restored_from_native_reviewed_source" if manual_spec is not None else "restored_from_verified_source"
