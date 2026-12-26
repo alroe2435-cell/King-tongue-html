@@ -1314,7 +1314,7 @@ STUB_BODIES = {
 
 
 def is_stub_body(body: str) -> bool:
-    return re.sub(r"\\s+", " ", body).strip() in STUB_BODIES
+    return re.sub(r"\s+", " ", body).strip() in STUB_BODIES
 
 
 def source_body_requires_manual_review(source_body: str, manual_spec: dict | None) -> bool:
