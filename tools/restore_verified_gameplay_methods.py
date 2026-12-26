@@ -43,6 +43,7 @@ METHODS = [
     ("Mob", "Freeze", ""),
     ("Mob", "Unfreeze", ""),
     ("Shoot", "FirstPoint", ""),
+    ("Shoot", "LastPoint", ""),
     ("Player", "StartBall", ""),
     ("Player", "FootStep", ""),
     # Animator parameter names and camera constants are resolved from the exact Ghidra summary row before these bodies can be applied.
@@ -286,6 +287,34 @@ MANUAL_NATIVE_RESTORATIONS = {
         "field_offsets": {
             "Shoot": {
                 "source": "0x30",
+                "middlePoints": "0x58",
+            },
+        },
+    },
+    ("Shoot", "LastPoint", ""): {
+        "body": """
+        if (CollectionExtensions.Any(middlePoints))
+        {
+            return CollectionExtensions.Last(middlePoints);
+        }
+
+        return transform.position;
+    """,
+        "source_fragments": [
+            "Method not found @90D6D8",
+            "Vector3 result = default;",
+            "return result;",
+        ],
+        "native_fragments": [],
+        "native_disassembly_fragments": [
+            "ldr x0, [x19, #88]",
+            "bl ae32ac",
+            "bl ae36bc",
+            "bl 18d4dcc",
+            "b 18db8c8",
+        ],
+        "field_offsets": {
+            "Shoot": {
                 "middlePoints": "0x58",
             },
         },
@@ -603,12 +632,14 @@ def resolve_manual_body_template(spec: dict, ghidra_row: dict, animator_controll
     return body, failures
 
 
-def verify_manual_native_candidate(spec: dict, source_body: str, native_text: str) -> list[str]:
+def verify_manual_native_candidate(spec: dict, source_body: str, native_text: str, native_disassembly: str = "") -> list[str]:
     failures = []
     if any(fragment not in source_body for fragment in spec["source_fragments"]):
         failures.append("Recovered C# semantic fragments do not match the reviewed method.")
     if any(fragment not in native_text for fragment in spec["native_fragments"]):
         failures.append("Ghidra native field offsets or Unity call sites do not match the reviewed method.")
+    if any(fragment not in native_disassembly for fragment in spec.get("native_disassembly_fragments", [])):
+        failures.append("Original ARM64 disassembly does not contain the reviewed instruction evidence.")
     dump = DUMP_PATH.read_text(encoding="utf-8", errors="replace") if DUMP_PATH.is_file() else ""
     bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour", "Player": "MonoBehaviour", "Camera2D": "MonoBehaviour", "Feedback": "MonoBehaviour"}
     for fragment in spec.get("dump_fragments", []):
@@ -820,7 +851,9 @@ def main() -> None:
         restoration_basis = "marker_free_recovered_csharp"
         if manual_spec is not None:
             native_text = ghidra_file.read_text(encoding="utf-8", errors="replace")
-            manual_failures = verify_manual_native_candidate(manual_spec, source_body, native_text)
+            manual_failures = verify_manual_native_candidate(
+                manual_spec, source_body, native_text, native_row.get("disassembly", "")
+            )
             if manual_failures:
                 errors.extend(f"{class_name}.{method_name}: {failure}" for failure in manual_failures)
                 results.append({"class": class_name, "method": method_name, "status": "blocked_manual_native_review", "evidence_failures": manual_failures})
