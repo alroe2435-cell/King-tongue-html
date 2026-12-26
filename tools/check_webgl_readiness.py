@@ -62,6 +62,12 @@ if primary_project:
     if restoration_path.is_file():
         restoration = json.loads(restoration_path.read_text(encoding="utf-8"))
 restored_method_count = int(restoration.get("restored_or_already_present_count", 0))
+whole_game_audit_path = root / "diagnostics/whole-game-restoration-audit/whole-game-restoration-audit.json"
+whole_game_audit = {}
+if whole_game_audit_path.is_file():
+    whole_game_audit = json.loads(whole_game_audit_path.read_text(encoding="utf-8"))
+whole_game_coverage = whole_game_audit.get("method_coverage", {})
+whole_game_domains = whole_game_audit.get("domains", [])
 report = {
     "status": status,
     "unity_project_candidates": [str(path) for path in projects],
@@ -70,8 +76,20 @@ report = {
     "playable_project_candidates": [str(path) for path in playable],
     "main_menu_runtime_restored": main_menu_runtime_restored,
     "webgl_build_created": False,
+    "whole_game_method_coverage": whole_game_coverage,
+    "whole_game_domain_coverage": whole_game_domains,
     "blockers": [],
 }
+if whole_game_coverage and whole_game_coverage.get("pending_methods", 0):
+    report["blockers"].append(
+        "Whole-game audit: {} of {} core methods are restored; {} remain pending across domains: {}.".format(
+            whole_game_coverage.get("restored_methods", 0),
+            whole_game_coverage.get("total_core_methods", 0),
+            whole_game_coverage.get("pending_methods", 0),
+            ", ".join(whole_game_audit.get("pending_domains", [])),
+        )
+    )
+
 if not projects:
     report["blockers"].append(
         "The latest successful forensics artifact did not provide a Unity Editor project."
@@ -120,6 +138,7 @@ Path("diagnostics/webgl-readiness.md").write_text(
     f"- Main menu serialized fields restored: **{main_menu_fields_restored}**\n"
     f"- Main menu runtime restored: **{main_menu_runtime_restored}**\n"
     f"- Evidence-gated gameplay methods restored: **{restored_method_count}**\n"
+    f"- Whole-game methods restored: **{whole_game_coverage.get('restored_methods', 0)}/{whole_game_coverage.get('total_core_methods', 0)}**\n"
     "- WebGL build created: **false**\n\n"
     "## Blockers\n"
     + "".join(f"- {item}\n" for item in report["blockers"]),
