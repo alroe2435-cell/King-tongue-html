@@ -15,6 +15,7 @@ RESTORED = {
     "restored_from_verified_source",
     "restored_from_native_reviewed_source",
     "already_restored",
+    "already_restored_auto_property",
 }
 DOMAINS = {
     "player_and_combat": {"Player"},
@@ -46,6 +47,7 @@ def count_files(root: Path, pattern: str) -> int:
 def build_report(root: Path = ROOT) -> dict:
     cross = read_json(root / "cross-system-gameplay-audit/cross-system-gameplay-audit.json")
     restoration = read_json(root / "verified-gameplay-restoration.json")
+    auto_properties = read_json(root / "verified-auto-property-accessors.json")
     scene_inventory = read_json(root / "assetripper-scene-script-inventory.json")
     methods = cross.get("methods", [])
     restored_rows = restoration.get("methods", [])
@@ -53,6 +55,10 @@ def build_report(root: Path = ROOT) -> dict:
         (str(row.get("class")), str(row.get("method")), str(row.get("parameters", "")).strip()): row
         for row in restored_rows
     }
+    auto_property_rows = auto_properties.get("methods", [])
+    for row in auto_property_rows:
+        key = (str(row.get("class")), str(row.get("method")), str(row.get("parameters", "")).strip())
+        restored_lookup[key] = {"status": row.get("status", "already_restored_auto_property")}
 
     domain_rows = []
     recovery_queue = []
@@ -125,6 +131,7 @@ def build_report(root: Path = ROOT) -> dict:
         "format": "king-tongue-whole-game-restoration-audit-v1",
         "status": "diagnostic_only",
         "playable": False,
+        "auto_property_accessor_count": len(auto_property_rows),
         "method_coverage": {
             "total_core_methods": total_methods,
             "restored_methods": total_restored,
@@ -160,6 +167,7 @@ def main() -> None:
         "- Status: diagnostic only; not a playable build",
         f"- Core methods restored: **{report['method_coverage']['restored_methods']}/{report['method_coverage']['total_core_methods']}**",
         f"- Native-verified methods: **{report['method_coverage']['native_verified_methods']}**",
+        f"- Verified auto-property accessors: **{report['auto_property_accessor_count']}**",
         f"- Pending methods: **{report['method_coverage']['pending_methods']}**",
         "",
         "| Game system | Methods | Restored | Native verified | Pending | Coverage |",
