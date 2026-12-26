@@ -9,6 +9,7 @@ on:
       - "tools/restore_verified_gameplay_methods.py"
       - "tools/audit_cross_system_gameplay.py"
       - "tools/check_webgl_readiness.py"
+      - "tools/validate_forensic_artifact.py"
       - "tools/validate_unity_reconstruction_project.py"
       - "tools/resolve_unity_asset_case_collisions.py"
       - "tests/test_dynamic_gameplay_restore.py"
@@ -39,7 +40,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Locate exact upstream forensic artifact
+      - name: Locate and download the newest valid forensic artifact
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,25 +49,40 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "workflow_run" ]; then
-            RUN_ID="$UPSTREAM_RUN_ID"
             CONCLUSION="${{ github.event.workflow_run.conclusion }}"
             test "$CONCLUSION" = "success"
-          else
-            RUN_ID="$(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
           fi
-          test -n "$RUN_ID"
-          test "$RUN_ID" != "null"
-          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
-          echo "Using original forensic run $RUN_ID"
-
-      - name: Download original Unity and IL2CPP forensic evidence
-        uses: actions/download-artifact@v4
-        with:
-          name: king-tongue-original-unity-il2cpp-forensics
-          run-id: ${{ steps.source.outputs.run_id }}
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          path: diagnostics
+          mapfile -t LISTED_RUNS < <(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 20 --json databaseId --jq '.[].databaseId')
+          RUN_IDS=()
+          if [ "$EVENT_NAME" = "workflow_run" ] && [ -n "${UPSTREAM_RUN_ID:-}" ]; then
+            RUN_IDS+=("$UPSTREAM_RUN_ID")
+          fi
+          RUN_IDS+=("${LISTED_RUNS[@]}")
+          SELECTED_RUN=""
+          for RUN_ID in "${RUN_IDS[@]}"; do
+            [ -n "$RUN_ID" ] || continue
+            TMP="$RUNNER_TEMP/king-tongue-forensics-$RUN_ID"
+            rm -rf "$TMP"
+            mkdir -p "$TMP"
+            echo "Checking original forensic run $RUN_ID"
+            if ! gh run download "$RUN_ID" --name king-tongue-original-unity-il2cpp-forensics --dir "$TMP"; then
+              rm -rf "$TMP"
+              continue
+            fi
+            if python3 tools/validate_forensic_artifact.py --root "$TMP"; then
+              rm -rf diagnostics
+              mv "$TMP" diagnostics
+              SELECTED_RUN="$RUN_ID"
+              break
+            fi
+            rm -rf "$TMP"
+          done
+          if [ -z "$SELECTED_RUN" ]; then
+            echo "::error::No successful forensic run contains verified original Player native pseudocode."
+            exit 1
+          fi
+          echo "run_id=$SELECTED_RUN" >> "$GITHUB_OUTPUT"
+          echo "Using validated original forensic run $SELECTED_RUN"
 
       - name: Reapply evidence-gated gameplay restoration
         run: |
