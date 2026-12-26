@@ -20,7 +20,7 @@ def read_json(path: Path) -> dict:
 
 def class_block(text: str, class_name: str) -> str:
     match = re.search(
-        rf"(?m)^\s*(?:public|internal|private)\s+(?:sealed\s+)?class\s+{re.escape(class_name)}\b",
+        rf"(?m)^\s*(?:public|internal|private)\s+(?:sealed\s+)?class\s+{re.escape(class_name)}(?=\s*(?::|//|\{{))",
         text,
     )
     if not match:
