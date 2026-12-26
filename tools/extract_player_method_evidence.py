@@ -260,7 +260,8 @@ def main():
     if retest_packet_path.is_file():
         packet = json.loads(retest_packet_path.read_text(encoding="utf-8"))
         extra_methods = {"StartBall", "FootStep", "Reset", "Spawn", "LateUpdate",
-                         "Kick", "Keke", "LastPunch", "Love", "SlowMotion"}
+                         "Kick", "Keke", "LastPunch", "Love", "SlowMotion",
+                         "<Awake>b__102_0"}
         extra_shoot_methods = {"LastPoint", "Init", "Grap", "MoveHook", "ApplyHook",
                                "CheckMiddlePoints", "LinecastAll", "GetAllPoints"}
         sections += ["", "## Additional native-backed Player and Shoot methods", ""]
