@@ -28,13 +28,25 @@ def normalize_parameters(parameters):
     return re.sub(r"\s+", " ", (parameters or "").strip())
 
 
-def select_unique_type_by_short_name(types, short_name):
-    """Select a type by its final namespace segment without silently merging collisions."""
+def collect_methods_by_short_type_name(types, short_name):
+    """Collect deduplicated method rows from all exact short-name type matches."""
     matches = [
         item for item in types
         if str(item.get("name", "")).rsplit(".", 1)[-1] == short_name
     ]
-    return matches[0] if len(matches) == 1 else {}
+    methods = []
+    seen = set()
+    for type_row in matches:
+        for method in type_row.get("methods", []):
+            key = (
+                str(method.get("signature", "")),
+                str(method.get("rva", "")),
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            methods.append(method)
+    return methods, [str(item.get("name", "")) for item in matches]
 
 
 def exact_audit_row(rows, class_name, signature):
@@ -54,12 +66,9 @@ def main():
     native = load(ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json")
     ghidra = load(ROOT / "ghidra-gameplay/ghidra-gameplay-summary.json")
     audit = load(ROOT / "gameplay-source-audit/gameplay-source-audit.json")
-    player = select_unique_type_by_short_name(api.get("types", []), "Player")
-    player_type_matches = [
-        str(x.get("name", ""))
-        for x in api.get("types", [])
-        if str(x.get("name", "")).rsplit(".", 1)[-1] == "Player"
-    ]
+    player_methods, player_type_matches = collect_methods_by_short_type_name(
+        api.get("types", []), "Player"
+    )
     native_rows = native.get("methods", [])
     ghidra_rows = ghidra.get("methods", [])
     audit_rows = audit.get("methods", [])
@@ -69,7 +78,7 @@ def main():
         "StartHook", "StopHook", "ActivatePower", "OnCollisionEnter2D"
     }
     rows = []
-    for item in player.get("methods", []):
+    for item in player_methods:
         signature = item.get("signature", "")
         name = method_name(signature)
         if name not in critical:
@@ -105,8 +114,8 @@ def main():
         "assetripper_player_script_present": target.is_file(),
         "decompiled_player_source_present": source.is_file(),
         "player_type_resolution": (
-            "unique_short_name_match" if player else
-            "ambiguous_short_name_match" if player_type_matches else
+            "unique_short_name_match" if len(player_type_matches) == 1 else
+            "merged_duplicate_type_rows" if player_type_matches else
             "missing_type"
         ),
         "player_type_candidates": player_type_matches,
@@ -133,7 +142,8 @@ def main():
         f"- AssetRipper Player.cs present: {target.is_file()}",
         f"- Decompiled Player source present: {source.is_file()}",
         f"- Player API type resolution: {report['player_type_resolution']}",
-        f"- Player API type candidates: {', '.join(player_type_matches) if player_type_matches else 'none'}",
+        f"- Player API type candidates: {len(player_type_matches)}",
+        f"- Deduplicated Player API methods: {len(player_methods)}",
         "- Controller runtime verified: false", "",
         "| Method | Signature | RVA | ARM64 instructions | Ghidra | C# audit |",
         "|---|---|---|---:|---|---|"
