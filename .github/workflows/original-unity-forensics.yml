@@ -76,6 +76,7 @@ jobs:
             tests/test_cross_system_gameplay_audit.py \
             tests/test_disassemble_gameplay_methods.py \
             tools/ghidra-scripts/DecompileGameplay.py \
+            tools/validate_forensic_artifact.py \
             tools/validate_unity_reconstruction_project.py \
             tools/extract_il2cpp_game_api.py
           python3 -m unittest discover -s tests -p 'test_dynamic_gameplay_restore.py'
@@ -358,6 +359,11 @@ jobs:
           fi
           echo "status=success" | tee diagnostics/ghidra-gameplay/status.txt
           cat diagnostics/ghidra-gameplay/ghidra-gameplay-summary.json
+
+      - name: Validate critical original Player Ghidra evidence
+        run: |
+          set -euo pipefail
+          python3 tools/validate_forensic_artifact.py --root diagnostics
 
       - name: Export Unity transform, physics and renderer relationships
         run: |
