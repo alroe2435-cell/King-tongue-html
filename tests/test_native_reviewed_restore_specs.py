@@ -2,7 +2,8 @@ import unittest
 
 from tools.restore_verified_gameplay_methods import (
     MANUAL_NATIVE_RESTORATIONS,
-    verify_manual_native_candidate,\n    is_stub_body,
+    verify_manual_native_candidate,
+    is_stub_body,
 )
 
 
