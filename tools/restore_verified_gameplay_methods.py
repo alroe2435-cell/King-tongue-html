@@ -25,6 +25,8 @@ METHODS = [
     ("Shoot", "IsHooked", ""),
     ("Shoot", "Stop", ""),
     ("Shoot", "Init", ""),
+    ("Shoot", "Awake", ""),
+    ("Shoot", "Init", "GameObject source"),
     ("Camera2D", "SetOrthoSize", "float size"),
     ("Banana", "Reset", ""),
     # Additional field-only Player methods. Each still passes the same
@@ -63,6 +65,64 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Shoot", "Awake", ""): {
+        "body": """
+        lineRenderer = GetComponent<LineRenderer>();
+        lineRenderer.useWorldSpace = true;
+        middlePoints = new List<Vector3>();
+        Stop();
+        Init();
+    """,
+        "source_fragments": [
+            "((LineRenderer)obj2).useWorldSpace = true;",
+            "List<Vector3> list = new List<Vector3>();",
+            "object obj5 = this + 88;",
+            "Stop();",
+            "Init();",
+        ],
+        "native_fragments": [
+            "FUN_00be4838(param_1,*(undefined8 *)puVar1)",
+            "param_1 + 0x50",
+            "FUN_019cdb28(*plVar3,1,0)",
+            "thunk_FUN_00819d54(*(undefined8 *)puVar1)",
+            "FUN_00ed0dcc(lVar2,*(undefined8 *)PTR_DAT_02493378)",
+            "param_1 + 0x58",
+            "Shoot_public_void_Stop_8F6ED4(param_1)",
+            "Shoot_private_void_Init_9001E8(param_1)",
+        ],
+        "field_offsets": {
+            "Shoot": {
+                "lineRenderer": "0x50",
+                "middlePoints": "0x58",
+            },
+        },
+    },
+    ("Shoot", "Init", "GameObject source"): {
+        "body": """
+        instance = this;
+        this.source = source;
+        sourceRigidbody = source.GetComponent<Rigidbody2D>();
+    """,
+        "source_fragments": [
+            "obj5 = source;",
+            "obj7 = obj8;",
+            "public void Init(GameObject source)",
+        ],
+        "native_fragments": [
+            "PTR_DAT_0248fa48",
+            "PTR_DAT_0248a308",
+            "param_1 + 0x30",
+            "param_1 + 0x38",
+            "FUN_00acb5ac(param_2,*(undefined8 *)PTR_DAT_0248a308)",
+            "thunk_FUN_008762bc",
+        ],
+        "field_offsets": {
+            "Shoot": {
+                "source": "0x30",
+                "sourceRigidbody": "0x38",
+            },
+        },
+    },
     ("Shoot", "Init", ""): {
         "body": """
         lineRenderer.positionCount = 0;
