@@ -19,6 +19,59 @@ CRITICAL = {
 SHOOT_CRITICAL = {"FirstPoint", "LastPoint", "FixedUpdate", "IsHooked", "IsConnectedTo"}
 
 
+def build_dump_method_index(dump_text):
+    """Index IL2CPP method RVAs to their owning type and declaration."""
+    index = {}
+    current_type = ""
+    lines = dump_text.splitlines()
+    type_pattern = re.compile(r"^\s*(?:public|internal|protected)\s+(?:abstract\s+|sealed\s+|static\s+)?(?:class|struct|enum)\s+([A-Za-z_][A-Za-z0-9_]*)")
+    rva_pattern = re.compile(r"^\s*// RVA: 0x([0-9A-Fa-f]+)")
+    for line_number, line in enumerate(lines):
+        type_match = type_pattern.match(line)
+        if type_match:
+            current_type = type_match.group(1)
+        rva_match = rva_pattern.match(line)
+        if not rva_match:
+            continue
+        declaration = ""
+        for candidate in lines[line_number + 1:line_number + 5]:
+            candidate = candidate.strip()
+            if candidate and not candidate.startswith("//") and "(" in candidate:
+                declaration = candidate
+                break
+        if not declaration:
+            continue
+        name_match = re.search(r"([A-Za-z_][A-Za-z0-9_]*)\s*\(", declaration)
+        if not name_match:
+            continue
+        rva = int(rva_match.group(1), 16)
+        index.setdefault(rva, []).append({
+            "type": current_type,
+            "method": name_match.group(1),
+            "declaration": declaration,
+        })
+    return index
+
+
+def resolve_dump_target(target_hex, method_index):
+    """Resolve a Ghidra FUN_x label against dump.cs without guessing ambiguous RVAs."""
+    raw = int(target_hex, 16)
+    candidates = [raw, raw - 0x100000, raw + 0x100000]
+    seen = set()
+    matches = []
+    for candidate in candidates:
+        if candidate < 0 or candidate in seen:
+            continue
+        seen.add(candidate)
+        for row in method_index.get(candidate, []):
+            matches.append({"rva": hex(candidate), **row})
+    unique = {
+        (row["rva"], row["type"], row["method"], row["declaration"]): row
+        for row in matches
+    }
+    return list(unique.values())
+
+
 def main():
     if not SOURCE.is_file():
         raise SystemExit("Recovered Cpp2IL Player.cs is missing.")
@@ -101,11 +154,29 @@ def main():
             output_name = native_row.get("output")
             native_path = GHIDRA_DIR / str(output_name or "")
             if output_name and native_path.is_file():
-                sections += ["```c", native_path.read_text(encoding="utf-8", errors="replace"), "```", ""]
+                native_text = native_path.read_text(encoding="utf-8", errors="replace")
+                sections += ["NATIVE PSEUDOCODE:", native_text, ""]
+                targets = sorted(set(re.findall(r"(?:thunk_)?FUN_([0-9A-Fa-f]{6,})", native_text)))
+                sections += ["#### Resolved native call targets", ""]
+                for target in targets:
+                    resolved = resolve_dump_target(target, dump_method_index) if DUMP.is_file() else []
+                    if len(resolved) == 1:
+                        item = resolved[0]
+                        sections.append(
+                            f"- FUN_{target} -> {item['type']}.{item['method']} "
+                            f"({item['rva']}): {item['declaration']}"
+                        )
+                    elif len(resolved) > 1:
+                        labels = ", ".join(f"{item['type']}.{item['method']} ({item['rva']})" for item in resolved)
+                        sections.append(f"- FUN_{target} -> ambiguous: {labels}")
+                    else:
+                        sections.append(f"- FUN_{target} -> no unique dump.cs method match")
+                sections.append("")
             else:
                 sections += ["Native pseudocode file not found.", ""]
     if DUMP.is_file():
         dump_text = DUMP.read_text(encoding="utf-8", errors="replace")
+        dump_method_index = build_dump_method_index(dump_text)
         player_layout = dump_class_body(dump_text, "Player", "MonoBehaviour")
         sections += ["", "## Original IL2CPP Player field layout", ""]
         sections += ["```csharp", player_layout or "Player class layout not found.", "```"]
