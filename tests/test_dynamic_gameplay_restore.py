@@ -161,6 +161,25 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
             )
             self.assertEqual(result, [(class_name, "RecoveredAction", "", "0x123456")])
 
+    def test_accepts_other_original_assembly_csharp_class_with_exact_native_evidence(self):
+        candidate = self.candidate(**{
+            "class": "TongueProjectile",
+            "name": "OnCollisionEnter2D",
+            "parameters": "Collision2D collision",
+        })
+        native = self.native(**{
+            "class": "TongueProjectile",
+            "rva": "0x123456",
+        })
+        result = evidence_gated_candidates(
+            {"methods": [candidate]},
+            {"methods": [native]},
+        )
+        self.assertEqual(
+            result,
+            [("TongueProjectile", "OnCollisionEnter2D", "Collision2D collision", "0x123456")],
+        )
+
     def test_accepts_unique_clean_native_verified_method(self):
         result = evidence_gated_candidates(
             {"methods": [self.candidate()]},
