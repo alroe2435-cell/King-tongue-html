@@ -3,7 +3,7 @@ name: King Tongue - genuine Unity WebGL build
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["King Tongue - retest original Player restoration"]
+    workflows: ["King Tongue - retest whole-game restoration"]
     types: [completed]
     branches: [main]
 
@@ -31,9 +31,9 @@ jobs:
           EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          if [ "${EVENT_WORKFLOW_NAME:-}" = "King Tongue - retest original Player restoration" ]; then
+          if [ "${EVENT_WORKFLOW_NAME:-}" = "King Tongue - retest whole-game restoration" ]; then
             RUN_ID="$EVENT_RUN_ID"
-            ARTIFACT_NAME="king-tongue-player-restoration-retest"
+            ARTIFACT_NAME="king-tongue-whole-game-restoration-retest"
           else
             RUN_ID="$(gh run list --workflow original-unity-forensics.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
             ARTIFACT_NAME="king-tongue-original-unity-il2cpp-forensics"
