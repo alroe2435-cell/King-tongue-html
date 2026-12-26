@@ -60,10 +60,13 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
             {"name": "Bananazooka", "methods": [
                 {"signature": "public void Fire()", "rva": "0x1004"}
             ]},
+            {"name": "FirePreview", "methods": [
+                {"signature": "public void Init(LineRenderer line)", "rva": "0x1005"}
+            ]},
         ]}
         selected, _ = select_methods(api)
         selected_classes = {row["class"] for row in selected}
-        self.assertTrue({"LevelData", "WaveData", "GameplayTweaker", "Bananazooka"}.issubset(selected_classes))
+        self.assertTrue({"LevelData", "WaveData", "GameplayTweaker", "Bananazooka", "FirePreview"}.issubset(selected_classes))
         self.assertTrue(all("full_core_system_audit" in row["selection_reasons"] for row in selected if row["class"] != "UnresolvedCallTarget"))
 
     def test_reports_call_target_when_api_has_no_matching_method(self):
