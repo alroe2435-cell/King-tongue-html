@@ -391,6 +391,23 @@ for method_index, item in enumerate(prepared, 1):
             continue
 
         c_text = result.getDecompiledFunction().getC()
+        # Emit original Player controller pseudocode into Actions logs for review.
+        if item["class"] == "Player":
+            player_method = re.search(r"\\b(\\w+)\\s*\\(", item["signature"])
+            player_method_name = player_method.group(1) if player_method else ""
+            if player_method_name in {
+                "Awake", "Update", "FixedUpdate", "LateUpdate", "Spawn", "Reset",
+                "UpdateRotation", "Punch", "StartPunch", "EndPunch", "StartHook",
+                "StopHook", "ActivatePower", "OnCollisionEnter2D"
+            }:
+                print("[PLAYER_NATIVE_REVIEW_BEGIN] %s %s RVA=%s" % (
+                    item["class"], item["signature"], item["rva"]
+                ), flush=True)
+                for native_line in c_text.splitlines():
+                    print("[PLAYER_NATIVE_REVIEW] " + native_line, flush=True)
+                print("[PLAYER_NATIVE_REVIEW_END] %s %s" % (
+                    item["class"], player_method_name
+                ), flush=True)
         static_strings = resolve_static_strings(c_text)
         static_floats = resolve_static_floats(c_text)
         for string_row in static_strings:
