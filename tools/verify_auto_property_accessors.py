@@ -129,7 +129,8 @@ def verify_auto_properties(
     for class_name in class_names:
         fields, dump_methods = parse_dump_class(dump_text, class_name)
         target_text = target_sources.get(class_name, "")
-        properties = parse_target_properties(target_text)
+        target_block = class_block(target_text, class_name)
+        properties = parse_target_properties(target_block)
 
         for property_name, field in fields.items():
             target_property = properties.get(property_name)
