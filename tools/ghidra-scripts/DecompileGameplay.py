@@ -390,7 +390,7 @@ for method_index, item in enumerate(prepared, 1):
                             "error": str(error)[:1000]})
             continue
 
-        c_text = result.getDecompiledFunction().getC()
+        c_text = str(result.getDecompiledFunction().getC())
         # Emit original Player controller pseudocode into Actions logs for review.
         if item["class"] == "Player":
             player_method = re.search(r"\b(\w+)\s*\(", item["signature"])
