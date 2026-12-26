@@ -81,18 +81,18 @@ public class Sample : MonoBehaviour // TypeDefIndex: 1
                 "class": "Sample",
                 "rva": "0x2000",
                 "disassembly": (
-                    "00002000: f9405c08 ldr x8, [x0, #184]\\n"
-                    "00002004: 39400100 ldrb w0, [x8]\\n"
-                    "00002008: d65f03c0 ret\\n"
+                    "00002000: f9405c08 ldr x8, [x0, #184]\n"
+                    "00002004: 39400100 ldrb w0, [x8]\n"
+                    "00002008: d65f03c0 ret\n"
                 ),
             },
             {
                 "class": "Sample",
                 "rva": "0x2008",
                 "disassembly": (
-                    "00002008: f9405c08 ldr x8, [x0, #184]\\n"
-                    "0000200c: 39000101 strb w1, [x8]\\n"
-                    "00002010: d65f03c0 ret\\n"
+                    "00002008: f9405c08 ldr x8, [x0, #184]\n"
+                    "0000200c: 39000101 strb w1, [x8]\n"
+                    "00002010: d65f03c0 ret\n"
                 ),
             },
         ]
