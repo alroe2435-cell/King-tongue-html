@@ -239,13 +239,20 @@ def main():
         packet = json.loads(retest_packet_path.read_text(encoding="utf-8"))
         extra_methods = {"StartBall", "FootStep", "Reset", "Spawn", "LateUpdate",
                          "Kick", "Keke", "LastPunch", "Love", "SlowMotion"}
-        sections += ["", "## Additional native-backed Player methods", ""]
+        extra_shoot_methods = {"LastPoint", "Init", "Grap", "MoveHook", "ApplyHook",
+                               "CheckMiddlePoints", "LinecastAll", "GetAllPoints"}
+        sections += ["", "## Additional native-backed Player and Shoot methods", ""]
         for item in packet:
-            if item.get("class") != "Player" or item.get("method") not in extra_methods:
+            class_name = item.get("class")
+            method_name = item.get("method")
+            if not (
+                (class_name == "Player" and method_name in extra_methods)
+                or (class_name == "Shoot" and method_name in extra_shoot_methods)
+            ):
                 continue
             sections += [
-                "### Player.{}({}) — RVA {}".format(
-                    item.get("method"), item.get("parameters", ""), item.get("rva")
+                "### {}.{}({}) — RVA {}".format(
+                    class_name, method_name, item.get("parameters", ""), item.get("rva")
                 ), "",
                 "- Source audit: {}".format(item.get("source_audit")),
                 "- Native instructions: {}".format(item.get("instruction_count")),
