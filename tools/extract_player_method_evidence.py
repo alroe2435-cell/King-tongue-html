@@ -99,6 +99,113 @@ def extract_controller_yaml_parameters(controller_path):
     return controller_name, parameters
 
 
+def inspect_player_prefab_serialization(assets_root):
+    """Trace serialized Player prefab references in original AssetRipper YAML."""
+    player_meta = list(assets_root.rglob("Player.cs.meta"))
+    shoot_meta = list(assets_root.rglob("Shoot.cs.meta"))
+
+    def read_guid(paths):
+        values = []
+        for path in paths:
+            match = re.search(r"(?m)^guid:\s*([0-9a-fA-F]{32})", path.read_text(encoding="utf-8", errors="replace"))
+            if match:
+                values.append((match.group(1).lower(), path))
+        return values
+
+    player_guids = read_guid(player_meta)
+    shoot_guids = read_guid(shoot_meta)
+    if not player_guids:
+        return ["- Player.cs.meta GUID not found in AssetRipper export."]
+    player_guid = player_guids[0][0]
+    shoot_guid = shoot_guids[0][0] if shoot_guids else None
+
+    guid_paths = {}
+    for meta in assets_root.rglob("*.meta"):
+        match = re.search(r"(?m)^guid:\s*([0-9a-fA-F]{32})", meta.read_text(encoding="utf-8", errors="replace"))
+        if match:
+            guid_paths[match.group(1).lower()] = str(meta.with_suffix("").relative_to(assets_root))
+
+    rows = []
+    yaml_files = sorted(list(assets_root.rglob("*.prefab")) + list(assets_root.rglob("*.unity")))
+    player_components = []
+    shoot_components = []
+    doc_pattern = re.compile(r"(?m)^--- !u!(\d+) &(-?\d+)(?: stripped)?\s*$")
+    for yaml_path in yaml_files:
+        raw = yaml_path.read_text(encoding="utf-8", errors="replace")
+        matches = list(doc_pattern.finditer(raw))
+        docs = {}
+        for index, match in enumerate(matches):
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(raw)
+            docs[int(match.group(2))] = (int(match.group(1)), raw[match.end():end])
+        game_objects = {}
+        transforms = {}
+        for file_id, (class_id, block) in docs.items():
+            if class_id == 1:
+                name = re.search(r"(?m)^\s*m_Name:\s*(.*?)\s*$", block)
+                game_objects[file_id] = name.group(1).strip().strip('"') if name else "(unnamed)"
+        for file_id, (class_id, block) in docs.items():
+            if class_id not in (4, 224):
+                continue
+            owner = re.search(r"(?m)^\s*m_GameObject:\s*\{fileID:\s*(-?\d+)", block)
+            if owner:
+                transforms[file_id] = game_objects.get(int(owner.group(1)), "GameObject fileID {}".format(owner.group(1)))
+
+        for file_id, (class_id, block) in docs.items():
+            if class_id != 114:
+                continue
+            script = re.search(r"(?m)^\s*m_Script:\s*\{[^}]*guid:\s*([0-9a-fA-F]{32})", block)
+            script_guid = script.group(1).lower() if script else None
+            owner = re.search(r"(?m)^\s*m_GameObject:\s*\{fileID:\s*(-?\d+)", block)
+            owner_id = int(owner.group(1)) if owner else 0
+            owner_name = game_objects.get(owner_id, "GameObject fileID {}".format(owner_id))
+            if script_guid == player_guid:
+                player_components.append((yaml_path, file_id, owner_name, block, docs, transforms))
+            elif shoot_guid and script_guid == shoot_guid:
+                shoot_components.append((yaml_path, file_id, owner_name))
+
+    rows += [
+        "- Player script GUID: {}".format(player_guid),
+        "- Shoot script GUID: {}".format(shoot_guid or "not found"),
+        "- Original Player MonoBehaviour YAML components found: **{}**".format(len(player_components)),
+        "- Original Shoot MonoBehaviour YAML components found: **{}**".format(len(shoot_components)),
+    ]
+    for yaml_path, file_id, owner_name, block, docs, transforms in player_components[:40]:
+        rows.append("")
+        rows.append("### {} — MonoBehaviour fileID {}, GameObject {}".format(
+            yaml_path.relative_to(assets_root), file_id, owner_name
+        ))
+        fields_found = set()
+        for field_name in ("spriteRenderer", "container", "shootPrefab", "animator", "sprite",
+                           "trailRenderer", "r2D", "col2D", "maxSpeed", "move", "interactivity"):
+            field = re.search(r"(?m)^\s*{}\s*:\s*(.*?)\s*$".format(re.escape(field_name)), block)
+            if not field:
+                continue
+            fields_found.add(field_name)
+            value = field.group(1).strip()
+            file_match = re.search(r"fileID:\s*(-?\d+)", value)
+            guid_match = re.search(r"guid:\s*([0-9a-fA-F]{32})", value)
+            resolution = ""
+            if guid_match:
+                resolution = " -> {}".format(guid_paths.get(guid_match.group(1).lower(), "external/unresolved GUID"))
+            elif file_match:
+                ref_id = int(file_match.group(1))
+                if ref_id == 0:
+                    resolution = " -> null"
+                elif ref_id in transforms:
+                    resolution = " -> Transform of {}".format(transforms[ref_id])
+                elif ref_id in game_objects:
+                    resolution = " -> GameObject {}".format(game_objects[ref_id])
+                elif ref_id in docs:
+                    resolution = " -> local YAML document class {}".format(docs[ref_id][0])
+                else:
+                    resolution = " -> unresolved local fileID"
+            rows.append("- {}: {}{}".format(field_name, value, resolution))
+        if not fields_found:
+            rows.append("- No custom Player serialized fields were present in this MonoBehaviour YAML document.")
+    rows.append("")
+    return rows
+
+
 def main():
     if not SOURCE.is_file():
         raise SystemExit("Recovered Cpp2IL Player.cs is missing.")
@@ -257,6 +364,8 @@ def main():
             )
     assetripper_assets = Path("diagnostics/assetripper-export/ExportedProject/Assets")
     if assetripper_assets.is_dir():
+        sections += ["", "## Original Player prefab and serialized references", ""]
+        sections += inspect_player_prefab_serialization(assetripper_assets)
         sections += ["", "## AssetRipper AnimatorController YAML parameters", ""]
         controller_files = sorted(assetripper_assets.rglob("*.controller"))
         for controller_path in controller_files:
