@@ -347,6 +347,7 @@ MANUAL_NATIVE_RESTORATIONS = {
         }
     """,
         "required_static_strings": {"PTR_DAT_024786b8": "hookedBool"},
+        "animator_parameter_fallbacks": {"hookedBool": {"name": "Connected", "type": "Bool", "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"]}},
         "source_fragments": [
             "shoot__BackingField.gameObject",
             "gameObject.activeSelf",
@@ -386,6 +387,7 @@ MANUAL_NATIVE_RESTORATIONS = {
         }
     """,
         "required_static_strings": {"PTR_DAT_0245b910": "punchTrigger"},
+        "animator_parameter_fallbacks": {"punchTrigger": {"name": "Punch", "type": "Trigger", "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"]}},
         "required_static_floats": {"DAT_01bc5690": "deg2rad"},
         "source_fragments": [
             "if (allowLastPunch)",
@@ -423,6 +425,7 @@ MANUAL_NATIVE_RESTORATIONS = {
         FMODUtils.Play(Sounds.ktTongue, update3DAttributes: true, transform);
     """,
         "required_static_strings": {"PTR_DAT_0248b650": "hookTrigger"},
+        "animator_parameter_fallbacks": {"hookTrigger": {"name": "Shoot", "type": "Trigger", "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"]}},
         "source_fragments": [
             "((Feedback)obj3).Trigger(point);",
             "shoot__BackingField.Grap(point);",
@@ -490,7 +493,70 @@ def dump_class_body(text: str, name: str, base: str) -> str:
     return text[match.start():end if end >= 0 else len(text)]
 
 
-def resolve_manual_body_template(spec: dict, ghidra_row: dict) -> tuple[str, list[str]]:
+def extract_animator_controller_parameters(controller_path: Path) -> tuple[str, list[dict]]:
+    """Read actual AnimatorController parameter declarations from AssetRipper YAML."""
+    text = controller_path.read_text(encoding="utf-8", errors="replace")
+    name_match = re.search(r"(?m)^\s*m_Name:\s*(.*?)\s*$", text)
+    controller_name = name_match.group(1).strip().strip('"') if name_match else controller_path.stem
+    start = text.find("m_AnimatorParameters:")
+    if start < 0:
+        return controller_name, []
+    end = text.find("m_AnimatorLayers:", start)
+    region = text[start:end if end >= 0 else len(text)]
+    starts = list(re.finditer(r"(?m)^\s*-\s*m_Name:\s*(.*?)\s*$", region))
+    type_names = {"1": "Float", "3": "Int", "4": "Bool", "9": "Trigger"}
+    parameters = []
+    for index, match in enumerate(starts):
+        block_end = starts[index + 1].start() if index + 1 < len(starts) else len(region)
+        block = region[match.end():block_end]
+        type_match = re.search(r"(?m)^\s*m_Type:\s*(\d+)", block)
+        raw_name = match.group(1).strip().strip('"')
+        type_value = type_match.group(1) if type_match else "unknown"
+        parameters.append({
+            "name": raw_name,
+            "type": type_names.get(type_value, type_value),
+            "type_value": type_value,
+        })
+    return controller_name, parameters
+
+
+def load_original_animator_controller_parameters() -> dict[str, list[dict]]:
+    root = ROOT / "assetripper-export" / "ExportedProject" / "Assets" / "AnimatorController"
+    result = {}
+    if not root.is_dir():
+        return result
+    for path in sorted(root.rglob("*.controller")):
+        name, parameters = extract_animator_controller_parameters(path)
+        result[name] = parameters
+        result.setdefault(path.stem, parameters)
+    return result
+
+
+def resolve_animator_parameter_fallback(fallback: dict, controller_index: dict[str, list[dict]]) -> tuple[str | None, str | None]:
+    """Accept a parameter only when its exact name/type is present in every listed original controller."""
+    name = fallback.get("name")
+    expected_type = fallback.get("type")
+    controllers = fallback.get("controllers", [])
+    if not isinstance(name, str) or not name or not isinstance(expected_type, str) or not controllers:
+        return None, "Animator parameter fallback is incomplete."
+    missing = []
+    for controller_name in controllers:
+        parameters = controller_index.get(controller_name)
+        if parameters is None:
+            missing.append(f"{controller_name} controller is missing")
+            continue
+        matches = [
+            item for item in parameters
+            if item.get("name") == name and item.get("type") == expected_type
+        ]
+        if len(matches) != 1:
+            missing.append(f"{controller_name} does not contain one unique {expected_type} parameter named {name}")
+    if missing:
+        return None, "; ".join(missing)
+    return name, None
+
+
+def resolve_manual_body_template(spec: dict, ghidra_row: dict, animator_controllers: dict | None = None) -> tuple[str, list[str]]:
     body = spec.get("body_template", spec.get("body", ""))
     failures = []
     string_rows = {
@@ -503,12 +569,24 @@ def resolve_manual_body_template(spec: dict, ghidra_row: dict) -> tuple[str, lis
         for row in ghidra_row.get("static_float_references", [])
         if row.get("status") == "resolved"
     }
+    animator_controllers = animator_controllers or {}
     for symbol, placeholder in spec.get("required_static_strings", {}).items():
         value = string_rows.get(symbol)
         token = "{{" + placeholder + "}}"
-        if (not isinstance(value, str) or not value.strip()
-                or "\\x00" in value or token not in body):
-            failures.append(f"Required static string is unresolved or invalid: {symbol}.")
+        if not isinstance(value, str) or not value.strip() or "\\x00" in value:
+            fallback = spec.get("animator_parameter_fallbacks", {}).get(placeholder)
+            if fallback:
+                value, fallback_error = resolve_animator_parameter_fallback(
+                    fallback, animator_controllers
+                )
+                if fallback_error:
+                    failures.append(f"Required Animator parameter for {symbol} is unverified: {fallback_error}.")
+                    continue
+            else:
+                failures.append(f"Required static string is unresolved or invalid: {symbol}.")
+                continue
+        if token not in body:
+            failures.append(f"String placeholder is missing from the reviewed body template: {token}.")
             continue
         body = body.replace(token, json.dumps(value))
     for symbol, placeholder in spec.get("required_static_floats", {}).items():
@@ -755,7 +833,11 @@ def main() -> None:
                 errors.append(f"{class_name}.{method_name}: exact Ghidra summary row is missing or ambiguous.")
                 results.append({"class": class_name, "method": method_name, "status": "blocked_ghidra_summary_mapping"})
                 continue
-            replacement_body, template_failures = resolve_manual_body_template(manual_spec, ghidra_matches[0])
+            if "animator_controller_index" not in locals():
+                animator_controller_index = load_original_animator_controller_parameters()
+            replacement_body, template_failures = resolve_manual_body_template(
+                manual_spec, ghidra_matches[0], animator_controller_index
+            )
             if template_failures:
                 errors.extend(f"{class_name}.{method_name}: {failure}" for failure in template_failures)
                 results.append({"class": class_name, "method": method_name, "status": "blocked_static_constant_resolution", "evidence_failures": template_failures})
