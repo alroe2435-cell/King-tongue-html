@@ -24,6 +24,7 @@ METHODS = [
     # UnityEngine.Object overloaded null comparison is preserved in C#; do not replace with raw pointer equality.
     ("Shoot", "IsHooked", ""),
     ("Shoot", "Stop", ""),
+    ("Shoot", "Init", ""),
     ("Camera2D", "SetOrthoSize", "float size"),
     ("Banana", "Reset", ""),
     # Additional field-only Player methods. Each still passes the same
@@ -62,6 +63,46 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Shoot", "Init", ""): {
+        "body": """
+        lineRenderer.positionCount = 0;
+        direction = null;
+        connectedTransform = null;
+        connectedTransformRigidbody = null;
+        middlePoints.Clear();
+        currentSmoothElasticity = 0f;
+    """,
+        "source_fragments": [
+            "lineRenderer.positionCount = 0;",
+            "direction = (Vector2?)(object)0;",
+            "object obj = this + 112;",
+            "object obj2 = this + 120;",
+            "currentSmoothElasticity = 0f;",
+            "Indirect call: [v167 @ X0_v11]",
+        ],
+        "native_fragments": [
+            "param_1 + 0x50",
+            "param_1 + 0x48",
+            "param_1 + 0x40",
+            "param_1 + 0x70",
+            "param_1 + 0x78",
+            "param_1 + 0x58",
+            "param_1 + 0x98",
+            "FUN_019cdc9c",
+            "thunk_FUN_008762bc",
+            "uVar3 = (ulong)*(ushort *)(lVar2 + 0x12a)",
+        ],
+        "field_offsets": {
+            "Shoot": {
+                "lineRenderer": "0x50",
+                "direction": "0x40",
+                "connectedTransform": "0x70",
+                "connectedTransformRigidbody": "0x78",
+                "middlePoints": "0x58",
+                "currentSmoothElasticity": "0x98",
+            },
+        },
+    },
     ("Shoot", "Stop", ""): {
         "body": """
         GameObject gameObject = base.gameObject;
