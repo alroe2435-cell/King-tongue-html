@@ -54,6 +54,7 @@ METHODS = [
     ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2"),
     ("Shoot", "GetAllPoints", ""),
     ("Shoot", "GetTotalDistance", ""),
+    ("Shoot", "ProjectPointOnLine", "Vector2 lineA, Vector2 lineB, Vector2 point"),
     ("Player", "StartBall", ""),
     ("Player", "FootStep", ""),
     # Animator parameter names and camera constants are resolved from the exact Ghidra summary row before these bodies can be applied.
@@ -68,6 +69,64 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Shoot", "ProjectPointOnLine", "Vector2 lineA, Vector2 lineB, Vector2 point"): {
+        "body": """
+        Vector2 segment = lineB - lineA;
+        float segmentLength = segment.magnitude;
+        if (segmentLength <= 0.00001f)
+        {
+            return lineA;
+        }
+
+        Vector2 direction = segment / segmentLength;
+        float projection = Vector2.Dot(point - lineA, direction);
+        if (projection <= 0f)
+        {
+            return lineA;
+        }
+        if (projection >= segmentLength)
+        {
+            return lineB;
+        }
+        return lineA + direction * projection;
+    """,
+        "source_fragments": [
+            "object obj2 = lineB - lineA;",
+            "object obj8 = obj6 + obj7;",
+            "Instruction FSQRT not yet implemented.",
+            "object obj14 = point - lineA;",
+            "object obj19 = obj18 + obj17;",
+            "if ((nint)obj19 > 0)",
+            "object obj20 = lineA - lineB;",
+            "return (Vector2)obj;",
+        ],
+        "native_fragments": [
+            "fVar8 = param_3._0_4_ - fVar4;",
+            "fVar9 = param_4 - param_2;",
+            "fVar2 = SQRT(fVar8 * fVar8 + fVar9 * fVar9);",
+            "if (fVar2 <= DAT_01bc9e30)",
+            "fVar9 = (param_6 - param_2) * fVar9 + (param_5 - fVar4) * fVar8;",
+            "if (0.0 < fVar9)",
+            "if (SQRT(fVar2 * fVar2 + (param_2 - param_4) * (param_2 - param_4)) <= fVar9)",
+            "uVar5 = param_3._0_8_;",
+            "uVar5 = (ulong)(uint)(fVar4 + fVar8 * fVar9);",
+        ],
+        "native_disassembly_fragments": [
+            "fsub\ts14, s11, s9",
+            "fsub\ts15, s10, s8",
+            "fsqrt\ts0, s0",
+            "fdiv\ts14, s14, s0",
+            "fdiv\ts15, s15, s0",
+            "fmul\ts0, s13, s14",
+            "fmul\ts1, s12, s15",
+            "fadd\ts0, s1, s0",
+            "fcmp\ts0, #0.0",
+            "fsqrt\ts1, s1",
+            "fadd\ts9, s9, s1",
+            "fadd\ts8, s8, s0",
+        ],
+        "field_offsets": {},
+    },
     ("Shoot", "GetTotalDistance", ""): {
         "body": """
         IList<Vector3> points = GetAllPoints();
