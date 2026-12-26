@@ -114,7 +114,8 @@ jobs:
           test "$SYNCED_COUNT" -gt 0
           echo "SYNCED original Assembly-CSharp source and GUID metadata files: $SYNCED_COUNT"
           cp diagnostics/verified-gameplay-restoration.json "$PROJECT/$META_DIR/VerifiedGameplayMethodRestoration.json"
-          python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py
+          python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py tools/extract_player_method_evidence.py
+          python tools/extract_player_method_evidence.py
           python tools/resolve_unity_asset_case_collisions.py --assets "$PROJECT/Assets"
           python tools/validate_unity_reconstruction_project.py --require-original-scenes
           python tools/check_webgl_readiness.py
@@ -137,6 +138,7 @@ jobs:
             diagnostics/player-runtime-audit/player-runtime-audit.json
             diagnostics/player-runtime-audit/player-runtime-audit.md
             diagnostics/player-runtime-audit/player-movement-native-pseudocode.txt
+            diagnostics/player-runtime-audit/player-csharp-method-evidence.md
             diagnostics/webgl-readiness.json
             diagnostics/webgl-readiness.md
             diagnostics/reconstructed-project/unity-project-validation.json
