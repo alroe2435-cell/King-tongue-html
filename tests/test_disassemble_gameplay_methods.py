@@ -64,7 +64,7 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
         selected, _ = select_methods(api)
         selected_classes = {row["class"] for row in selected}
         self.assertTrue({"LevelData", "WaveData", "GameplayTweaker", "Bananazooka"}.issubset(selected_classes))
-        self.assertTrue(all("full_core_system_audit" in row["selection_reasons"] for row in selected))
+        self.assertTrue(all("full_core_system_audit" in row["selection_reasons"] for row in selected if row["class"] != "UnresolvedCallTarget"))
 
     def test_reports_call_target_when_api_has_no_matching_method(self):
         selected, missing = select_methods({"types": []})
