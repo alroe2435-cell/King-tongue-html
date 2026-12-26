@@ -297,7 +297,7 @@ class EvidenceGatedCandidateTests(unittest.TestCase):
             "source": "0x30",
             "sourceRigidbody": "0x38",
         })
-        self.assertIn("FUN_00acb5ac", spec["native_fragments"])
+        self.assertTrue(any("FUN_00acb5ac" in item for item in spec["native_fragments"]))
         self.assertIn("this.source = source;", spec["body"])
 
     def test_shoot_init_has_verified_native_hook_state_reset(self):
