@@ -1021,7 +1021,11 @@ def evidence_gated_candidates(audit: dict, native: dict) -> list[tuple[str, str,
         cls = row.get("class")
         name = row.get("name")
         params = row.get("parameters")
-        if cls not in ALLOWED_CLASSES or not name or params is None:
+        # The source audit spans the recovered Assembly-CSharp gameplay and UI
+        # scripts. Let every class participate, but retain exact native-byte,
+        # instruction-count, signature, and marker-free-source gates below.
+        # Unity/system classes are absent from the paired project source audit.
+        if not cls or not name or params is None:
             continue
         if (cls, name, str(params).strip()) in explicit or (cls, name) in manual_review_required:
             continue
