@@ -11,6 +11,8 @@ class ExactSignatureMappingTests(unittest.TestCase):
             ("Player", "StopHook", ""),
             ("Player", "Punch", "float angle"),
             ("Player", "StartHook", "Vector2 point"),
+            ("Player", "Awake", ""),
+            ("Player", "Update", ""),
             ("Camera2D", "SetAspectRatio", ""),
         }
         self.assertTrue(expected.issubset(set(METHODS)))
@@ -413,6 +415,38 @@ class NativeConstantSafetyTests(unittest.TestCase):
             spec, source_body, "", native_disassembly
         )
         self.assertEqual(failures, [])
+
+    def test_player_awake_requires_related_connected_callback_native_body(self):
+        spec = {
+            "source_fragments": ["shoot2.OnConnected += value;"],
+            "native_fragments": [],
+            "related_native_fragments": [
+                "PTR_DAT_024786b8", "FUN_019b423c", "param_1 + 0x78"
+            ],
+            "field_offsets": {},
+        }
+        failures = verify_manual_native_candidate(
+            spec,
+            "shoot2.OnConnected += value;",
+            "",
+            "",
+            ["FUN_019b423c(*(long *)(param_1 + 0x78), *(undefined8 *)PTR_DAT_024786b8, 1, 0);"],
+        )
+        self.assertEqual(failures, [])
+
+    def test_player_awake_rejects_missing_connected_callback_evidence(self):
+        spec = {
+            "source_fragments": ["shoot2.OnConnected += value;"],
+            "native_fragments": [],
+            "related_native_fragments": [
+                "PTR_DAT_024786b8", "FUN_019b423c", "param_1 + 0x78"
+            ],
+            "field_offsets": {},
+        }
+        failures = verify_manual_native_candidate(
+            spec, "shoot2.OnConnected += value;", "", "", []
+        )
+        self.assertTrue(any("Related native callback" in failure for failure in failures))
 
     def test_shoot_last_point_rejects_missing_native_list_path(self):
         spec = dict(MANUAL_NATIVE_RESTORATIONS[("Shoot", "LastPoint", "")])
