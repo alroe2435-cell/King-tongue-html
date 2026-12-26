@@ -398,6 +398,31 @@ class NativeConstantSafetyTests(unittest.TestCase):
                 self.assertEqual(len(failures), 1)
                 self.assertIn("{{speed}}", body)
 
+    def test_shoot_last_point_requires_original_arm64_list_and_transform_paths(self):
+        spec = dict(MANUAL_NATIVE_RESTORATIONS[("Shoot", "LastPoint", "")])
+        spec["field_offsets"] = {}
+        source_body = 'Cpp2ILHelpers.NoteDecompilerIssue("Method not found @90D6D8"); Vector3 result = default; return result;'
+        native_disassembly = "\n".join([
+            "900030: f9402e60 ldr x0, [x19, #88]",
+            "900038: 94078c9d bl ae32ac",
+            "900058: 14078d99 b ae36bc",
+            "900064: 943f535a bl 18d4dcc",
+            "900078: 143f6e14 b 18db8c8",
+        ])
+        failures = verify_manual_native_candidate(
+            spec, source_body, "", native_disassembly
+        )
+        self.assertEqual(failures, [])
+
+    def test_shoot_last_point_rejects_missing_native_list_path(self):
+        spec = dict(MANUAL_NATIVE_RESTORATIONS[("Shoot", "LastPoint", "")])
+        spec["field_offsets"] = {}
+        source_body = 'Cpp2ILHelpers.NoteDecompilerIssue("Method not found @90D6D8"); Vector3 result = default; return result;'
+        failures = verify_manual_native_candidate(
+            spec, source_body, "", "900030: ldr x0, [x19, #88]"
+        )
+        self.assertTrue(any("ARM64 disassembly" in failure for failure in failures))
+
     def test_rejects_boolean_as_native_float_constant(self):
         spec = {
             "body_template": "speed = {{speed}};",
