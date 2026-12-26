@@ -261,6 +261,8 @@ def main():
         packet = json.loads(retest_packet_path.read_text(encoding="utf-8"))
         extra_methods = {"StartBall", "FootStep", "Reset", "Spawn", "LateUpdate",
                          "Kick", "Keke", "LastPunch", "Love", "SlowMotion",
+                         "ApparitionComplete", "EndBall", "StartMove",
+                         "UpdateInteractivity", "IsDead", "GetInteractivity",
                          "<Awake>b__102_0"}
         extra_shoot_methods = {"LastPoint", "Init", "Grap", "MoveHook", "ApplyHook",
                                "CheckMiddlePoints", "LinecastAll", "GetAllPoints"}
