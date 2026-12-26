@@ -205,6 +205,27 @@ def main():
                 sections.append("")
             else:
                 sections += ["Native pseudocode file not found.", ""]
+    # Include synthetic Ghidra functions selected from unresolved native
+    # call targets; these can contain the missing body behind Shoot.LastPoint.
+    if GHIDRA_SUMMARY.is_file():
+        ghidra_data = json.loads(GHIDRA_SUMMARY.read_text(encoding="utf-8"))
+        for native_row in ghidra_data.get("methods", []):
+            if native_row.get("class") != "UnresolvedCallTarget":
+                continue
+            if str(native_row.get("rva", "")).lower() not in {"0x90d6d8", "0x8d6bbc", "0x8f2384", "0x903774"}:
+                continue
+            output_name = native_row.get("output")
+            native_path = GHIDRA_DIR / str(output_name or "")
+            sections += [
+                "", "## Synthetic native call target {}".format(native_row.get("rva")), "",
+                "- Status: {}".format(native_row.get("status")),
+                "- Output: {}".format(output_name), "",
+            ]
+            if output_name and native_path.is_file():
+                sections += ["NATIVE PSEUDOCODE:", native_path.read_text(encoding="utf-8", errors="replace"), ""]
+            else:
+                sections += ["Native pseudocode file not found.", ""]
+
     # The retest artifact contains additional Player methods outside the
     # short controller audit, plus the serialized AnimatorController parameter
     # inventory needed to validate trigger/bool/float names.
