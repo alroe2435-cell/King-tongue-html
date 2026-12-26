@@ -20,7 +20,7 @@ DOMAINS = {
     "player_and_combat": {"Player"},
     "tongue_and_physics": {"Shoot"},
     "game_flow_and_levels": {"GameState", "Level", "KingTongueMain", "LevelData", "WaveData", "WaveMobData"},
-    "enemy_ai_and_spawning": {"Mob", "WalkingMob", "FlyingMob", "TargetingMob", "MobPortal"},
+    "enemy_ai_and_spawning": {"Mob", "WalkingMob", "FlyingMob", "TargetingMob", "MobPortal", "Element", "Resetable", "FirePreview"},
     "world_objects_and_hazards": {"Portal", "Bumper", "InfiniteSpike", "Banana", "Bananaballon", "Bananabunker", "Bananacopter", "BananaDino", "Bananagrenade", "Bananapichon", "Bananazooka", "Banazai"},
     "camera_and_feedback": {"Camera2D", "Feedback"},
     "menus_ui_and_tutorial": {"Home", "SoundButton", "LoadingScreen", "LevelSelect", "Tutorial", "Victory"},
