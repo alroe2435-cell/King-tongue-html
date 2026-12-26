@@ -26,17 +26,21 @@ def docs(text: str):
             yield int(header.group(1)), int(header.group(2)), chunk
 
 def field(block: str, name: str):
-    match = re.search(r"(?m)^  " + re.escape(name) + r":\s*(.*?)\s*$", block)
+    match = re.search(r"(?m)^\s*" + re.escape(name) + r":\s*(.*?)\s*$", block)
     return match.group(1).strip() if match else None
 
 def main():
     player_script = ASSETS / "Scripts/Assembly-CSharp/Player.cs"
     shoot_script = ASSETS / "Scripts/Assembly-CSharp/Shoot.cs"
-    player_meta = player_script.with_suffix(".cs.meta")
-    shoot_meta = shoot_script.with_suffix(".cs.meta")
-    for p in (player_script, shoot_script, player_meta, shoot_meta):
+    player_meta_candidates = list(ASSETS.rglob("Player.cs.meta"))
+    shoot_meta_candidates = list(ASSETS.rglob("Shoot.cs.meta"))
+    player_meta = next((p for p in player_meta_candidates if re.search(r"(?m)^guid:\s*[0-9a-fA-F]{32}", p.read_text(errors="replace"))), None)
+    shoot_meta = next((p for p in shoot_meta_candidates if re.search(r"(?m)^guid:\s*[0-9a-fA-F]{32}", p.read_text(errors="replace"))), None)
+    for p in (player_script, shoot_script):
         if not p.is_file():
             raise SystemExit(f"Required original source/metadata missing: {p}")
+    if player_meta is None or shoot_meta is None:
+        raise SystemExit("Original Player.cs.meta or Shoot.cs.meta GUID could not be located.")
     player_guid, shoot_guid = guid_for(player_meta), guid_for(shoot_meta)
     unity_player_meta = UNITY_ASSETS / "Scripts/Assembly-CSharp/Player.cs.meta"
     unity_shoot_meta = UNITY_ASSETS / "Scripts/Assembly-CSharp/Shoot.cs.meta"
@@ -54,7 +58,7 @@ def main():
             failures.append(f"{name}: original Player or Shoot prefab missing")
             continue
         player_components = [b for cid, _, b in docs(player_prefab.read_text(errors="replace"))
-                             if cid == 114 and re.search(r"(?m)^  m_Script: \{[^}]*guid: " + player_guid, b)]
+                             if cid == 114 and re.search(r"(?m)^\s*m_Script: \{[^}]*guid: " + player_guid, b)]
         shoot_components = [b for cid, _, b in docs(shoot_prefab.read_text(errors="replace"))
                             if cid == 114 and re.search(r"(?m)^  m_Script: \{[^}]*guid: " + shoot_guid, b)]
         if len(player_components) != 1:
