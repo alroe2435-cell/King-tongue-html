@@ -11,6 +11,8 @@ on:
       - "tools/check_webgl_readiness.py"
       - "tools/extract_player_method_evidence.py"
       - "tools/verify_player_shoot_prefab_wiring.py"
+      - "tools/audit_full_game_restoration.py"
+      - "tests/test_full_game_restoration_audit.py"
       - "tools/validate_forensic_artifact.py"
       - "tools/validate_unity_reconstruction_project.py"
       - "tools/resolve_unity_asset_case_collisions.py"
@@ -117,6 +119,9 @@ jobs:
           echo "SYNCED original Assembly-CSharp source and GUID metadata files: $SYNCED_COUNT"
           cp diagnostics/verified-gameplay-restoration.json "$PROJECT/$META_DIR/VerifiedGameplayMethodRestoration.json"
           python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py tools/extract_player_method_evidence.py tools/verify_player_shoot_prefab_wiring.py
+          python -m py_compile tools/audit_full_game_restoration.py tests/test_full_game_restoration_audit.py
+          python -m unittest discover -s tests -p "test_full_game_restoration_audit.py"
+          python tools/audit_full_game_restoration.py
           python tools/extract_player_method_evidence.py
           python tools/verify_player_shoot_prefab_wiring.py
           python tools/resolve_unity_asset_case_collisions.py --assets "$PROJECT/Assets"
@@ -144,6 +149,8 @@ jobs:
             diagnostics/player-runtime-audit/player-csharp-method-evidence.md
             diagnostics/player-runtime-audit/player-shoot-prefab-wiring.json
             diagnostics/player-runtime-audit/player-shoot-prefab-wiring.md
+            diagnostics/whole-game-restoration-audit/whole-game-restoration-audit.json
+            diagnostics/whole-game-restoration-audit/whole-game-restoration-audit.md
             diagnostics/webgl-readiness.json
             diagnostics/webgl-readiness.md
             diagnostics/reconstructed-project/unity-project-validation.json
