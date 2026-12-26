@@ -28,6 +28,15 @@ def normalize_parameters(parameters):
     return re.sub(r"\s+", " ", (parameters or "").strip())
 
 
+def select_unique_type_by_short_name(types, short_name):
+    """Select a type by its final namespace segment without silently merging collisions."""
+    matches = [
+        item for item in types
+        if str(item.get("name", "")).rsplit(".", 1)[-1] == short_name
+    ]
+    return matches[0] if len(matches) == 1 else {}
+
+
 def exact_audit_row(rows, class_name, signature):
     name = method_name(signature)
     params = normalize_parameters(method_parameters(signature))
@@ -45,8 +54,12 @@ def main():
     native = load(ROOT / "native-gameplay-disassembly/native-gameplay-disassembly.json")
     ghidra = load(ROOT / "ghidra-gameplay/ghidra-gameplay-summary.json")
     audit = load(ROOT / "gameplay-source-audit/gameplay-source-audit.json")
-    types = {x.get("name"): x for x in api.get("types", [])}
-    player = types.get("Player", {})
+    player = select_unique_type_by_short_name(api.get("types", []), "Player")
+    player_type_matches = [
+        str(x.get("name", ""))
+        for x in api.get("types", [])
+        if str(x.get("name", "")).rsplit(".", 1)[-1] == "Player"
+    ]
     native_rows = native.get("methods", [])
     ghidra_rows = ghidra.get("methods", [])
     audit_rows = audit.get("methods", [])
@@ -91,6 +104,12 @@ def main():
         "clean_decompiled_source_count": clean_count,
         "assetripper_player_script_present": target.is_file(),
         "decompiled_player_source_present": source.is_file(),
+        "player_type_resolution": (
+            "unique_short_name_match" if player else
+            "ambiguous_short_name_match" if player_type_matches else
+            "missing_type"
+        ),
+        "player_type_candidates": player_type_matches,
         "controller_runtime_verified": False,
         "methods": rows,
         "limitations": [
@@ -113,6 +132,8 @@ def main():
         f"- Methods with clean recovered C#: {clean_count}/{len(rows)}",
         f"- AssetRipper Player.cs present: {target.is_file()}",
         f"- Decompiled Player source present: {source.is_file()}",
+        f"- Player API type resolution: {report['player_type_resolution']}",
+        f"- Player API type candidates: {', '.join(player_type_matches) if player_type_matches else 'none'}",
         "- Controller runtime verified: false", "",
         "| Method | Signature | RVA | ARM64 instructions | Ghidra | C# audit |",
         "|---|---|---|---:|---|---|"
