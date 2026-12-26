@@ -71,6 +71,33 @@ def resolve_dump_target(target_hex, method_index):
     return []
 
 
+def extract_controller_yaml_parameters(controller_path):
+    """Read serialized AnimatorController parameters from AssetRipper YAML."""
+    text = controller_path.read_text(encoding="utf-8", errors="replace")
+    name_match = re.search(r"(?m)^\s*m_Name:\s*(.*?)\s*$", text)
+    controller_name = name_match.group(1).strip().strip('"') if name_match else controller_path.stem
+    start = text.find("m_AnimatorParameters:")
+    if start < 0:
+        return controller_name, []
+    end = text.find("m_AnimatorLayers:", start)
+    region = text[start:end if end >= 0 else len(text)]
+    starts = list(re.finditer(r"(?m)^\s*-\s*m_Name:\s*(.*?)\s*$", region))
+    parameters = []
+    type_names = {"1": "Float", "3": "Int", "4": "Bool", "9": "Trigger"}
+    for index, match in enumerate(starts):
+        block_end = starts[index + 1].start() if index + 1 < len(starts) else len(region)
+        block = region[match.end():block_end]
+        type_match = re.search(r"(?m)^\s*m_Type:\s*(\d+)", block)
+        raw_name = match.group(1).strip().strip('"')
+        type_value = type_match.group(1) if type_match else "unknown"
+        parameters.append({
+            "name": raw_name,
+            "type": type_names.get(type_value, type_value),
+            "type_value": type_value,
+        })
+    return controller_name, parameters
+
+
 def main():
     if not SOURCE.is_file():
         raise SystemExit("Recovered Cpp2IL Player.cs is missing.")
@@ -193,6 +220,21 @@ def main():
                     controller.get("parameters", [])
                 )
             )
+    assetripper_assets = Path("diagnostics/assetripper-export/ExportedProject/Assets")
+    if assetripper_assets.is_dir():
+        sections += ["", "## AssetRipper AnimatorController YAML parameters", ""]
+        controller_files = sorted(assetripper_assets.rglob("*.controller"))
+        for controller_path in controller_files:
+            controller_name, parameters = extract_controller_yaml_parameters(controller_path)
+            if parameters or controller_name.lower() in {"kt_state", "king", "player"}:
+                sections.append(
+                    "- {} ({}): {}".format(
+                        controller_name,
+                        controller_path.relative_to(assetripper_assets),
+                        parameters
+                    )
+                )
+        sections.append("")
     if retest_packet_path.is_file():
         packet = json.loads(retest_packet_path.read_text(encoding="utf-8"))
         extra_methods = {"StartBall", "FootStep", "Reset", "Spawn", "LateUpdate",
