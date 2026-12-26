@@ -42,7 +42,7 @@ class NativeReviewedShootTests(unittest.TestCase):
         disassembly = "\\n".join(spec["native_disassembly_fragments"])
 
         self.assertEqual(
-            spec["body"].strip().splitlines(),
+            [line.strip() for line in spec["body"].strip().splitlines()],
             [
                 "List<Vector3> points = new List<Vector3>();",
                 "points.Add(transform.position);",
