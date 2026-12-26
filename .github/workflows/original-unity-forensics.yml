@@ -296,6 +296,20 @@ jobs:
             --binary "$LIB"
           test -s diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json
 
+      - name: Preserve exact original ARM64 binaries for static-data recovery
+        if: always()
+        run: |
+          set -euo pipefail
+          LIB="$(find apk-root -type f -path "*/arm64-v8a/libil2cpp.so" -print -quit)"
+          META="$(find apk-root -type f -name 'global-metadata.dat' -print -quit)"
+          test -n "$LIB"
+          test -n "$META"
+          mkdir -p diagnostics/original-runtime-binaries
+          cp "$LIB" diagnostics/original-runtime-binaries/libil2cpp-arm64-v8a.so
+          cp "$META" diagnostics/original-runtime-binaries/global-metadata.dat
+          sha256sum diagnostics/original-runtime-binaries/* | tee diagnostics/original-runtime-binaries/SHA256SUMS.txt
+          ls -lh diagnostics/original-runtime-binaries | tee diagnostics/original-runtime-binaries/FILES.txt
+
       - name: Decompile original ARM64 gameplay methods with Ghidra
         env:
           GH_TOKEN: ${{ github.token }}
