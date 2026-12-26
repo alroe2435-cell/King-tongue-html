@@ -13,7 +13,7 @@ on:
       - "tools/verify_player_shoot_prefab_wiring.py"
       - "tools/audit_full_game_restoration.py"
       - "tests/test_full_game_restoration_audit.py"
-      - "tools/validate_forensic_artifact.py"
+      - "tools/validate_forensic_artifact.py"\n      - "tools/validate_whole_game_forensic_artifact.py"\n      - "tests/test_whole_game_forensic_artifact.py"
       - "tools/validate_unity_reconstruction_project.py"
       - "tools/resolve_unity_asset_case_collisions.py"
       - "tests/test_dynamic_gameplay_restore.py"
@@ -73,7 +73,7 @@ jobs:
               rm -rf "$TMP"
               continue
             fi
-            if python3 tools/validate_forensic_artifact.py --root "$TMP"; then
+            if python3 tools/validate_forensic_artifact.py --root "$TMP" && python3 tools/validate_whole_game_forensic_artifact.py --root "$TMP"; then
               rm -rf diagnostics
               mv "$TMP" diagnostics
               SELECTED_RUN="$RUN_ID"
@@ -82,7 +82,7 @@ jobs:
             rm -rf "$TMP"
           done
           if [ -z "$SELECTED_RUN" ]; then
-            echo "::error::No successful forensic run contains verified original Player native pseudocode."
+            echo "::error::No matching successful forensic run contains verified Player pseudocode and complete whole-game IL2CPP method selection."
             exit 1
           fi
           echo "run_id=$SELECTED_RUN" >> "$GITHUB_OUTPUT"
@@ -118,7 +118,8 @@ jobs:
           test "$SYNCED_COUNT" -gt 0
           echo "SYNCED original Assembly-CSharp source and GUID metadata files: $SYNCED_COUNT"
           cp diagnostics/verified-gameplay-restoration.json "$PROJECT/$META_DIR/VerifiedGameplayMethodRestoration.json"
-          python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py tools/extract_player_method_evidence.py tools/verify_player_shoot_prefab_wiring.py
+          python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py tools/extract_player_method_evidence.py tools/verify_player_shoot_prefab_wiring.py tools/validate_whole_game_forensic_artifact.py
+          python -m unittest discover -s tests -p "test_whole_game_forensic_artifact.py"
           python -m py_compile tools/audit_full_game_restoration.py tests/test_full_game_restoration_audit.py
           python -m unittest discover -s tests -p "test_full_game_restoration_audit.py"
           python tools/audit_full_game_restoration.py
