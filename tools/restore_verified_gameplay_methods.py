@@ -53,6 +53,7 @@ METHODS = [
     ("Shoot", "LastPoint", ""),
     ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2"),
     ("Shoot", "GetAllPoints", ""),
+    ("Shoot", "GetTotalDistance", ""),
     ("Player", "StartBall", ""),
     ("Player", "FootStep", ""),
     # Animator parameter names and camera constants are resolved from the exact Ghidra summary row before these bodies can be applied.
@@ -67,6 +68,51 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Shoot", "GetTotalDistance", ""): {
+        "body": """
+        IList<Vector3> points = GetAllPoints();
+        float totalDistance = 0f;
+        for (int i = 1; i < points.Count; i++)
+        {
+            Vector3 delta = points[i] - points[i - 1];
+            Vector2 planarDelta = VectorExtensions.To2D(delta);
+            totalDistance += planarDelta.magnitude;
+        }
+        return totalDistance;
+    """,
+        "source_fragments": [
+            "IList<Vector3> allPoints = GetAllPoints();",
+            "Vector2 vector = VectorExtensions.To2D((Vector3)0);",
+            "obj3 = 1;",
+            "obj9 = obj3 - 1;",
+            "obj3++;",
+            "return 0f;",
+        ],
+        "native_fragments": [
+            "plVar5 = (long *)Shoot_private_IList_Vector3_GetAllPoints_90172C(param_4);",
+            "iVar11 = 1;",
+            "if (iVar4 <= iVar11)",
+            "fVar14 = (float)FUN_009c9b20(fVar12 - fVar13,param_2,param_3,0);",
+            "fVar16 = fVar16 + SQRT(fVar14 * fVar14 + param_2);",
+            "iVar11 = iVar11 + 1;",
+        ],
+        "native_disassembly_fragments": [
+            "bl\t90172c",
+            "mov\tw21, #0x1",
+            "sub\tw22, w21, #0x1",
+            "fsub\ts0, s9, s0",
+            "fsub\ts1, s10, s1",
+            "fsub\ts2, s11, s2",
+            "bl\t8c9b20",
+            "fmul\ts0, s9, s9",
+            "fmul\ts1, s10, s10",
+            "fadd\ts0, s0, s1",
+            "fsqrt\ts0, s0",
+            "fadd\ts8, s8, s0",
+            "add\tw21, w21, #0x1",
+        ],
+        "field_offsets": {},
+    },
     ("Shoot", "GetAllPoints", ""): {
         "body": """
         List<Vector3> points = new List<Vector3>();
