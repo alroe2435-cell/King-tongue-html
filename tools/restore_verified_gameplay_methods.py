@@ -1270,6 +1270,14 @@ def main() -> None:
     ]
     for row in results:
         lines.append(f"| {row['class']}.{row['method']} | {row['status']} | {row.get('native_rva', '')} | {row.get('native_instruction_count', '')} |")
+    review_failures = [
+        row for row in results if row.get("evidence_failures")
+    ]
+    if review_failures:
+        lines += ["", "## Manual native review failures", ""]
+        for row in review_failures:
+            for failure in row["evidence_failures"]:
+                lines.append(f"- {row['class']}.{row['method']}: {failure}")
     lines += ["", "Only evidence-gated method bodies are copied. All other stubs remain untouched.", ""]
     (ROOT / "verified-gameplay-restoration.md").write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))
