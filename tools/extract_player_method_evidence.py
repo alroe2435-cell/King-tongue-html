@@ -211,6 +211,19 @@ def main():
     if GHIDRA_SUMMARY.is_file():
         ghidra_data = json.loads(GHIDRA_SUMMARY.read_text(encoding="utf-8"))
         for native_row in ghidra_data.get("methods", []):
+            if native_row.get("class") == "Player" and str(native_row.get("rva", "")).lower() == "0x8f2328":
+                output_name = native_row.get("output")
+                native_path = GHIDRA_DIR / str(output_name or "")
+                sections += [
+                    "", "## Player Awake delegate callback — RVA 0x8f2328", "",
+                    "- Status: {}".format(native_row.get("status")),
+                    "- Output: {}".format(output_name), "",
+                ]
+                if output_name and native_path.is_file():
+                    sections += ["NATIVE PSEUDOCODE:", native_path.read_text(encoding="utf-8", errors="replace"), ""]
+                else:
+                    sections += ["Native pseudocode file not found.", ""]
+                continue
             if native_row.get("class") != "UnresolvedCallTarget":
                 continue
             if str(native_row.get("rva", "")).lower() not in {"0x90d6d8", "0x8d6bbc", "0x8f2384", "0x903774"}:
