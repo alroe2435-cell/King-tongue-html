@@ -23,6 +23,7 @@ METHODS = [
     ("Shoot", "FixedUpdate", ""),
     # UnityEngine.Object overloaded null comparison is preserved in C#; do not replace with raw pointer equality.
     ("Shoot", "IsHooked", ""),
+    ("Shoot", "Stop", ""),
     ("Camera2D", "SetOrthoSize", "float size"),
     ("Banana", "Reset", ""),
     # Additional field-only Player methods. Each still passes the same
@@ -61,6 +62,32 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Shoot", "Stop", ""): {
+        "body": """
+        GameObject gameObject = base.gameObject;
+        gameObject.SetActive(false);
+        connectedTransform = null;
+        connectedTransformRigidbody = null;
+    """,
+        "source_fragments": [
+            "gameObject.SetActive(value: false);",
+            "object obj = this + 112;",
+            "object obj2 = this + 120;",
+        ],
+        "native_fragments": [
+            "FUN_019d4e08(param_1,0)",
+            "FUN_019d75b0(lVar1,0,0)",
+            "param_1 + 0x70",
+            "param_1 + 0x78",
+            "thunk_FUN_008762bc",
+        ],
+        "field_offsets": {
+            "Shoot": {
+                "connectedTransform": "0x70",
+                "connectedTransformRigidbody": "0x78",
+            },
+        },
+    },
     ("Player", "UpdateRotation", ""): {
         "body": """
         Vector3 euler = currentRotation.eulerAngles;
