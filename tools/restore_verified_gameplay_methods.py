@@ -29,6 +29,8 @@ METHODS = [
     ("Player", "GetInteractivity", ""),
     ("Player", "IsDead", ""),
     ("Player", "FixedUpdate", ""),
+    ("Player", "Awake", ""),
+    ("Player", "Update", ""),
     ("Player", "StartPunch", ""),
     ("Player", "UpdateRotation", ""),
     ("Player", "StartMove", ""),
@@ -288,6 +290,327 @@ MANUAL_NATIVE_RESTORATIONS = {
             "Shoot": {
                 "source": "0x30",
                 "middlePoints": "0x58",
+            },
+        },
+    },
+    ("Player", "Awake", ""): {
+        "body_template": """
+        instance = this;
+        animator = GetComponent<Animator>();
+
+        if ((object)spriteRenderer != null)
+        {
+            sprite = spriteRenderer.GetComponent<SpriteRenderer>();
+            trailRenderer = GetComponent<TrailRenderer>();
+            r2D = GetComponent<Rigidbody2D>();
+            col2D = GetComponent<Collider2D>();
+            flipperCount = 0;
+            initialRotation = spriteRenderer.localRotation;
+            currentRotation = initialRotation;
+
+            if ((object)container != null)
+            {
+                currentContainerPosition = container.localPosition;
+                if ((object)r2D != null)
+                {
+                    currentDrag = r2D.drag;
+                    currentAngularDrag = r2D.angularDrag;
+                    if ((object)trailRenderer != null)
+                    {
+                        currentTrailTime = trailRenderer.time;
+                        currentMaxSpeed = maxSpeed;
+                        trailRenderer.time = 0f;
+                        shoot = Instantiate(shootPrefab);
+                        if ((object)shootPrefab != null && (object)shoot != null)
+                        {
+                            shoot.name = shootPrefab.name;
+                            shoot.Init(gameObject);
+                            shoot.OnConnected += () => animator.SetBool({{connectedBool}}, true);
+                        }
+                    }
+                }
+            }
+        }
+    """,
+        "required_static_strings": {"PTR_DAT_024786b8": "connectedBool"},
+        "animator_parameter_fallbacks": {
+            "connectedBool": {
+                "name": "Connected", "type": "Bool",
+                "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"],
+            },
+        },
+        "source_fragments": [
+            "Method not found @705844",
+            "currentRotation = initialRotation;",
+            "currentContainerPosition = (Vector3)quaternion2;",
+            "currentDrag = drag;",
+            "currentAngularDrag = angularDrag;",
+            "currentTrailTime = time;",
+            "currentMaxSpeed = num;",
+            "trailRenderer2.time = 0f;",
+            "shoot.Init(source);",
+            "shoot2.OnConnected += value;",
+            "obj23.name = text;",
+            "Action value = new Action(this, (IntPtr)obj25);",
+        ],
+        "native_fragments": [
+            "PTR_DAT_02464860",
+            "param_5 + 0x18",
+            "param_5 + 0x20",
+            "param_5 + 0x2c",
+            "param_5 + 0x60",
+            "param_5 + 0x68",
+            "param_5 + 0x78",
+            "param_5 + 0x80",
+            "param_5 + 0x8c",
+            "param_5 + 0x9c",
+            "param_5 + 0xbc",
+            "param_5 + 0xc0",
+            "param_5 + 0xcc",
+            "param_5 + 0xd0",
+            "param_5 + 0xd4",
+            "param_5 + 0xe0",
+            "param_5 + 0xe8",
+            "param_5 + 0xf0",
+            "FUN_00be48d0",
+            "FUN_00be4838",
+            "FUN_00adce7c",
+            "FUN_019dbc74",
+            "FUN_019dba00",
+            "FUN_01a1ca64",
+            "FUN_01a1caec",
+            "FUN_019cda04",
+            "FUN_019cda40",
+            "FUN_019da794",
+            "FUN_019da844",
+            "Shoot_public_void_Init_GameObject_source_8FFE98",
+            "Shoot_public_void_add_OnConnected_Action_value_8FFBD8",
+            "FUN_012e03b0",
+            "PTR_DAT_024a2598",
+        ],
+        "related_native_methods": [
+            {"class": "Player", "rva": "0x8F2328"},
+        ],
+        "related_native_fragments": [
+            "PTR_DAT_024786b8",
+            "FUN_019b423c",
+            "param_1 + 0x78",
+        ],
+        "field_offsets": {
+            "Player": {
+                "shootPrefab": "0x18",
+                "<shoot>k__BackingField": "0x20",
+                "<flipperCount>k__BackingField": "0x2C",
+                "maxSpeed": "0x3C",
+                "spriteRenderer": "0x60",
+                "container": "0x68",
+                "animator": "0x78",
+                "sprite": "0x80",
+                "initialRotation": "0x8C",
+                "currentRotation": "0x9C",
+                "currentDrag": "0xBC",
+                "currentContainerPosition": "0xC0",
+                "currentTrailTime": "0xCC",
+                "currentAngularDrag": "0xD0",
+                "currentMaxSpeed": "0xD4",
+                "<trailRenderer>k__BackingField": "0xE0",
+                "<r2D>k__BackingField": "0xE8",
+                "<col2D>k__BackingField": "0xF0",
+            },
+        },
+    },
+    ("Player", "Update", ""): {
+        "body_template": """
+        if (dead || !move)
+        {
+            return;
+        }
+
+        Vector2 velocity = r2D.velocity;
+        bool hookActive = shoot.gameObject.activeSelf;
+        bool moving = velocity.magnitude > {{movingThreshold}} || hookActive;
+
+        if (Input.GetMouseButtonDown(0) && GUIUtility.hotControl == 0)
+        {
+            UnityEngine.EventSystems.EventSystem eventSystem = UnityEngine.EventSystems.EventSystem.current;
+            if ((object)eventSystem != null
+                && (object)eventSystem.currentSelectedGameObject == null
+                && interactivity)
+            {
+                if (shoot.gameObject.activeSelf)
+                {
+                    StopHook();
+                }
+                else
+                {
+                    Vector3 mouseWorldPosition = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+                    StartHook(VectorExtensions.To2D(mouseWorldPosition));
+                }
+            }
+        }
+
+        container.localRotation = Quaternion.Inverse(transform.localRotation);
+
+        if (punching)
+        {
+            return;
+        }
+
+        Vector2 direction;
+        if (shoot.gameObject.activeSelf)
+        {
+            Vector3 lastPoint = shoot.LastPoint();
+            Vector3 playerPosition = transform.position;
+            direction = VectorExtensions.To2D(lastPoint - playerPosition);
+        }
+        else
+        {
+            velocity = r2D.velocity;
+            if (VectorExtensions.EqualTo(velocity, Vector2.zero))
+            {
+                direction = Vector2.zero;
+            }
+            else if (dontTurn
+                && Mathf.Abs(velocity.x) < 1f
+                && Mathf.Abs(velocity.y) < 5f)
+            {
+                direction = (spriteRenderer.localScale.x <= 0f) ? Vector2.left : Vector2.right;
+            }
+            else
+            {
+                dontTurn = false;
+                direction = velocity;
+            }
+        }
+
+        float directionMagnitude = direction.magnitude;
+        if (directionMagnitude <= {{epsilon}})
+        {
+            direction = Vector2.zero;
+        }
+        else
+        {
+            direction /= directionMagnitude;
+        }
+
+        float angleRadians = Mathf.Atan2(direction.y, direction.x);
+        Quaternion targetRotation = Quaternion.Euler(0f, 0f, angleRadians * {{rad2deg}});
+        Vector3 currentEuler = currentRotation.eulerAngles;
+        Vector3 targetEuler = targetRotation.eulerAngles;
+        float currentCos = Mathf.Cos(currentEuler.z * {{deg2rad}});
+        float targetCos = Mathf.Cos(targetEuler.z * {{deg2rad}});
+        if ((currentCos < 0f && targetCos > 0f) || (currentCos > 0f && targetCos < 0f))
+        {
+            float currentSin = Mathf.Sin(currentEuler.z * {{deg2rad}});
+            float adjustedRadians = Mathf.Atan2(currentSin, -currentCos);
+            currentRotation = Quaternion.Euler(0f, 0f, adjustedRadians * {{rad2deg}});
+        }
+
+        currentRotation = Quaternion.Slerp(currentRotation, targetRotation, Time.deltaTime * 10f);
+        UpdateRotation();
+
+        if ((object)animator != null)
+        {
+            animator.SetBool({{movingBool}}, moving);
+            if ((object)r2D != null)
+            {
+                animator.SetFloat({{speedFloat}}, r2D.velocity.magnitude);
+            }
+        }
+    """,
+        "required_static_strings": {
+            "PTR_DAT_02490c28": "movingBool",
+            "PTR_DAT_024767d0": "speedFloat",
+        },
+        "animator_parameter_fallbacks": {
+            "movingBool": {
+                "name": "Moving", "type": "Bool",
+                "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"],
+            },
+            "speedFloat": {
+                "name": "Speed", "type": "Float",
+                "controllers": ["kt_state", "ht_state", "pt_state", "qt_state"],
+            },
+        },
+        "required_static_floats": {
+            "DAT_01bc5688": "movingThreshold",
+            "DAT_01bc5610": "rad2deg",
+            "DAT_01bc5690": "deg2rad",
+            "DAT_01bc9e30": "epsilon",
+        },
+        "source_fragments": [
+            "if (dead || !move)",
+            "Vector2 velocity = r2D__BackingField.velocity;",
+            "Input.GetMouseButtonDown(0)",
+            "GUIUtility.hotControl",
+            "EventSystem.current",
+            "StopHook();",
+            "StartHook(point);",
+            "container.localRotation = (Quaternion)obj15;",
+            "Vector3 vector5 = shoot.LastPoint();",
+            "dontTurn",
+            "Quaternion.Slerp",
+            "Time.deltaTime * 10f",
+            "UpdateRotation();",
+            "animator.SetBool((string)obj30, value);",
+            "animator.SetFloat((string)obj31, value2);",
+        ],
+        "native_fragments": [
+            "param_5 + 0x20",
+            "param_5 + 0x30",
+            "param_5 + 0x60",
+            "param_5 + 0x68",
+            "param_5 + 0x70",
+            "param_5 + 0x71",
+            "param_5 + 0x72",
+            "param_5 + 0x78",
+            "param_5 + 0x88",
+            "param_5 + 0x9c",
+            "param_5 + 0xe8",
+            "PTR_DAT_02490c28",
+            "PTR_DAT_024767d0",
+            "DAT_01bc5688",
+            "DAT_01bc5610",
+            "DAT_01bc5690",
+            "DAT_01bc9e30",
+            "Shoot_public_Vector3_LastPoint_8FFFF0",
+            "FUN_01a1807c",
+            "FUN_01a0bd7c",
+            "FUN_01bb2448",
+            "FUN_019da5c8",
+            "FUN_019d0df0",
+            "FUN_01a18030",
+            "FUN_019d0bd4",
+            "FUN_009c9b20",
+            "FUN_009cc900",
+            "FUN_019dbf58",
+            "FUN_019ba250",
+            "FUN_019dbcfc",
+            "FUN_019b9de8",
+            "FUN_019b9d78",
+            "FUN_019b9cc4",
+            "FUN_019ba2e8",
+            "FUN_019d0358",
+            "FUN_019b423c",
+            "FUN_019b4194",
+            "atan2f",
+            "cosf",
+            "sinf",
+            "SQRT",
+        ],
+        "field_offsets": {
+            "Player": {
+                "dead": "0x88",
+                "move": "0x70",
+                "dontTurn": "0x71",
+                "interactivity": "0x72",
+                "<r2D>k__BackingField": "0xE8",
+                "<shoot>k__BackingField": "0x20",
+                "<punching>k__BackingField": "0x30",
+                "spriteRenderer": "0x60",
+                "container": "0x68",
+                "animator": "0x78",
+                "currentRotation": "0x9C",
             },
         },
     },
@@ -635,7 +958,7 @@ def resolve_manual_body_template(spec: dict, ghidra_row: dict, animator_controll
     return body, failures
 
 
-def verify_manual_native_candidate(spec: dict, source_body: str, native_text: str, native_disassembly: str = "") -> list[str]:
+def verify_manual_native_candidate(spec: dict, source_body: str, native_text: str, native_disassembly: str = "", related_native_texts: list[str] | None = None) -> list[str]:
     failures = []
     if any(fragment not in source_body for fragment in spec["source_fragments"]):
         failures.append("Recovered C# semantic fragments do not match the reviewed method.")
@@ -643,6 +966,12 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
         failures.append("Ghidra native field offsets or Unity call sites do not match the reviewed method.")
     if any(fragment not in native_disassembly for fragment in spec.get("native_disassembly_fragments", [])):
         failures.append("Original ARM64 disassembly does not contain the reviewed instruction evidence.")
+    related_fragments = spec.get("related_native_fragments", [])
+    if related_fragments and not any(
+        all(fragment in related_text for fragment in related_fragments)
+        for related_text in (related_native_texts or [])
+    ):
+        failures.append("Related native callback body does not contain the reviewed Animator/event evidence.")
     dump = DUMP_PATH.read_text(encoding="utf-8", errors="replace") if DUMP_PATH.is_file() else ""
     bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour", "Player": "MonoBehaviour", "Camera2D": "MonoBehaviour", "Feedback": "MonoBehaviour"}
     for fragment in spec.get("dump_fragments", []):
@@ -854,8 +1183,21 @@ def main() -> None:
         restoration_basis = "marker_free_recovered_csharp"
         if manual_spec is not None:
             native_text = ghidra_file.read_text(encoding="utf-8", errors="replace")
+            related_native_texts = []
+            for related_method in manual_spec.get("related_native_methods", []):
+                related_matches = [
+                    row for row in ghidra_rows
+                    if row.get("class") == related_method.get("class")
+                    and str(row.get("rva", "")).lower() == str(related_method.get("rva", "")).lower()
+                    and row.get("status") == "decompiled"
+                ]
+                if len(related_matches) == 1:
+                    related_path = ROOT / "ghidra-gameplay" / str(related_matches[0].get("output", ""))
+                    if related_path.is_file():
+                        related_native_texts.append(related_path.read_text(encoding="utf-8", errors="replace"))
             manual_failures = verify_manual_native_candidate(
-                manual_spec, source_body, native_text, native_row.get("disassembly", "")
+                manual_spec, source_body, native_text, native_row.get("disassembly", ""),
+                related_native_texts
             )
             if manual_failures:
                 errors.extend(f"{class_name}.{method_name}: {failure}" for failure in manual_failures)
