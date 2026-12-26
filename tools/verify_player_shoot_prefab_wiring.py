@@ -60,7 +60,7 @@ def main():
         player_components = [b for cid, _, b in docs(player_prefab.read_text(errors="replace"))
                              if cid == 114 and re.search(r"(?m)^\s*m_Script: \{[^}]*guid: " + player_guid, b)]
         shoot_components = [b for cid, _, b in docs(shoot_prefab.read_text(errors="replace"))
-                            if cid == 114 and re.search(r"(?m)^  m_Script: \{[^}]*guid: " + shoot_guid, b)]
+                            if cid == 114 and re.search(r"(?m)^\s*m_Script: \{[^}]*guid: " + shoot_guid, b)]
         if len(player_components) != 1:
             failures.append(f"{name}: expected one Player component, found {len(player_components)}")
             continue
