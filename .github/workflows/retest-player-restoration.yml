@@ -1,4 +1,4 @@
-name: King Tongue - retest original Player restoration
+name: King Tongue - retest whole-game restoration
 
 on:
   push:
@@ -133,7 +133,7 @@ jobs:
       - name: Upload retested original Unity project
         uses: actions/upload-artifact@v4
         with:
-          name: king-tongue-player-restoration-retest
+          name: king-tongue-whole-game-restoration-retest
           path: |
             diagnostics/reconstructed-project/UnityProject
             diagnostics/verified-gameplay-restoration.json
