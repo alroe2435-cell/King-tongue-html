@@ -80,6 +80,11 @@ def main():
     sections = ["# Recovered original Player C# method bodies", "",
                 "These are Cpp2IL/ILSpy recovered bodies, not assumed correct source.",
                 "Compare each body with the matching native ARM64/Ghidra evidence.", ""]
+    dump_method_index = {}
+    if DUMP.is_file():
+        dump_method_index = build_dump_method_index(
+            DUMP.read_text(encoding="utf-8", errors="replace")
+        )
     found = set()
     for match in METHOD_RE.finditer(text):
         name = match.group("name")
