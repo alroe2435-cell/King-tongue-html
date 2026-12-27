@@ -202,20 +202,23 @@ class NativeReviewedShootTests(unittest.TestCase):
                 source = "\\n".join(spec["source_fragments"])
                 native = "\\n".join(spec["native_fragments"])
                 disassembly = "\\n".join(spec["native_disassembly_fragments"])
-                dump = "\\n".join(spec["dump_fragments"])
+                dump = "\n".join(spec["dump_fragments"])
+                related = ["\n".join(spec["related_native_fragments"])] if spec.get("related_native_fragments") else []
                 self.assertIn(".stop(FMOD.Studio.STOP_MODE.", spec["body"])
                 self.assertIn(".release();", spec["body"])
+                if key[0] in {"Bananaballon", "Bananacopter", "Bananapichon", "Banazai"}:
+                    self.assertIn("base.OnDestroy();", spec["body"])
                 with tempfile.TemporaryDirectory() as directory:
                     dump_path = Path(directory) / "dump.cs"
                     dump_path.write_text(dump, encoding="utf-8")
                     with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
                         self.assertEqual(
-                            verify_manual_native_candidate(spec, source, native, disassembly),
+                            verify_manual_native_candidate(spec, source, native, disassembly, related),
                             [],
                         )
                         broken_native = native.replace(spec["native_fragments"][-1], "wrong_native_call", 1)
                         failures = verify_manual_native_candidate(
-                            spec, source, broken_native, disassembly
+                            spec, source, broken_native, disassembly, related
                         )
                 self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
 
