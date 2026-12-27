@@ -134,6 +134,18 @@ def replace_class_method(text: str, class_name: str, name: str, body: str):
     span = find_class_body(text, class_name)
     return replace_method(text, span, name, body) if span else (text, False)
 
+def replace_constructor(text: str, class_name: str, body: str):
+    span = find_class_body(text, class_name)
+    if not span: return text, False
+    start, end = span
+    block = text[start:end]
+    match = re.search(rf"(?m)^[ \\t]*(?:public|private|protected|internal)\\s+{re.escape(class_name)}\\s*\\([^)]*\\)\\s*\\{{", block)
+    if not match: return text, False
+    opening = start + match.end() - 1
+    closing = block_end(text, opening) - 1
+    replacement = "{\\n" + body.strip("\\n") + "\\n\\t}"
+    return text[:opening] + replacement + text[closing + 1:], True
+
 
 def replace_expression_property(text: str, span: tuple[int, int], name: str, expression: str):
     start, end = span
@@ -224,7 +236,13 @@ def restore_save_progression(root: Path):
 
     # ResetData's native body clears pending queues, resets preferredPlayer,
     # creates an empty Data object, then creates only the requested test levels.
-    if reset and "Random" not in reset["text"] and "Save_private_bool_CheckIntegrity_8F8FFC" in reset["text"]:
+    data_span = find_class_body(text, "Data", "Save")
+    data_ctor_ready = bool(data_span and re.search(r"(?m)^\\s*public Data\\s*\\(", text[data_span[0]:data_span[1]]))
+    if (reset and data_ctor_ready
+            and "FUN_019c0568" in reset["text"]
+            and "FUN_019c04e0" in reset["text"]
+            and "Save_private_bool_CheckIntegrity_8F8FFC" in reset["text"]
+            and "Save_private_void_LocalSave_8F9AE8" in reset["text"]):
         reset_body = """
         if (levelsToSubmitScore != null && levelsToSubmitScore.Count > 0)
         {
@@ -293,8 +311,7 @@ def restore_save_progression(root: Path):
                 if ok:
                     report.append({"class":"LevelData","method":"get_medalCount","parameters":"","rva":"0x8fc3f0","status":"restored_from_verified_native","logic":"score medal + time medal + base medal"})
         if has("LevelData", "0x8f9ac0", ["param_1 + 0x10", "param_2"]):
-            level_text, ok = replace_class_method(level_text, "LevelData", "LevelData",
-                "this.id = id;")
+            level_text, ok = replace_constructor(level_text, "LevelData", "this.id = id;")
             if ok:
                 report.append({"class":"LevelData","method":".ctor","parameters":"int id","rva":"0x8f9ac0","status":"restored_from_verified_native","logic":"assign constructor id to original field offset 0x10"})
         merge_evidence = evidence_row(root, summary, native, "LevelData", "0x8fd588")
