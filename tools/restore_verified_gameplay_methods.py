@@ -42,6 +42,8 @@ METHODS = [
     ("KPI", "ClickStart", ""),
     ("KPI", "ClickLevelMenu", ""),
     ("WalkingMob", "FireComplete", ""),
+    ("WalkingMob", "ApparitionComplete", ""),
+    ("Victory", "OnDisable", ""),
     # Additional field-only Player methods. Each still passes the same
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
     ("Player", "GetInteractivity", ""),
@@ -96,6 +98,79 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    # Vtable offset 0x348 maps to WalkingMob.set_falling(bool), metadata slot 33.
+    # The original dispatch passes true after the base apparition-complete callback.
+    ("WalkingMob", "ApparitionComplete", ""): {
+        "body": """
+        base.ApparitionComplete();
+        falling = true;
+    """,
+        "source_fragments": [
+            "base.ApparitionComplete();",
+            "Indirect jump: [v7 @ X8_v1 (Il2CppClass<WalkingMob>)+348]",
+        ],
+        "native_fragments": [
+            "Mob_protected_virtual_void_ApparitionComplete_8CF2F0();",
+            "(**(code **)(*param_1 + 0x348))(param_1,1,*(undefined8 *)(*param_1 + 0x350));",
+        ],
+        "native_disassembly_fragments": [
+            "bl\t8cf2f0",
+            "mov\tw1, #0x1",
+            "ldr\tx3, [x8, #840]",
+            "ldr\tx2, [x8, #848]",
+            "br\tx3",
+        ],
+        "dump_fragments": [
+            "protected virtual void set_falling(bool value) { }",
+            "// RVA: 0x8D57E4 Offset: 0x8D57E4 VA: 0x8D57E4 Slot: 33",
+        ],
+        "field_offsets": {},
+    },
+    ("Victory", "OnDisable", ""): {
+        "body": """
+        sndRewardLp.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        sndRewardLp.release();
+        sndTimeLp.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        sndTimeLp.release();
+        sndScoreLp.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        sndScoreLp.release();
+    """,
+        "source_fragments": [
+            "EventInstance eventInstance = (EventInstance)(this + 408);",
+            "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+            "((EventInstance*)eventInstance)->release();",
+            "EventInstance eventInstance2 = (EventInstance)(this + 400);",
+            "EventInstance eventInstance3 = (EventInstance)(this + 392);",
+        ],
+        "native_fragments": [
+            "FUN_009b5b94(param_1 + 0x198,0,0);",
+            "FUN_009b5e50(param_1 + 0x198,0);",
+            "FUN_009b5b94(param_1 + 400,0,0);",
+            "FUN_009b5e50(param_1 + 400,0);",
+            "FUN_009b5b94(param_1 + 0x188,0,0);",
+            "FUN_009b5e50(param_1 + 0x188,0);",
+        ],
+        "native_disassembly_fragments": [
+            "add\tx20, x0, #0x198",
+            "mov\tw1, wzr",
+            "mov\tx2, xzr",
+            "bl\t8b5b94",
+            "mov\tx1, xzr",
+            "bl\t8b5e50",
+            "add\tx20, x19, #0x190",
+            "bl\t8b5b94",
+            "bl\t8b5e50",
+            "add\tx19, x19, #0x188",
+            "bl\t8b5b94",
+            "b\t8b5e50",
+        ],
+        "dump_fragments": [
+            "private EventInstance sndRewardLp; // 0x198",
+            "private EventInstance sndTimeLp; // 0x190",
+            "private EventInstance sndScoreLp; // 0x188",
+        ],
+        "field_offsets": {},
+    },
     # The indirect branch at class-vtable offset 0x368 maps to WalkingMob.set_firing(bool)
     # (metadata slot 35); W1 is zero, so the original operation is firing = false.
     ("WalkingMob", "FireComplete", ""): {
