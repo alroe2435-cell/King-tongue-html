@@ -7,6 +7,7 @@ from tools.restore_verified_gameplay_methods import (
     MANUAL_NATIVE_RESTORATIONS,
     METHODS,
     verify_manual_native_candidate,
+    resolve_manual_body_template,
     is_stub_body,
     find_method,
 )
@@ -489,6 +490,40 @@ class NativeReviewedShootTests(unittest.TestCase):
                     [],
                 )
                 broken = disassembly.replace("b\t8dc474", "b\t8dc470", 1)
+                failures = verify_manual_native_candidate(spec, source, native, broken)
+        self.assertTrue(any("Original ARM64 disassembly is missing" in item for item in failures))
+
+
+    def test_camera_aspect_ratio_uses_exact_native_float_divisor(self):
+        key = ("Camera2D", "SetAspectRatio", "")
+        self.assertIn(key, METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
+        dump = "\n".join(spec["dump_fragments"])
+        ghidra_row = {
+            "static_float_references": [
+                {
+                    "symbol": "DAT_01bc9e44",
+                    "status": "resolved",
+                    "value": 1.3333333730697632,
+                }
+            ]
+        }
+        resolved, errors = resolve_manual_body_template(spec, ghidra_row)
+        self.assertEqual(errors, [])
+        self.assertEqual(resolved.strip(), spec["body"].strip())
+        self.assertIn("1.33333337f", resolved)
+        with tempfile.TemporaryDirectory() as directory:
+            dump_path = Path(directory) / "dump.cs"
+            dump_path.write_text(dump, encoding="utf-8")
+            with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                self.assertEqual(
+                    verify_manual_native_candidate(spec, source, native, disassembly),
+                    [],
+                )
+                broken = disassembly.replace("fdiv\ts0, s0, s1", "fadd\ts0, s0, s1", 1)
                 failures = verify_manual_native_candidate(spec, source, native, broken)
         self.assertTrue(any("Original ARM64 disassembly is missing" in item for item in failures))
 

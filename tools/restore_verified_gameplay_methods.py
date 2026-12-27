@@ -113,6 +113,53 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Camera2D", "SetAspectRatio", ""): {
+        "body": """
+        float aspect = cam__BackingField.aspect;
+        float num = aspect;
+        aspectRatio = num / 1.33333337f;
+    """,
+        "body_template": """
+        float aspect = cam__BackingField.aspect;
+        float num = aspect;
+        aspectRatio = num / {{aspectDivisor}};
+    """,
+        "required_static_floats": {
+            "DAT_01bc9e44": "aspectDivisor",
+        },
+        "source_fragments": [
+            "cam__BackingField.aspect;",
+            "NoteDecompilerIssue(\"Unmanaged memory load: [1AC9E44]\");",
+            "float num2 = num / 0f;",
+            "aspectRatio = num2;",
+        ],
+        "native_fragments": [
+            "if (*(long *)(param_1 + 0x48) == 0)",
+            "fVar1 = (float)FUN_019d05fc(*(long *)(param_1 + 0x48),0);",
+            "*(float *)(param_1 + 0x80) = fVar1 / DAT_01bc9e44;",
+        ],
+        "native_disassembly_fragments": [
+            "8cac10:\tf9402400 \tldr\tx0, [x0, #72]",
+            "8cac14:\tb4000120 \tcbz\tx0, 8cac38",
+            "8cac1c:\t94401678 \tbl\t18d05fc",
+            "8cac20:\tf0008fe8 \tadrp\tx8, 1ac9000",
+            "8cac24:\tbd4e4501 \tldr\ts1, [x8, #3652]",
+            "8cac28:\t1e211800 \tfdiv\ts0, s0, s1",
+            "8cac2c:\tbd008260 \tstr\ts0, [x19, #128]",
+        ],
+        "dump_fragments": [
+            "public class Camera2D : MonoBehaviour // TypeDefIndex: 1720",
+            "private Camera <cam>k__BackingField; // 0x48",
+            "private float aspectRatio; // 0x80",
+            "private void SetAspectRatio() { }",
+        ],
+        "field_offsets": {
+            "Camera2D": {
+                "<cam>k__BackingField": "0x48",
+                "aspectRatio": "0x80",
+            },
+        },
+    },
     ("GameState", "OnQuit", ""): {
         "body": """
         KPI.LevelQuit(level__BackingField, player, currentWave, maxStreak);
@@ -2357,30 +2404,6 @@ MANUAL_NATIVE_RESTORATIONS = {
             },
             "Feedback": {
                 "<instance>k__BackingField": "0x0",
-            },
-        },
-    },
-    ("Camera2D", "SetAspectRatio", ""): {
-        "body_template": """
-        float aspect = cam.aspect;
-        aspectRatio = aspect / {{aspectRatioConstant}};
-    """,
-        "required_static_floats": {"DAT_01bc9e44": "aspectRatioConstant"},
-        "source_fragments": [
-            "float aspect = cam__BackingField.aspect;",
-            "Unmanaged memory load: [1AC9E44]",
-            "aspectRatio = num2;",
-        ],
-        "native_fragments": [
-            "param_1 + 0x48",
-            "param_1 + 0x80",
-            "DAT_01bc9e44",
-            "FUN_019d05fc",
-        ],
-        "field_offsets": {
-            "Camera2D": {
-                "<cam>k__BackingField": "0x48",
-                "aspectRatio": "0x80",
             },
         },
     },
