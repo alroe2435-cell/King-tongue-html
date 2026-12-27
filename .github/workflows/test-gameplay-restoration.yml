@@ -75,6 +75,7 @@ jobs:
       - name: Run evidence-gate and cross-system audit tests
         run: |
           python -m unittest discover -s tests -p 'test_dynamic_gameplay_restore.py' -v
+          python -m unittest discover -s tests -p 'test_native_reviewed_restore_specs.py' -v
           python -m unittest discover -s tests -p 'test_full_game_restoration_audit.py' -v
           python -m unittest discover -s tests -p 'test_verified_save_progression.py' -v
           python -m unittest discover -s tests -p 'test_verified_game_state.py' -v
