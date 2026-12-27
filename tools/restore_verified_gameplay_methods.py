@@ -48,6 +48,13 @@ METHODS = [
     ("InfiniteSpike", "Activate", ""),
     ("Bumper", "UpdateLayer", ""),
     ("InfiniteSpike", "Reset", ""),
+    ("SoundManager", "Start", ""),
+    ("SoundManager", "IsPlaying", "EventInstance fmodEvent"),
+    ("SoundManager", "SetUiMix", "bool ui"),
+    ("SoundManager", "SetLastPunchMix", "bool lastPunch"),
+    ("SoundManager", "SetPowerNinjaMix", "bool power"),
+    ("SoundManager", "SetPowerPaintballMix", "bool power"),
+    ("SoundManager", "SetPowerLoveMix", "bool power"),
     # Additional field-only Player methods. Each still passes the same
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
     ("Player", "GetInteractivity", ""),
@@ -102,6 +109,317 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("SoundManager", "SetUiMix", "bool ui"): {
+        "body": """
+        if (ui)
+        {
+            uisMix.start();
+        }
+        else if (IsPlaying(uisMix))
+        {
+            uisMix.stop(STOP_MODE.ALLOWFADEOUT);
+        }
+    """,
+        "source_fragments": [
+            "if (ui)",
+            "EventInstance eventInstance = (EventInstance)(this + 72);",
+            "((EventInstance*)eventInstance)->start();",
+            "else if (IsPlaying(uisMix))",
+            "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+        ],
+        "native_fragments": [
+            "FUN_009b5b10(param_1 + 0x48,0);",
+            "SoundManager_public_static_bool_IsPlaying_EventInstance_fmodEvent_903FFC(*(undefined8 *)(param_1 + 0x48));",
+            "FUN_009b5b94(param_1 + 0x48,0,0);",
+        ],
+        "native_disassembly_fragments": [
+            "tbz\tw1, #0",
+            "add\tx0, x19, #0x48",
+            "b\t8b5b10",
+            "ldr\tx0, [x19, #72]",
+            "bl\t903ffc",
+            "b\t8b5b94",
+        ],
+        "dump_fragments": [
+            "private EventInstance uisMix; // 0x48",
+            "public RESULT start() { }",
+            "public RESULT stop(STOP_MODE mode) { }",
+        ],
+        "field_offsets": {},
+    },
+    ("SoundManager", "SetLastPunchMix", "bool lastPunch"): {
+        "body": """
+        if (lastPunch)
+        {
+            lastPunchMix.start();
+        }
+        else if (IsPlaying(lastPunchMix))
+        {
+            lastPunchMix.stop(STOP_MODE.ALLOWFADEOUT);
+        }
+    """,
+        "source_fragments": [
+            "if (lastPunch)",
+            "EventInstance eventInstance = (EventInstance)(this + 80);",
+            "((EventInstance*)eventInstance)->start();",
+            "else if (IsPlaying(lastPunchMix))",
+            "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+        ],
+        "native_fragments": [
+            "FUN_009b5b10(param_1 + 0x50,0);",
+            "SoundManager_public_static_bool_IsPlaying_EventInstance_fmodEvent_903FFC",
+            "(*(undefined8 *)(param_1 + 0x50));",
+            "FUN_009b5b94(param_1 + 0x50,0,0);",
+        ],
+        "native_disassembly_fragments": [
+            "tbz\tw1, #0",
+            "add\tx0, x19, #0x50",
+            "b\t8b5b10",
+            "ldr\tx0, [x19, #80]",
+            "bl\t903ffc",
+            "b\t8b5b94",
+        ],
+        "dump_fragments": [
+            "private EventInstance lastPunchMix; // 0x50",
+            "public RESULT start() { }",
+            "public RESULT stop(STOP_MODE mode) { }",
+        ],
+        "field_offsets": {},
+    },
+    ("SoundManager", "SetPowerNinjaMix", "bool power"): {
+        "body": """
+        if (power)
+        {
+            powerNinjaMix.start();
+        }
+        else if (IsPlaying(powerNinjaMix))
+        {
+            powerNinjaMix.stop(STOP_MODE.ALLOWFADEOUT);
+        }
+    """,
+        "source_fragments": [
+            "if (power)",
+            "EventInstance eventInstance = (EventInstance)(this + 88);",
+            "else if (IsPlaying(powerNinjaMix))",
+            "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+        ],
+        "native_fragments": [
+            "FUN_009b5b10(param_1 + 0x58,0);",
+            "SoundManager_public_static_bool_IsPlaying_EventInstance_fmodEvent_903FFC",
+            "(*(undefined8 *)(param_1 + 0x58));",
+            "FUN_009b5b94(param_1 + 0x58,0,0);",
+        ],
+        "native_disassembly_fragments": [
+            "tbz\tw1, #0",
+            "add\tx0, x19, #0x58",
+            "b\t8b5b10",
+            "ldr\tx0, [x19, #88]",
+            "bl\t903ffc",
+            "b\t8b5b94",
+        ],
+        "dump_fragments": [
+            "private EventInstance powerNinjaMix; // 0x58",
+            "public RESULT start() { }",
+            "public RESULT stop(STOP_MODE mode) { }",
+        ],
+        "field_offsets": {},
+    },
+    ("SoundManager", "SetPowerPaintballMix", "bool power"): {
+        "body": """
+        if (power)
+        {
+            powerPaintballMix.start();
+        }
+        else if (IsPlaying(powerPaintballMix))
+        {
+            powerPaintballMix.stop(STOP_MODE.ALLOWFADEOUT);
+        }
+    """,
+        "source_fragments": [
+            "if (power)",
+            "EventInstance eventInstance = (EventInstance)(this + 96);",
+            "else if (IsPlaying(powerPaintballMix))",
+            "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+        ],
+        "native_fragments": [
+            "FUN_009b5b10(param_1 + 0x60,0);",
+            "SoundManager_public_static_bool_IsPlaying_EventInstance_fmodEvent_903FFC",
+            "(*(undefined8 *)(param_1 + 0x60));",
+            "FUN_009b5b94(param_1 + 0x60,0,0);",
+        ],
+        "native_disassembly_fragments": [
+            "tbz\tw1, #0",
+            "add\tx0, x19, #0x60",
+            "b\t8b5b10",
+            "ldr\tx0, [x19, #96]",
+            "bl\t903ffc",
+            "b\t8b5b94",
+        ],
+        "dump_fragments": [
+            "private EventInstance powerPaintballMix; // 0x60",
+            "public RESULT start() { }",
+            "public RESULT stop(STOP_MODE mode) { }",
+        ],
+        "field_offsets": {},
+    },
+    ("SoundManager", "SetPowerLoveMix", "bool power"): {
+        "body": """
+        if (power)
+        {
+            powerLoveMix.start();
+        }
+        else if (IsPlaying(powerLoveMix))
+        {
+            powerLoveMix.stop(STOP_MODE.ALLOWFADEOUT);
+        }
+    """,
+        "source_fragments": [
+            "if (power)",
+            "EventInstance eventInstance = (EventInstance)(this + 104);",
+            "else if (IsPlaying(powerLoveMix))",
+            "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+        ],
+        "native_fragments": [
+            "FUN_009b5b10(param_1 + 0x68,0);",
+            "SoundManager_public_static_bool_IsPlaying_EventInstance_fmodEvent_903FFC",
+            "(*(undefined8 *)(param_1 + 0x68));",
+            "FUN_009b5b94(param_1 + 0x68,0,0);",
+        ],
+        "native_disassembly_fragments": [
+            "tbz\tw1, #0",
+            "add\tx0, x19, #0x68",
+            "b\t8b5b10",
+            "ldr\tx0, [x19, #104]",
+            "bl\t903ffc",
+            "b\t8b5b94",
+        ],
+        "dump_fragments": [
+            "private EventInstance powerLoveMix; // 0x68",
+            "public RESULT start() { }",
+            "public RESULT stop(STOP_MODE mode) { }",
+        ],
+        "field_offsets": {},
+    },
+    ("SoundManager", "IsPlaying", "EventInstance fmodEvent"): {
+        "body": """
+        if (fmodEvent.isValid())
+        {
+            PLAYBACK_STATE state;
+            fmodEvent.getPlaybackState(out state);
+            if (state != PLAYBACK_STATE.PLAYING)
+            {
+                return ((int)(state | PLAYBACK_STATE.STOPPED)) == 3;
+            }
+            return true;
+        }
+        return false;
+    """,
+        "source_fragments": [
+            "if (eventInstance.isValid())",
+            "eventInstance.getPlaybackState(out var state);",
+            "state | PLAYBACK_STATE.STOPPED",
+            "(nint)obj == 3",
+        ],
+        "native_fragments": [
+            "uVar2 = FUN_009b6d44(&uStack_8,0);",
+            "FUN_009b5d38(&uStack_8,&uStack_14,0);",
+            "bVar1 = (uStack_14 | 2) == 3;",
+        ],
+        "native_disassembly_fragments": [
+            "bl\t8b6d44",
+            "bl\t8b5d38",
+            "orr\tw8, w8, #0x2",
+            "cmp\tw8, #0x3",
+            "cset\tw0, eq",
+        ],
+        "dump_fragments": [
+            "public bool isValid() { }",
+            "public RESULT getPlaybackState(out PLAYBACK_STATE state) { }",
+            "public const PLAYBACK_STATE PLAYING = 0;",
+            "public const PLAYBACK_STATE SUSTAINING = 1;",
+            "public const PLAYBACK_STATE STOPPED = 2;",
+            "public const PLAYBACK_STATE STARTING = 3;",
+            "public const PLAYBACK_STATE STOPPING = 4;",
+        ],
+        "field_offsets": {},
+    },
+    ("SoundManager", "Start", ""): {
+        "body": """
+        UnityEngine.Object.DontDestroyOnLoad(gameObject);
+        if (!string.IsNullOrEmpty(lastPuncMixEvent))
+        {
+            lastPunchMix = RuntimeManager.CreateInstance(lastPuncMixEvent);
+        }
+        if (!string.IsNullOrEmpty(uisMixEvent))
+        {
+            // Preserve the original call argument: the native binary uses lastPuncMixEvent here.
+            uisMix = RuntimeManager.CreateInstance(lastPuncMixEvent);
+        }
+        if (!string.IsNullOrEmpty(powerNinjaEvent))
+        {
+            powerNinjaMix = RuntimeManager.CreateInstance(powerNinjaEvent);
+        }
+        if (!string.IsNullOrEmpty(powerPaintballEvent))
+        {
+            powerPaintballMix = RuntimeManager.CreateInstance(powerPaintballEvent);
+        }
+        if (!string.IsNullOrEmpty(powerLoveEvent))
+        {
+            powerLoveMix = RuntimeManager.CreateInstance(powerLoveEvent);
+        }
+    """,
+        "source_fragments": [
+            "UnityEngine.Object.DontDestroyOnLoad(target);",
+            "RuntimeManager.CreateInstance(lastPuncMixEvent)",
+            "RuntimeManager.CreateInstance(powerNinjaEvent)",
+            "RuntimeManager.CreateInstance(powerPaintballEvent)",
+            "RuntimeManager.CreateInstance(powerLoveEvent)",
+        ],
+        "native_fragments": [
+            "FUN_019daf1c(uVar2,0);",
+            "FUN_011e0a44(*(undefined8 *)(param_1 + 0x20),0);",
+            "*(undefined8 *)(param_1 + 0x50) = uVar2;",
+            "FUN_011e0a44(*(undefined8 *)(param_1 + 0x18),0);",
+            "*(undefined8 *)(param_1 + 0x48) = uVar2;",
+            "FUN_011e0a44(*(undefined8 *)(param_1 + 0x30),0);",
+            "*(undefined8 *)(param_1 + 0x58) = uVar2;",
+            "FUN_011e0a44(*(undefined8 *)(param_1 + 0x38),0);",
+            "*(undefined8 *)(param_1 + 0x60) = uVar2;",
+            "FUN_011e0a44(*(undefined8 *)(param_1 + 0x40),0);",
+            "*(undefined8 *)(param_1 + 0x68) = uVar2;",
+        ],
+        "native_disassembly_fragments": [
+            "bl\t18daf1c",
+            "ldr\tx0, [x19, #32]",
+            "bl\t10e0a44",
+            "ldr\tx20, [x19, #32]",
+            "bl\t8bfa60",
+            "str\tx0, [x19, #80]",
+            "ldr\tx0, [x19, #24]",
+            "str\tx0, [x19, #72]",
+            "ldr\tx0, [x19, #48]",
+            "str\tx0, [x19, #88]",
+            "ldr\tx0, [x19, #56]",
+            "str\tx0, [x19, #96]",
+            "ldr\tx0, [x19, #64]",
+            "str\tx0, [x19, #104]",
+        ],
+        "dump_fragments": [
+            "public string uisMixEvent; // 0x18",
+            "public string lastPuncMixEvent; // 0x20",
+            "public string powerNinjaEvent; // 0x30",
+            "public string powerPaintballEvent; // 0x38",
+            "public string powerLoveEvent; // 0x40",
+            "private EventInstance uisMix; // 0x48",
+            "private EventInstance lastPunchMix; // 0x50",
+            "private EventInstance powerNinjaMix; // 0x58",
+            "private EventInstance powerPaintballMix; // 0x60",
+            "private EventInstance powerLoveMix; // 0x68",
+            "public static void DontDestroyOnLoad(Object target) { }",
+            "public static EventInstance CreateInstance(string path) { }",
+        ],
+        "field_offsets": {},
+    },
     ("Bumper", "UpdateLayer", ""): {
         "body": """
         Collider2D collider = GetComponent<Collider2D>();
