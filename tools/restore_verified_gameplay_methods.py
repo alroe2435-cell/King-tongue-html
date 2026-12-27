@@ -63,6 +63,18 @@ METHODS = [
     ("Player", "Punch", "float angle"),
     ("Player", "StartHook", "Vector2 point"),
     ("Camera2D", "SetAspectRatio", ""),
+    # Clean Cpp2IL bodies corroborated by the exact original ARM64 method mapping.
+    ("GameState", "OnQuit", ""),
+    ("Home", "OnBuyIAP", ""),
+    ("Home", "OnGameCenter", ""),
+    ("Home", "OnRestore", ""),
+    ("LoadingScreen", "Awake", ""),
+    ("LoadingScreen", "Load", "string levelName"),
+    ("SoundButton", "Toggle", ""),
+    ("Save", "IsPlayerAvailable", "int player"),
+    ("Save", "SetPreferredPlayer", "int preferredPlayer"),
+    ("Save", "ToggleMuteMusic", ""),
+    ("Save", "ToggleMuteSfx", ""),
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
