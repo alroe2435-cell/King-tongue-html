@@ -2,7 +2,7 @@ name: King Tongue - retest whole-game restoration
 
 on:
   push:
-    branches: [main]
+    branches: [main, modular-original-webgl-shell]
     paths:
       - ".github/workflows/retest-player-restoration.yml"
       - "tools/retest_player_restoration.py"

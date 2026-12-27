@@ -1,0 +1,29 @@
+name: King Tongue - modular browser shell checks
+
+on:
+  push:
+    branches: [main, modular-original-webgl-shell]
+    paths:
+      - "web/**"
+      - "tools/test_webgl_shell.py"
+      - ".github/workflows/test-webgl-shell.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "tools/test_webgl_shell.py"
+      - ".github/workflows/test-webgl-shell.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate modular Unity WebGL host
+        run: python -m unittest tools/test_webgl_shell.py -v
