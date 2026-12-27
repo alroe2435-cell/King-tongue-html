@@ -427,7 +427,7 @@ class NativeReviewedShootTests(unittest.TestCase):
                 disassembly = "\n".join(spec["native_disassembly_fragments"])
                 dump = "\n".join(spec["dump_fragments"])
                 if key[1] == "Update":
-                    self.assertIn("PLAYBACK_STATE.STOPPED", "\n".join(spec["dump_fragments"]))
+                    self.assertIn("public const PLAYBACK_STATE STOPPED = 2;", dump)
                     self.assertIn("UnityEngine.Object.Destroy(this);", spec["body"])
                 with tempfile.TemporaryDirectory() as directory:
                     dump_path = Path(directory) / "dump.cs"
