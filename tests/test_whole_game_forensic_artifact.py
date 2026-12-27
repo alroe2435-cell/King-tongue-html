@@ -13,7 +13,6 @@ class WholeGameForensicArtifactTests(unittest.TestCase):
             "types": [
                 {"name": "Player", "methods": [{"rva": "0x1000"}]},
                 {"name": "FirePreview", "methods": [{"rva": "0x2000"}]},
-                {"name": "Save.Data", "methods": [{"rva": "0x4000"}]},
                 {"name": "Unrelated", "methods": [{"rva": "0x3000"}]},
             ]
         }
@@ -47,6 +46,11 @@ class WholeGameForensicArtifactTests(unittest.TestCase):
             self.make_artifact(root, include_fire_preview=True)
             path = root / "native-gameplay-disassembly/native-gameplay-disassembly.json"
             data = json.loads(path.read_text(encoding="utf-8"))
+            data["types"] = json.loads((root / "il2cpp-game-api.json").read_text(encoding="utf-8"))["types"]
+            api_path = root / "il2cpp-game-api.json"
+            api = json.loads(api_path.read_text(encoding="utf-8"))
+            api["types"].append({"name": "Save.Data", "methods": [{"rva": "0x4000"}]})
+            api_path.write_text(json.dumps(api), encoding="utf-8")
             data["methods"].append({"class": "Save.Data", "rva": "0x4000"})
             path.write_text(json.dumps(data), encoding="utf-8")
             errors = validate_whole_game_selection(root)
