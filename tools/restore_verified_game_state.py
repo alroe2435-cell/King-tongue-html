@@ -22,6 +22,7 @@ METHODS = {
     "SpawnCoroutine": "0x8de0d4",
     "NextWave": "0x8dd0ac",
     "StartGame": "0x8ddb24",
+    "DisplayUI": "0x8ddbc0",
     "Collect": "0x8dc99c",
     "GameOver": "0x8db974",
     "CompleteCombo": "0x8dbdbc",
@@ -158,6 +159,21 @@ def restore_game_state(root: Path):
          "param_1 + 0x28", "param_1 + 0x30", "param_1 + 0x7c", "param_1 + 0x80"),
         "",
         "record level start, reset score/combo/wave state, create live mob/fire collections, place player and camera, initialize FMOD level music and parameter, reset sound mixes, and launch StartGame",
+    )
+    apply(
+        "DisplayUI",
+        """
+        if (!infiniteMode)
+        {
+            Timer.instance.Init();
+        }
+        Score.instance.Init();
+        Pause.instance.Init();
+        PowerFeedback.instance.Init();
+        """,
+        ("param_1 + 0x68", "FUN_00a04b34", "FUN_009fdc74", "FUN_00a10550", "FUN_00a11168"),
+        "",
+        "initialize the original timer in normal mode, then initialize score, pause and power-feedback HUD systems in the original order",
     )
     apply(
         "StartGame",
@@ -428,11 +444,11 @@ def restore_game_state(root: Path):
             if (currentMobs.Count == 0)
             {
                 currentWave++;
-                KPI.WaveWin(level, player, currentWave);
                 if (!infiniteMode && waves != null && currentWave == waves.Count)
                 {
                     StartCoroutine(LevelComplete());
                 }
+                KPI.WaveWin(level, player, currentWave);
                 if (!tutoDisplay)
                 {
                     StartCoroutine(NextWave());
