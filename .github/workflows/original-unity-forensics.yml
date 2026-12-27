@@ -35,6 +35,8 @@ on:
       - "tests/test_verified_constant_overrides.py"
       - "tools/restore_verified_save_progression.py"
       - "tests/test_verified_save_progression.py"
+      - "tools/restore_verified_game_state.py"
+      - "tests/test_verified_game_state.py"
       - "tools/audit_full_game_restoration.py"
       - "tests/test_full_game_restoration_audit.py"
 
@@ -78,6 +80,8 @@ jobs:
             tools/restore_verified_gameplay_methods.py \
             tools/restore_verified_constant_overrides.py \
             tools/restore_verified_save_progression.py \
+            tools/restore_verified_game_state.py \
+            tests/test_verified_game_state.py \
             tools/audit_full_game_restoration.py \
             tools/validate_unity_reconstruction_project.py \
             tests/test_dynamic_gameplay_restore.py \
@@ -96,6 +100,7 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_animator_parameters.py'
           python3 -m unittest discover -s tests -p 'test_verified_constant_overrides.py'
           python3 -m unittest discover -s tests -p 'test_verified_save_progression.py'
+          python3 -m unittest discover -s tests -p 'test_verified_game_state.py'
           python3 -m unittest discover -s tests -p 'test_full_game_restoration_audit.py'
 
       - name: Download and verify the exact original release
@@ -1111,6 +1116,8 @@ jobs:
             cp diagnostics/verified-constant-overrides.json diagnostics/reconstructed-project/UnityProject/Assets/RecoveredMetadata/VerifiedConstantOverrides.json
             python3 tools/restore_verified_save_progression.py --root diagnostics
             cp diagnostics/verified-save-progression-restoration.json diagnostics/reconstructed-project/UnityProject/Assets/RecoveredMetadata/VerifiedSaveProgressionRestoration.json
+            python3 tools/restore_verified_game_state.py --root diagnostics
+            cp diagnostics/verified-game-state-restoration.json diagnostics/reconstructed-project/UnityProject/Assets/RecoveredMetadata/VerifiedGameStateRestoration.json
             python3 tools/audit_full_game_restoration.py
           else
             echo "Verified constant override recovery skipped: original project or native method evidence unavailable."
