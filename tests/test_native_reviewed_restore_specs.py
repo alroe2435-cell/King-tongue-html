@@ -8,6 +8,7 @@ from tools.restore_verified_gameplay_methods import (
     METHODS,
     verify_manual_native_candidate,
     resolve_manual_body_template,
+    approved_non_stub_replacement,
     is_stub_body,
     find_method,
 )
@@ -533,6 +534,13 @@ class NativeReviewedShootTests(unittest.TestCase):
         self.assertIn(key, METHODS)
         spec = MANUAL_NATIVE_RESTORATIONS[key]
         self.assertIn('"level" + save.GetNextLevel().ToString()', spec["body"])
+        self.assertTrue(
+            approved_non_stub_replacement(
+                "Save.Init(); if (playButton != null) FMODUtils.Play(Sounds.uiBtnStart, false, playButton.transform); int nextLevel = Save.instance.GetNextLevel(); LoadingScreen.instance.Load(\"level\" + nextLevel.ToString()); KPI.ClickStart();",
+                spec,
+            )
+        )
+        self.assertFalse(approved_non_stub_replacement("KPI.ClickStart();", spec))
         source = "\n".join(spec["source_fragments"])
         native = "\n".join(spec["native_fragments"])
         disassembly = "\n".join(spec["native_disassembly_fragments"])
@@ -554,6 +562,56 @@ class NativeReviewedShootTests(unittest.TestCase):
             build_settings.parent.mkdir(parents=True)
             build_settings.write_text(
                 "path: Assets/Levels/level0.unity\npath: Assets/Levels/level40.unity\n",
+                encoding="utf-8",
+            )
+            with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path), \
+                 patch("tools.restore_verified_gameplay_methods.SOURCE_DIR", source_dir), \
+                 patch("tools.restore_verified_gameplay_methods.ROOT", root):
+                self.assertEqual(
+                    verify_manual_native_candidate(
+                        spec, source, native, disassembly, related_native
+                    ),
+                    [],
+                )
+
+
+    def test_save_get_next_level_matches_original_40_level_rollover(self):
+        key = ("Save", "GetNextLevel", "")
+        self.assertIn(key, METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        self.assertEqual(
+            " ".join(spec["body"].split()),
+            "int nextLevel = data.levelCompletedCount + 1; if (nextLevel > 40) { return 0; } return nextLevel;",
+        )
+        self.assertTrue(
+            approved_non_stub_replacement(
+                "if (data == null) return 1; return UnityEngine.Mathf.Clamp(data.levelCompletedCount + 1, 1, TOTAL_LEVEL);",
+                spec,
+            )
+        )
+        self.assertFalse(approved_non_stub_replacement("return 40;", spec))
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
+        dump = "\n".join(spec["dump_fragments"])
+        related_native = [
+            "if (*(long *)(param_1 + 0x18) == 0) return *(undefined4 *)(*(long *)(param_1 + 0x18) + 0x18);"
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dump_path = root / "dump.cs"
+            dump_path.write_text(dump, encoding="utf-8")
+            source_dir = root / "decompiled-gameplay"
+            source_dir.mkdir()
+            (source_dir / "Save.cs").write_text(
+                "public int levelCompletedCount\n"
+                "{\n"
+                "    get\n"
+                "    {\n"
+                "        List<LevelData> list = levels;\n"
+                "        return list._size;\n"
+                "    }\n"
+                "}\n",
                 encoding="utf-8",
             )
             with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path), \
