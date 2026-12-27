@@ -21,6 +21,10 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
                 "    private class Data\n    {\n"
                 "        public List<int> availablePlayers;\n"
                 "        public List<LevelData> levels;\n"
+                "        public bool isInfiniteLevelAvailable;\n"
+                "        public bool infiniteLevelPlayed;\n"
+                "        public int infiniteLevelHighScore;\n"
+                "        public int infiniteLevelHighestWave;\n"
                 "        public int levelCompletedCount => 0;\n"
                 "        public int medalCount => 0;\n"
                 "        public bool MergeWith(Data data) { return false; }\n"
@@ -86,6 +90,7 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
                 ("Save.Data", "0x8fbac8", "return"),
                 ("Save.Data.<>c", "0x8fd688", "*(byte *)(param_1 + 0x14)\n*(byte *)(param_1 + 0x15)"),
                 ("Save.Data", "0x8fb39c", "levels at 0x18"),
+                ("Save.Data", "0x8fa994", "MergeWith native field offsets"),
                 ("Save.Data.<>c__DisplayClass5_0", "0x8fd6ac", "closure id at 0x10"),
                 ("Save.Data", "0x8f99e8", "param_1 + 0x10\nparam_1 + 0x18"),
                 ("Save", "0x8f823c", "Save_public_void_ResetData_int_levelCompletedCount_8F8B5C(param_1,0)"),
@@ -106,7 +111,19 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
             for i, (cls, rva, body) in enumerate(evidence):
                 output = f"evidence_{i}.c"
                 (root / "ghidra-gameplay" / output).write_text(body, encoding="utf-8")
-                native_rows.append({"class": cls, "rva": rva, "instruction_count": 2})
+                native_row = {"class": cls, "rva": rva, "instruction_count": 2}
+                if cls == "Save.Data" and rva == "0x8fa994":
+                    native_row["disassembly"] = (
+                        "0008fa994: f9400008 ldr x8, [x0, #0x10]\n"
+                        "0008fa998: f9400009 ldr x9, [x0, #0x18]\n"
+                        "0008fa99c: 39408288 ldrb w8, [x20, #0x20]\n"
+                        "0008faa00: 39408688 ldrb w8, [x20, #0x21]\n"
+                        "0008faa04: b9402688 ldr w8, [x20, #0x24]\n"
+                        "0008faa08: b9402a88 ldr w8, [x20, #0x28]\n"
+                        "0008faa0c: 940001fb bl 0x8fb39c\n"
+                        "0008faa10: 94000a73 bl 0x8fd588\n"
+                    )
+                native_rows.append(native_row)
                 ghidra_rows.append({
                     "class": cls, "rva": rva, "status": "decompiled",
                     "first_instruction_bytes_match": True,
@@ -145,6 +162,7 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
                 ("Save.Data", "get_levelCompletedCount"),
                 ("Save.Data", "get_medalCount"),
                 ("Save.Data", "GetLevel"),
+                ("Save.Data", "MergeWith"),
                 ("Save.Data", ".ctor"),
                 ("LevelData", "get_medalCount"),
                 ("LevelData", ".ctor"),
@@ -157,6 +175,9 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
             self.assertIn("levelCompletedCount => levels.Count;", save_updated)
             self.assertIn("medalCount => levels.Sum(level => level.medalCount);", save_updated)
             self.assertIn("return levels.Find(level => level.id == id);", save_updated)
+            self.assertIn("availablePlayers.Contains(player)", save_updated)
+            self.assertIn("existingLevel.MergeWith(level)", save_updated)
+            self.assertIn("data.infiniteLevelHighestWave > infiniteLevelHighestWave", save_updated)
             self.assertIn("levelsToSubmitScore.Clear();", save_updated)
             self.assertIn("UnityEngine.Random.Range(5, 150)", save_updated)
             self.assertNotIn("for (int index = 1; index <= TOTAL_LEVEL; index++)", save_updated)
