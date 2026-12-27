@@ -93,7 +93,7 @@ def select_methods(api):
             except (TypeError, ValueError):
                 continue
             reasons = []
-            if class_name in FULL_AUDIT_CLASSES:
+            if class_name in FULL_AUDIT_CLASSES or class_name.split(".")[0] in FULL_AUDIT_CLASSES:
                 reasons.append("full_core_system_audit")
             elif class_name in TARGETS and any(term in signature for term in TARGETS[class_name]):
                 reasons.append("core_gameplay_target")
