@@ -46,6 +46,7 @@ METHODS = [
     # Small scene/game-state helpers with clean recovered C# and exact native checks.
     ("GameState", "GetCurrentLevelName", ""),
     ("GameState", "ResetStreakParameter", ""),
+    ("Level", "Instantiate", "string prefabPath, bool changeParent"),
     ("Level", "OnDestroy", ""),
     # Explicit native-reviewed reconstruction; the C# decompiler left only IL type comments.
     ("Mob", "Freeze", ""),
@@ -82,6 +83,27 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    # This overload is a five-instruction forwarding stub in the original
+    # ARM64 binary: it supplies Vector3.zero and forwards the caller's bool.
+    ("Level", "Instantiate", "string prefabPath, bool changeParent"): {
+        "body": """
+        return Instantiate(prefabPath, (Vector3)0, changeParent);
+    """,
+        "source_fragments": [
+            "return Instantiate(prefabPath, (Vector3)0, changeParent);",
+        ],
+        "native_fragments": [
+            "Level_private_GameObject_Instantiate_string_prefabPath_Vector3_position_bool_changeParent__8EDBC0(0,0,0,param_1,param_2,param_3 & 1);",
+        ],
+        "native_disassembly_fragments": [
+            "and\\tw2, w2, #0x1",
+            "fmov\\ts0, wzr",
+            "fmov\\ts1, wzr",
+            "fmov\\ts2, wzr",
+            "b\\t8edbc0",
+        ],
+        "field_offsets": {},
+    },
     # The original IL2CPP field layout maps GameState.musicLevelState to 0x90.
     # ResetStreakParameter passes that exact FMOD ParameterInstance and 0.0f
     # to ParameterInstance.setValue; ARM64 tail-branches to the verified
