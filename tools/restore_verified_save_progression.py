@@ -223,7 +223,7 @@ def restore_save_progression(root: Path):
         if ok:
             report.append({"class":"Save","method":"CheckIntegrity","parameters":"","rva":SAVE_METHODS["CheckIntegrity"],"status":"restored_from_verified_native","logic":"unlock infinite mode at 40 completions and players 1-3 at 10/20/30 completions"})
 
-    if has("Save", SAVE_METHODS["GetMedalCountForWorld"], ["param_1 + 0x18", "param_2", "param_1 + 0x14", "param_1 + 0x15"]):
+    if has("Save", SAVE_METHODS["GetMedalCountForWorld"], ["param_1 + 0x10", "param_2", "lStack_38 + 0x10", "lStack_38 + 0x14", "lStack_38 + 0x15"]):
         medal_world_body = """
         int medalCount = 0;
         foreach (LevelData level in data.levels)
@@ -328,8 +328,8 @@ def restore_save_progression(root: Path):
     # compiler-generated selector returns scoreMedal + timeMedal + 1.
     lambda_evidence = evidence_row(root, summary, native, "Save.Data.<>c", LAMBDA_RVA)
     if (has("Save.Data", DATA_METHODS["get_medalCount"], ["return"]) and lambda_evidence
-            and "param_1 + 0x14" in lambda_evidence["text"]
-            and "param_1 + 0x15" in lambda_evidence["text"]):
+            and "param_2 + 0x14" in lambda_evidence["text"]
+            and "param_2 + 0x15" in lambda_evidence["text"]):
         data_span = find_class_body(text, "Data", "Save")
         if data_span:
             text, ok = replace_expression_property(text, data_span, "medalCount", "levels.Sum(level => level.medalCount)")
@@ -352,11 +352,12 @@ def restore_save_progression(root: Path):
     # monotonic maximum for infinite-level progress and score fields.
     data_merge = evidence_row(root, summary, native, "Save.Data", DATA_METHODS["MergeWith"])
     merge_asm = str(data_merge["native"].get("disassembly", "")) if data_merge else ""
-    merge_native_fragments = [
-        "#0x10", "#0x18", "#0x20", "#0x21", "#0x24", "#0x28",
-        "0x8fb39c", "0x8fd588",
+    merge_ghidra_fragments = [
+        "0x20", "0x21", "0x24", "0x28",
+        "Save_Data_public_LevelData_GetLevel_int_id_8FB39C",
+        "LevelData_public_bool_MergeWith_LevelData_level_8FD588",
     ]
-    if data_merge and all(fragment in merge_asm for fragment in merge_native_fragments):
+    if data_merge and all(fragment in data_merge["text"] for fragment in merge_ghidra_fragments) and "0x8fb39c" in merge_asm and "0x8fd588" in merge_asm:
         merge_body = """
         bool changed = false;
         foreach (int player in data.availablePlayers)
