@@ -74,6 +74,7 @@ METHODS = [
     ("Player", "ApparitionComplete", ""),
     # Small scene/game-state helpers with clean recovered C# and exact native checks.
     ("GameState", "GetCurrentLevelName", ""),
+    ("GameState", "OnQuit", ""),
     ("GameState", "ResetStreakParameter", ""),
     ("Level", "Instantiate", "string prefabPath, bool changeParent"),
     ("Level", "OnDestroy", ""),
@@ -112,6 +113,37 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("GameState", "OnQuit", ""): {
+        "body": """
+        KPI.LevelQuit(level__BackingField, player, currentWave, maxStreak);
+    """,
+        "source_fragments": [
+            "KPI.LevelQuit(level__BackingField, player, currentWave, maxStreak);",
+        ],
+        "native_fragments": [
+            "uVar1 = *(undefined4 *)(param_1 + 0x38);",
+            "uVar2 = *(undefined4 *)(param_1 + 0x60);",
+            "uVar3 = *(undefined4 *)(param_1 + 0x7c);",
+            "uVar4 = *(undefined4 *)(param_1 + 0x54);",
+        ],
+        "native_disassembly_fragments": [
+            "8dc45c:	b9403808 	ldr	w8, [x0, #56]",
+            "8dc460:	b9406001 	ldr	w1, [x0, #96]",
+            "8dc464:	b9407c02 	ldr	w2, [x0, #124]",
+            "8dc468:	b9405403 	ldr	w3, [x0, #84]",
+            "8dc46c:	2a0803e0 	mov	w0, w8",
+            "8dc470:	14000001 	b	8dc474",
+        ],
+        "dump_fragments": [
+            "private int <level>k__BackingField; // 0x38",
+            "private int player; // 0x60",
+            "private int maxStreak; // 0x54",
+            "private int currentWave; // 0x7C",
+            "public void OnQuit() { }",
+            "public static void LevelQuit(int level, int character, int wave, int longestStreak) { }",
+        ],
+        "field_offsets": {},
+    },
     ("Victory", "SetMedalSprite", "Image emptyMedal"): {
         "body": """
         emptyMedal.sprite = medalSprite;
