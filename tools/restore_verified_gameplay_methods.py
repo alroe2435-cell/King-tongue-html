@@ -148,6 +148,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             "8cac2c:\tbd008260 \tstr\ts0, [x19, #128]",
         ],
         "dump_fragments": [
+            "public class Camera2D : MonoBehaviour // TypeDefIndex: 1720",
             "private Camera <cam>k__BackingField; // 0x48",
             "private float aspectRatio; // 0x80",
             "private void SetAspectRatio() { }",
