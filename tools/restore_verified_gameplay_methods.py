@@ -2751,6 +2751,19 @@ STUB_BODIES = {
 def is_stub_body(body: str) -> bool:
     return re.sub(r"\s+", " ", body).strip() in STUB_BODIES
 
+def approved_non_stub_replacement(target_body: str, spec: dict | None) -> bool:
+    if spec is None:
+        return False
+    approved = spec.get("replace_existing_body_if_matches", [])
+    if isinstance(approved, str):
+        approved = [approved]
+    target = re.sub(r"\s+", " ", target_body).strip()
+    return any(
+        target == re.sub(r"\s+", " ", candidate).strip()
+        for candidate in approved
+        if isinstance(candidate, str)
+    )
+
 
 def source_body_requires_manual_review(source_body: str, manual_spec: dict | None) -> bool:
     return any(marker in source_body for marker in UNSAFE_MARKERS) and manual_spec is None
@@ -2943,7 +2956,7 @@ def main() -> None:
         target_compact = re.sub(r"\s+", " ", target_body).strip()
         if source_compact == target_compact:
             status = "already_restored"
-        elif is_stub_body(target_body):
+        elif is_stub_body(target_body) or approved_non_stub_replacement(target_body, manual_spec):
             target_text = target_text[:to + 1] + replacement_body + target_text[tc:]
             target_path.write_text(target_text, encoding="utf-8")
             status = "restored_from_native_reviewed_source" if manual_spec is not None else "restored_from_verified_source"
