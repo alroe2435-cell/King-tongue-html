@@ -45,6 +45,7 @@ METHODS = [
     ("Player", "ApparitionComplete", ""),
     # Small scene/game-state helpers with clean recovered C# and exact native checks.
     ("GameState", "GetCurrentLevelName", ""),
+    ("GameState", "ResetStreakParameter", ""),
     ("Level", "OnDestroy", ""),
     # Explicit native-reviewed reconstruction; the C# decompiler left only IL type comments.
     ("Mob", "Freeze", ""),
@@ -81,6 +82,34 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    # The original IL2CPP field layout maps GameState.musicLevelState to 0x90.
+    # ResetStreakParameter passes that exact FMOD ParameterInstance and 0.0f
+    # to ParameterInstance.setValue; ARM64 tail-branches to the verified
+    # FMOD wrapper at RVA 0x8B6E84.
+    ("GameState", "ResetStreakParameter", ""): {
+        "body": """
+        musicLevelState.setValue(0f);
+    """,
+        "source_fragments": [
+            "ParameterInstance parameterInstance = (ParameterInstance)(this + 144);",
+            "RESULT rESULT = ((ParameterInstance*)parameterInstance)->setValue(0f);",
+        ],
+        "native_fragments": [
+            "FUN_009b6e84(0,param_1 + 0x90,0);",
+        ],
+        "native_disassembly_fragments": [
+            "add\\tx0, x0, #0x90",
+            "fmov\\ts0, wzr",
+            "mov\\tx1, xzr",
+            "b\\t8b6e84",
+        ],
+        "dump_fragments": [
+            "private ParameterInstance musicLevelState; // 0x90",
+            "public RESULT setValue(float value) { }",
+            "// RVA: 0x8B6E84 Offset: 0x8B6E84 VA: 0x8B6E84",
+        ],
+        "field_offsets": {},
+    },
     ("Shoot", "Grap", "Vector2 target"): {
         "body": """
         Init();
