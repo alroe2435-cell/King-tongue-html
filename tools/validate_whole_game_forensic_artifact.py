@@ -43,7 +43,7 @@ def validate_whole_game_selection(root: Path) -> list[str]:
     expected: set[tuple[str, str]] = set()
     for type_info in api.get("types", []):
         class_name = str(type_info.get("name", ""))
-        if class_name not in FULL_AUDIT_CLASSES:
+        if class_name not in FULL_AUDIT_CLASSES and class_name.split(".")[0] not in FULL_AUDIT_CLASSES:
             continue
         for method in type_info.get("methods", []):
             rva = normalize_rva(method.get("rva"))
