@@ -120,7 +120,7 @@ public class GameState : MonoBehaviour
 """
             (project / "GameState.cs").write_text(stubs, encoding="utf-8")
             (project / "Player.cs").write_text(
-                "public class Player { private bool dead; public bool isInvincible { get; } }",
+                "public class Player { private bool dead; public bool isInvincible => false; public bool IsDead() { return dead; } }",
                 encoding="utf-8",
             )
 
@@ -177,6 +177,8 @@ public class GameState : MonoBehaviour
                 "SetLastPunchMix param_1 + 0x68")
             add_evidence("GameState", "0x8dbdbc",
                 "param_2 + 0x48 param_2 + 0x4c FUN_009dc128 FUN_009fe710 FUN_009b6e84")
+            add_evidence("Player", "0x8dbb9c",
+                "param_1 + 0x4d param_1 + 0x28 param_1 + 0x29")
 
             (root / "native-gameplay-disassembly/native-gameplay-disassembly.json").write_text(
                 json.dumps({"status": "success", "methods": native_rows}), encoding="utf-8"
@@ -202,7 +204,8 @@ public class GameState : MonoBehaviour
             self.assertIn("Tutorial.instance.DisplayPowerTuto()", game_state)
             self.assertIn("FMODUtils.Play(music, false, null)", game_state)
             player = (project / "Player.cs").read_text(encoding="utf-8")
-            self.assertIn("public bool isDead", player)
+            self.assertIn("public bool isInvincible => invincible || endWaveInvincible || powerInvincible;", player)
+            self.assertIn("Player.instance.IsDead()", game_state)
 
 
 
