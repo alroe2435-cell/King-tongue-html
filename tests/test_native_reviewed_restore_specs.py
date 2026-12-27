@@ -625,5 +625,50 @@ class NativeReviewedShootTests(unittest.TestCase):
                 )
 
 
+    def test_fmod_utils_core_play_matches_original_parameter_and_spatial_lifecycle(self):
+        key = (
+            "FMODUtils",
+            "Play",
+            "Sounds sound, bool update3DAttributes, Dictionary<string, float> parameters, Transform transform",
+        )
+        self.assertIn(key, METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        self.assertNotIn("AddComponent", spec["body"])
+        self.assertIn("Vector3.zero", spec["body"])
+        target_body = (
+            "EventInstance instance = RuntimeManager.CreateInstance(SoundExtensions.GetPath(sound)); "
+            "if (parameters != null) foreach (KeyValuePair<string, float> parameter in parameters) "
+            "instance.setParameterByName(parameter.Key, parameter.Value); "
+            "if (transform != null && update3DAttributes) { "
+            "FMODOneShotEventEmitter emitter = transform.GetComponent<FMODOneShotEventEmitter>(); "
+            "if (emitter == null) emitter = transform.gameObject.AddComponent<FMODOneShotEventEmitter>(); "
+            "emitter.Init(instance); return instance; } "
+            "if (transform != null) instance.set3DAttributes(RuntimeUtils.To3DAttributes(transform.position)); "
+            "instance.start(); instance.release(); return instance;"
+        )
+        self.assertTrue(approved_non_stub_replacement(target_body, spec))
+        self.assertFalse(approved_non_stub_replacement("return default(EventInstance);", spec))
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
+        dump = "\n".join(spec["dump_fragments"])
+        related_native = ["FUN_009b5b10 FUN_009b55cc"]
+        with tempfile.TemporaryDirectory() as directory:
+            dump_path = Path(directory) / "dump.cs"
+            dump_path.write_text(dump, encoding="utf-8")
+            with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                self.assertEqual(
+                    verify_manual_native_candidate(
+                        spec, source, native, disassembly, related_native
+                    ),
+                    [],
+                )
+                broken = native.replace("FUN_009b5e50", "wrong_native_release", 1)
+                failures = verify_manual_native_candidate(
+                    spec, source, broken, disassembly, related_native
+                )
+        self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
+
+
 if __name__ == "__main__":
     unittest.main()

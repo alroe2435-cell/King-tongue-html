@@ -55,6 +55,7 @@ METHODS = [
     ("SoundManager", "SetPowerNinjaMix", "bool power"),
     ("SoundManager", "SetPowerPaintballMix", "bool power"),
     ("SoundManager", "SetPowerLoveMix", "bool power"),
+    ("FMODUtils", "Play", "Sounds sound, bool update3DAttributes, Dictionary<string, float> parameters, Transform transform"),
     ("FMODOneShotEventEmitter", "Init", "EventInstance evt"),
     ("FMODOneShotEventEmitter", "Update", ""),
     ("Victory", "SetMedalSprite", "Image emptyMedal"),
@@ -215,6 +216,104 @@ MANUAL_NATIVE_RESTORATIONS = {
         "related_native_fragments": [
             "if (*(long *)(param_1 + 0x18) == 0)",
             "return *(undefined4 *)(*(long *)(param_1 + 0x18) + 0x18);",
+        ],
+        "field_offsets": {},
+    },
+    ("FMODUtils", "Play", "Sounds sound, bool update3DAttributes, Dictionary<string, float> parameters, Transform transform"): {
+        "body": """
+        EventInstance eventInstance = RuntimeManager.CreateInstance(SoundExtensions.GetPath(sound));
+        if (parameters != null)
+        {
+            foreach (KeyValuePair<string, float> parameter in parameters)
+            {
+                ParameterInstance parameterInstance;
+                eventInstance.getParameter(parameter.Key, out parameterInstance);
+                parameterInstance.setValue(parameter.Value);
+            }
+        }
+        if (transform != null && update3DAttributes)
+        {
+            GameObject gameObject = transform.gameObject;
+            FMODOneShotEventEmitter emitter = gameObject.GetComponent<FMODOneShotEventEmitter>();
+            emitter.Init(eventInstance);
+        }
+        else
+        {
+            Vector3 position = transform != null ? transform.position : Vector3.zero;
+            ATTRIBUTES_3D attributes = RuntimeUtils.To3DAttributes(position);
+            eventInstance.set3DAttributes(attributes);
+            eventInstance.start();
+            eventInstance.release();
+        }
+        return eventInstance;
+    """,
+        "source_fragments": [
+            "EventInstance eventInstance = RuntimeManager.CreateInstance(path);",
+            "eventInstance.getParameter(name, out instance);",
+            "instance.setValue(num);",
+            "if (obj == null && update3DAttributes)",
+            "GameObject gameObject = transform.gameObject;",
+            "Method not found @9CB4C0",
+            "fMODOneShotEventEmitter.Init(eventInstance2);",
+            "RuntimeUtils.To3DAttributes(pos);",
+            "eventInstance2.set3DAttributes((ATTRIBUTES_3D)(&obj7));",
+            "eventInstance2.start();",
+            "eventInstance2.release();",
+            "throw new NullReferenceException();",
+        ],
+        "native_fragments": [
+            "uVar3 = SoundExtensions_public_static_string_GetPath_Sounds_sound_9040A4(param_1,0);",
+            "uStack_38 = FUN_009bfa60(uVar3,0);",
+            "FUN_00c6331c(&uStack_a8,param_3,*(undefined8 *)PTR_DAT_0247bdf8);",
+            "FUN_009b5f74(&uStack_38,uStack_60,&uStack_78,0);",
+            "FUN_009b6e84(uVar5 & 0xffffffff,&uStack_78,0);",
+            "uVar5 = FUN_019da5c8(param_4,0,0);",
+            "lVar6 = FUN_019d4e08(param_4,0)",
+            "lVar6 = FUN_00acb4c0(lVar6,*(undefined8 *)PTR_DAT_02470bd8)",
+            "FMODOneShotEventEmitter_public_void_Init_EventInstance_evt_8D71A0(lVar6,uStack_38);",
+            "uVar5 = FUN_019db8c8(param_4,0);",
+            "FUN_009bffe4(&uStack_a8,uVar5,0);",
+            "FUN_009b55cc(&uStack_38,&uStack_e0,0);",
+            "FUN_009b5b10(&uStack_38,0);",
+            "FUN_009b5e50(&uStack_38,0);",
+        ],
+        "native_disassembly_fragments": [
+            "9400b330",
+            "97ff7ac1",
+            "97ff7e81",
+            "94400c44",
+            "943ff64e",
+            "9403cff7",
+            "97ffff2c",
+            "944010d9",
+            "97ffa29d",
+            "97ff780e",
+            "97ff795c",
+            "97ff7a29",
+        ],
+        "dump_fragments": [
+            "private static EventInstance Play(Sounds sound, bool update3DAttributes, Dictionary<string, float> parameters, Transform transform) { }",
+            "public static string GetPath(Sounds sound) { }",
+            "public static EventInstance CreateInstance(string path) { }",
+            "public RESULT getParameter(string name, out ParameterInstance instance) { }",
+            "public RESULT setValue(float value) { }",
+            "public GameObject get_gameObject() { }",
+            "public T GetComponent<T>() { }",
+            "public void Init(EventInstance evt) { }",
+            "public static ATTRIBUTES_3D To3DAttributes(Vector3 pos) { }",
+            "public RESULT set3DAttributes(ATTRIBUTES_3D attributes) { }",
+            "public RESULT start() { }",
+            "public RESULT release() { }",
+        ],
+        "replace_existing_body_if_matches": [
+            "EventInstance instance = RuntimeManager.CreateInstance(SoundExtensions.GetPath(sound)); if (parameters != null) foreach (KeyValuePair<string, float> parameter in parameters) instance.setParameterByName(parameter.Key, parameter.Value); if (transform != null && update3DAttributes) { FMODOneShotEventEmitter emitter = transform.GetComponent<FMODOneShotEventEmitter>(); if (emitter == null) emitter = transform.gameObject.AddComponent<FMODOneShotEventEmitter>(); emitter.Init(instance); return instance; } if (transform != null) instance.set3DAttributes(RuntimeUtils.To3DAttributes(transform.position)); instance.start(); instance.release(); return instance;",
+        ],
+        "related_native_methods": [
+            {"class": "FMODOneShotEventEmitter", "rva": "0x8D71A0"},
+        ],
+        "related_native_fragments": [
+            "FUN_009b5b10",
+            "FUN_009b55cc",
         ],
         "field_offsets": {},
     },

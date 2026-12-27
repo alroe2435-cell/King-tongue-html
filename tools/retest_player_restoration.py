@@ -298,6 +298,16 @@ def main():
     expected_next_level = "int nextLevel = data.levelCompletedCount + 1; if (nextLevel > 40) { return 0; } return nextLevel;"
     if next_level != expected_next_level:
         raise SystemExit("Save.GetNextLevel did not receive the exact original 40-level rollover logic.")
+    fmod_utils = EXPORT / "FMODUtils.cs"
+    fmod_play = method_body(
+        fmod_utils,
+        "Play",
+        "Sounds sound, bool update3DAttributes, Dictionary<string, float> parameters, Transform transform",
+    )
+    if ("getParameter(" not in fmod_play or "setValue(" not in fmod_play
+            or "Vector3.zero" not in fmod_play or "AddComponent" in fmod_play
+            or "setParameterByName" in fmod_play):
+        raise SystemExit("FMODUtils.Play does not match the native parameter/spatial-emitter lifecycle.")
     shoot = EXPORT / "Shoot.cs"
     first_point = method_body(shoot, "FirstPoint")
     if "CollectionExtensions.Any(middlePoints)" not in first_point or "return source.transform.position;" not in first_point:
@@ -308,6 +318,7 @@ def main():
     print("PASS: GameState.OnQuit forwards the four native-verified fields to KPI.LevelQuit.")
     print("PASS: Home.OnPlay restores the original next-level scene navigation.")
     print("PASS: Save.GetNextLevel restores the original 40-level progression rollover.")
+    print("PASS: FMODUtils.Play matches the original parameter and spatial-emitter lifecycle.")
     report = json.loads((ROOT / "verified-gameplay-restoration.json").read_text(encoding="utf-8"))
     print("RESTORATION ERRORS:", json.dumps(report.get("errors", []), indent=2))
     shoot_source = ROOT / "decompiled-gameplay/Shoot.cs"
