@@ -156,7 +156,7 @@ def restore_game_state(root: Path):
         StartCoroutine(StartGame());
         """,
         ("FUN_009dd984", "FUN_009b5b94", "FUN_009b5e50", "FUN_009b5f74",
-         "param_1 + 0x28", "param_1 + 0x30", "param_1 + 0x7c", "param_1 + 0x80"),
+         "param_1 + 0x28", "param_1 + 0x30", "param_1 + 0x7c"),
         "",
         "record level start, reset score/combo/wave state, create live mob/fire collections, place player and camera, initialize FMOD level music and parameter, reset sound mixes, and launch StartGame",
     )
@@ -387,8 +387,8 @@ def restore_game_state(root: Path):
         (),
         "",
         "preserve the two original 0.8-second wave-transition waits, clear end-of-wave invulnerability, refresh the combo timer and dispatch the next wave",
-        ("DAT_01bc9e60", "FUN_019d6e20", "param_4 + 0x28", "param_4 + 0x50",
-         "GameState_private_void_Next_bool_sync_False_8DE1B0"),
+        ("DAT_01bc9e60", "FUN_019d6e20", "param_1 + 0x20", "PTR_DAT_02464860",
+         "lVar3 + 0x50", "GameState_private_void_Next_bool_sync_False_8DE1B0"),
     )
     apply(
         "Collect",
