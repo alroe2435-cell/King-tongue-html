@@ -286,6 +286,18 @@ def main():
     on_quit = method_body(game_state, "OnQuit").strip()
     if on_quit != "KPI.LevelQuit(level__BackingField, player, currentWave, maxStreak);":
         raise SystemExit("GameState.OnQuit did not receive the exact native-reviewed KPI.LevelQuit forwarding body.")
+    home = EXPORT / "Home.cs"
+    save = EXPORT / "Save.cs"
+    on_play = re.sub(r"\s+", " ", method_body(home, "OnPlay")).strip()
+    if ('"level" + save.GetNextLevel().ToString()' not in on_play
+            or "if (save != null)" not in on_play
+            or "if (loadingScreen != null)" not in on_play
+            or "KPI.ClickStart();" not in on_play):
+        raise SystemExit("Home.OnPlay did not receive the native-reviewed original level navigation and null guards.")
+    next_level = re.sub(r"\s+", " ", method_body(save, "GetNextLevel")).strip()
+    expected_next_level = "int nextLevel = data.levelCompletedCount + 1; if (nextLevel > 40) { return 0; } return nextLevel;"
+    if next_level != expected_next_level:
+        raise SystemExit("Save.GetNextLevel did not receive the exact original 40-level rollover logic.")
     shoot = EXPORT / "Shoot.cs"
     first_point = method_body(shoot, "FirstPoint")
     if "CollectionExtensions.Any(middlePoints)" not in first_point or "return source.transform.position;" not in first_point:
@@ -294,6 +306,8 @@ def main():
     print("PASS: Player.FixedUpdate restored from verified ARM64/field evidence.")
     print("PASS: Shoot.FirstPoint restored from verified tether field/native evidence.")
     print("PASS: GameState.OnQuit forwards the four native-verified fields to KPI.LevelQuit.")
+    print("PASS: Home.OnPlay restores the original next-level scene navigation.")
+    print("PASS: Save.GetNextLevel restores the original 40-level progression rollover.")
     report = json.loads((ROOT / "verified-gameplay-restoration.json").read_text(encoding="utf-8"))
     print("RESTORATION ERRORS:", json.dumps(report.get("errors", []), indent=2))
     shoot_source = ROOT / "decompiled-gameplay/Shoot.cs"

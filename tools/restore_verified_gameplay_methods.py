@@ -96,6 +96,7 @@ METHODS = [
     ("Player", "StartHook", "Vector2 point"),
     ("Camera2D", "SetAspectRatio", ""),
     # Clean Cpp2IL bodies corroborated by the exact original ARM64 method mapping.
+    ("Save", "GetNextLevel", ""),
     ("Home", "OnPlay", ""),
     ("Home", "OnBuyIAP", ""),
     ("Home", "OnGameCenter", ""),
@@ -159,7 +160,68 @@ MANUAL_NATIVE_RESTORATIONS = {
             },
         },
     },
+    ("Save", "GetNextLevel", ""): {
+        "body": """
+        int nextLevel = data.levelCompletedCount + 1;
+        if (nextLevel > 40)
+        {
+            return 0;
+        }
+        return nextLevel;
+    """,
+        "source_fragments": [
+            "int levelCompletedCount = data.levelCompletedCount;",
+            "object obj = levelCompletedCount + 1;",
+            "if ((nint)obj > 40)",
+            "return 0;",
+            "return levelCompletedCount + 1;",
+        ],
+        "native_fragments": [
+            "if (*(long *)(param_1 + 0x10) == 0)",
+            "iVar2 = Save_Data_public_int_get_levelCompletedCount_8FC3A8();",
+            "if (iVar2 + 1 < 0x29)",
+            "iVar1 = iVar2 + 1;",
+        ],
+        "native_disassembly_fragments": [
+            "f9400800",
+            "b40000e0",
+            "940002ca",
+            "11000408",
+            "7100a11f",
+            "1a80c7e0",
+        ],
+        "dump_fragments": [
+            "public class Save // TypeDefIndex: 1830",
+            "private Save.Data data; // 0x10",
+            "public int GetNextLevel() { }",
+            "private class Save.Data // TypeDefIndex: 1826",
+            "public List<LevelData> levels; // 0x18",
+            "public int get_levelCompletedCount() { }",
+            "public const int TOTAL_LEVEL = 40;",
+        ],
+        "replace_existing_body_if_matches": [
+            "if (data == null) return 1; return UnityEngine.Mathf.Clamp(data.levelCompletedCount + 1, 1, TOTAL_LEVEL);",
+        ],
+        "related_source_fragments": {
+            "Save.cs": [
+                "public int levelCompletedCount",
+                "List<LevelData> list = levels;",
+                "return list._size;",
+            ],
+        },
+        "related_native_methods": [
+            {"class": "Save.Data", "rva": "0x8FC3A8"},
+        ],
+        "related_native_fragments": [
+            "if (*(long *)(param_1 + 0x18) == 0)",
+            "return *(undefined4 *)(*(long *)(param_1 + 0x18) + 0x18);",
+        ],
+        "field_offsets": {},
+    },
     ("Home", "OnPlay", ""): {
+        "replace_existing_body_if_matches": [
+            "Save.Init(); if (playButton != null) FMODUtils.Play(Sounds.uiBtnStart, false, playButton.transform); int nextLevel = Save.instance.GetNextLevel(); LoadingScreen.instance.Load(\"level\" + nextLevel.ToString()); KPI.ClickStart();",
+        ],
         "body": """
         if (playButton != null)
         {
@@ -200,15 +262,15 @@ MANUAL_NATIVE_RESTORATIONS = {
             "KPI_public_static_void_ClickStart_8E9BE8",
         ],
         "native_disassembly_fragments": [
-            "908250:\tb9000fff \tstr\twzr, [sp, #12]",
-            "908254:\tf9400e60 \tldr\tx0, [x19, #24]",
-            "908270:\t97ff062d \tbl\t8c9b24",
-            "908278:\t94001917 \tbl\t90e6d4",
-            "908280:\t97ffbb27 \tbl\t8f6f1c",
-            "908290:\t97ffcd79 \tbl\t8fb874",
-            "9082b4:\t941f2b0a \tbl\t10d2edc",
-            "9082c8:\t9400197d \tbl\t90e8bc",
-            "9082d0:\t97ff8646 \tbl\t8e9be8",
+            "b9000fff",
+            "f9400e60",
+            "97ff062d",
+            "94001917",
+            "97ffbb27",
+            "97ffcd79",
+            "941f2b0a",
+            "9400197d",
+            "97ff8646",
         ],
         "dump_fragments": [
             "public class Home : MonoBehaviour // TypeDefIndex: 1862",
@@ -2751,6 +2813,19 @@ STUB_BODIES = {
 def is_stub_body(body: str) -> bool:
     return re.sub(r"\s+", " ", body).strip() in STUB_BODIES
 
+def approved_non_stub_replacement(target_body: str, spec: dict | None) -> bool:
+    if spec is None:
+        return False
+    approved = spec.get("replace_existing_body_if_matches", [])
+    if isinstance(approved, str):
+        approved = [approved]
+    target = re.sub(r"\s+", " ", target_body).strip()
+    return any(
+        target == re.sub(r"\s+", " ", candidate).strip()
+        for candidate in approved
+        if isinstance(candidate, str)
+    )
+
 
 def source_body_requires_manual_review(source_body: str, manual_spec: dict | None) -> bool:
     return any(marker in source_body for marker in UNSAFE_MARKERS) and manual_spec is None
@@ -2943,7 +3018,7 @@ def main() -> None:
         target_compact = re.sub(r"\s+", " ", target_body).strip()
         if source_compact == target_compact:
             status = "already_restored"
-        elif is_stub_body(target_body):
+        elif is_stub_body(target_body) or approved_non_stub_replacement(target_body, manual_spec):
             target_text = target_text[:to + 1] + replacement_body + target_text[tc:]
             target_path.write_text(target_text, encoding="utf-8")
             status = "restored_from_native_reviewed_source" if manual_spec is not None else "restored_from_verified_source"
