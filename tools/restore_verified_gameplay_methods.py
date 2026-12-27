@@ -98,10 +98,10 @@ MANUAL_NATIVE_RESTORATIONS = {
             "FUN_009b6e84(0,param_1 + 0x90,0);",
         ],
         "native_disassembly_fragments": [
-            "add\\tx0, x0, #0x90",
-            "fmov\\ts0, wzr",
-            "mov\\tx1, xzr",
-            "b\\t8b6e84",
+            "add\tx0, x0, #0x90",
+            "fmov\ts0, wzr",
+            "mov\tx1, xzr",
+            "b\t8b6e84",
         ],
         "dump_fragments": [
             "private ParameterInstance musicLevelState; // 0x90",
