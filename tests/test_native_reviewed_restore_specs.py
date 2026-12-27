@@ -396,7 +396,7 @@ class NativeReviewedShootTests(unittest.TestCase):
                 dump = "\n".join(spec["dump_fragments"])
                 if key[1] == "IsPlaying":
                     self.assertIn("PLAYBACK_STATE.STOPPED", spec["body"])
-                    self.assertIn("PLAYBACK_STATE.STARTING", "\n".join(spec["dump_fragments"]))
+                    self.assertIn("public const PLAYBACK_STATE STARTING = 3;", dump)
                 if key[1] == "Start":
                     self.assertIn("RuntimeManager.CreateInstance(lastPuncMixEvent);", spec["body"])
                     self.assertIn("uisMix = RuntimeManager.CreateInstance(lastPuncMixEvent);", spec["body"])
