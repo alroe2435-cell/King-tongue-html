@@ -129,7 +129,8 @@ MANUAL_NATIVE_RESTORATIONS = {
         ],
         "native_fragments": [
             "FUN_009b5b10(param_1 + 0x48,0);",
-            "SoundManager_public_static_bool_IsPlaying_EventInstance_fmodEvent_903FFC(*(undefined8 *)(param_1 + 0x48));",
+            "SoundManager_public_static_bool_IsPlaying_EventInstance_fmodEvent_903FFC",
+            "(*(undefined8 *)(param_1 + 0x48));",
             "FUN_009b5b94(param_1 + 0x48,0,0);",
         ],
         "native_disassembly_fragments": [
