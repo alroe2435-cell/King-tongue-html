@@ -12,6 +12,14 @@ SAVE_METHODS = {
     "GetNextRewardMedalCount": "0x8fbbcc",
     "ResetData": "0x8f8b5c",
     ".ctor": "0x8f823c",
+    "CheckIntegrity": "0x8f8ffc",
+    "GetMedalCountForWorld": "0x8f95b4",
+    "IsLevelAvailable": "0x8fb830",
+    "HasExtraIllustration": "0x8f6f9c",
+    "HasGameUid": "0x8fae00",
+    "GetGameUid": "0x8fae44",
+    "SetGameUid": "0x8fae88",
+    "DeleteGameUid": "0x8faf24",
 }
 DATA_METHODS = {
     "get_levelCompletedCount": "0x8fc3a8",
@@ -160,6 +168,7 @@ def restore_save_progression(root: Path):
     native = read_json(root / "native-gameplay-disassembly/native-gameplay-disassembly.json")
     summary = read_json(root / "ghidra-gameplay/ghidra-gameplay-summary.json")
     api = read_json(root / "il2cpp-game-api.json")
+    string_literals = read_json(root / "il2cpp-dump/arm64-v8a/stringliteral.json")
     project = root / "reconstructed-project/UnityProject/Assets/Scripts/Assembly-CSharp"
     path = project / "Save.cs"
     if not path.is_file() or native.get("status") != "success" or not summary:
@@ -178,6 +187,111 @@ def restore_save_progression(root: Path):
     def has(class_name, rva, fragments=()):
         row = evidence_row(root, summary, native, class_name, rva)
         return bool(row and all(fragment in row["text"] for fragment in fragments))
+
+    # Save progression guards and PlayerPrefs UID operations.
+    if has("Save", SAVE_METHODS["CheckIntegrity"], ["0x28", "0x20", "Save_public_bool_IsPlayerAvailable_int_player_8F941C", "Save_private_void_SetPlayerAvailable_int_player_8F947C"]):
+        integrity_body = """
+        bool changed = false;
+        if (data.levelCompletedCount == TOTAL_LEVEL && !data.isInfiniteLevelAvailable)
+        {
+            data.isInfiniteLevelAvailable = true;
+            changed = true;
+        }
+        for (int player = 1; player < TOTAL_WORLD; player++)
+        {
+            int requiredLevelCount = player * LEVEL_COUNT_PER_WORLD;
+            if (data.levelCompletedCount < requiredLevelCount)
+            {
+                break;
+            }
+            if (!IsPlayerAvailable(player))
+            {
+                SetPlayerAvailable(player);
+                changed = true;
+            }
+        }
+        return changed;
+        """
+        text, ok = replace_save_method(text, "CheckIntegrity", integrity_body)
+        if ok:
+            report.append({"class":"Save","method":"CheckIntegrity","parameters":"","rva":SAVE_METHODS["CheckIntegrity"],"status":"restored_from_verified_native","logic":"unlock infinite mode at 40 completions and players 1-3 at 10/20/30 completions"})
+
+    if has("Save", SAVE_METHODS["GetMedalCountForWorld"], ["param_1 + 0x18", "param_2", "param_1 + 0x14", "param_1 + 0x15"]):
+        medal_world_body = """
+        int medalCount = 0;
+        foreach (LevelData level in data.levels)
+        {
+            if (GetWorldFor(level.id) == world)
+            {
+                medalCount += level.medalCount;
+            }
+        }
+        return medalCount;
+        """
+        text, ok = replace_save_method(text, "GetMedalCountForWorld", medal_world_body)
+        if ok:
+            report.append({"class":"Save","method":"GetMedalCountForWorld","parameters":"int world","rva":SAVE_METHODS["GetMedalCountForWorld"],"status":"restored_from_verified_native","logic":"sum each level's medalCount where GetWorldFor(level.id) equals world"})
+
+    if has("Save", SAVE_METHODS["IsLevelAvailable"], ["param_2 == 0", "param_1 + 0x10", "param_2 + -1"]):
+        level_available_body = """
+        if (level == 0)
+        {
+            return data.isInfiniteLevelAvailable;
+        }
+        return level - 1 <= data.levelCompletedCount;
+        """
+        text, ok = replace_save_method(text, "IsLevelAvailable", level_available_body)
+        if ok:
+            report.append({"class":"Save","method":"IsLevelAvailable","parameters":"int level","rva":SAVE_METHODS["IsLevelAvailable"],"status":"restored_from_verified_native","logic":"level 0 uses infinite-level unlock; other levels require level-1 <= completed count"})
+
+    if has("Save", SAVE_METHODS["HasExtraIllustration"], ["param_2 * 0x1e", "param_2 + 0x14", "param_2 + 10", "param_2 + 0x1e"]):
+        illustration_body = """
+        int requiredMedalCount = player * MEDAL_COUNT_PER_PLAYER;
+        switch (lastType)
+        {
+            case LastType.Kick:
+                requiredMedalCount += 20;
+                break;
+            case LastType.Punch:
+                requiredMedalCount += 10;
+                break;
+            case LastType.Keke:
+                requiredMedalCount += 30;
+                break;
+        }
+        return requiredMedalCount <= data.medalCount;
+        """
+        text, ok = replace_save_method(text, "HasExtraIllustration", illustration_body)
+        if ok:
+            report.append({"class":"Save","method":"HasExtraIllustration","parameters":"int player, LastType lastType","rva":SAVE_METHODS["HasExtraIllustration"],"status":"restored_from_verified_native","logic":"player tier times 30 plus Kick/Punch/Keke threshold 20/10/30"})
+
+    # The literal key is taken from the original IL2CPP string-literal table;
+    # all four native wrappers reference the same PlayerPrefs key object.
+    has_uid = evidence_row(root, summary, native, "Save", SAVE_METHODS["HasGameUid"])
+    get_uid = evidence_row(root, summary, native, "Save", SAVE_METHODS["GetGameUid"])
+    set_uid = evidence_row(root, summary, native, "Save", SAVE_METHODS["SetGameUid"])
+    delete_uid = evidence_row(root, summary, native, "Save", SAVE_METHODS["DeleteGameUid"])
+    has_game_uid_literal = any(row.get("value") == "gameUid" for row in string_literals if isinstance(row, dict))
+    if has_game_uid_literal and has_uid and get_uid and set_uid and delete_uid:
+        for name, body, rva, parameters, logic in [
+            ("HasGameUid", 'return UnityEngine.PlayerPrefs.HasKey("gameUid");', SAVE_METHODS["HasGameUid"], "", "PlayerPrefs.HasKey with original gameUid literal"),
+            ("GetGameUid", 'return UnityEngine.PlayerPrefs.GetString("gameUid");', SAVE_METHODS["GetGameUid"], "", "PlayerPrefs.GetString with original gameUid literal"),
+            ("SetGameUid", 'UnityEngine.PlayerPrefs.SetString("gameUid", gameUid);\nUnityEngine.PlayerPrefs.Save();', SAVE_METHODS["SetGameUid"], "string gameUid", "PlayerPrefs.SetString and Save"),
+        ]:
+            text, ok = replace_save_method(text, name, body)
+            if ok:
+                report.append({"class":"Save","method":name,"parameters":parameters,"rva":rva,"status":"restored_from_verified_native","logic":logic})
+        delete_body = """
+        if (iCloudGameUidReceived && iCloudGameUid == GetGameUid())
+        {
+            iCloudGameUid = null;
+        }
+        UnityEngine.PlayerPrefs.DeleteKey("gameUid");
+        UnityEngine.PlayerPrefs.Save();
+        """
+        text, ok = replace_save_method(text, "DeleteGameUid", delete_body)
+        if ok:
+            report.append({"class":"Save","method":"DeleteGameUid","parameters":"","rva":SAVE_METHODS["DeleteGameUid"],"status":"restored_from_verified_native","logic":"clear matching in-memory iCloud UID, delete original PlayerPrefs key, then save"})
 
     # Exact formulas recovered from native Ghidra pseudocode.
     if has("Save", SAVE_METHODS["GetWorldFor"], ["(param_1 + -1) / 10 + 1"]):
