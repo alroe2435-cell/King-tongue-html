@@ -341,7 +341,6 @@ MANUAL_NATIVE_RESTORATIONS = {
             "NoteDecompilerIssue(\"Unmanaged memory load: [2383678]\");",
             "instance.Load(levelName);",
             "KPI.ClickLevelMenu();",
-            "throw new NullReferenceException();",
         ],
         "native_fragments": [
             "if (*(long *)(param_1 + 0x20) != 0)",
@@ -402,7 +401,6 @@ MANUAL_NATIVE_RESTORATIONS = {
             "NoteDecompilerIssue(\"Unmanaged memory load: [2393518]\");",
             "instance.Load(levelName);",
             "KPI.ScreenVisit(ScreenName.Credits);",
-            "throw new NullReferenceException();",
         ],
         "native_fragments": [
             "if (*(long *)(param_1 + 0x18) != 0)",
