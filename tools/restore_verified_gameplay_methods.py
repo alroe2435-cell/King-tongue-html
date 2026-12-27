@@ -338,7 +338,7 @@ MANUAL_NATIVE_RESTORATIONS = {
         "source_fragments": [
             "levelButton.transform;",
             "FMODUtils.Play(Sounds.uiBtnStart, update3DAttributes: false, transform);",
-            "NoteDecompilerIssue(\"Unmanaged memory load: [2483678]\");",
+            "NoteDecompilerIssue(\"Unmanaged memory load: [2383678]\");",
             "instance.Load(levelName);",
             "KPI.ClickLevelMenu();",
             "throw new NullReferenceException();",
@@ -351,6 +351,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             "LoadingScreen_public_bool_Load_string_levelName_90E8BC",
             "KPI_public_static_void_ClickLevelMenu_8E9B68(0);",
             "PTR_DAT_02483678",
+            "FUN_008059b4();",
         ],
         "native_disassembly_fragments": [
             "f9401260",
@@ -396,9 +397,9 @@ MANUAL_NATIVE_RESTORATIONS = {
         KPI.ScreenVisit(ScreenName.Credits);
     """,
         "source_fragments": [
-            "creditsButton.transform;",
+            "playButton.transform;",
             "FMODUtils.Play(Sounds.uiBtnStart, update3DAttributes: false, transform);",
-            "NoteDecompilerIssue(\"Unmanaged memory load: [2493518]\");",
+            "NoteDecompilerIssue(\"Unmanaged memory load: [2393518]\");",
             "instance.Load(levelName);",
             "KPI.ScreenVisit(ScreenName.Credits);",
             "throw new NullReferenceException();",
@@ -411,6 +412,7 @@ MANUAL_NATIVE_RESTORATIONS = {
             "LoadingScreen_public_bool_Load_string_levelName_90E8BC",
             "KPI_public_static_void_ScreenVisit_ScreenName_screen_8E9B8C(6,0);",
             "PTR_DAT_02493518",
+            "FUN_008059b4();",
         ],
         "native_disassembly_fragments": [
             "f9400e60",
