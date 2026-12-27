@@ -274,8 +274,8 @@ def main():
     if not player.is_file() or not game_state.is_file():
         raise SystemExit("The forensic artifact is missing original Player.cs or GameState.cs.")
 
-    # OnQuit was once auto-selected because its C# body was marker-free, despite
-    # invoking analytics. Reset it to the original stub before the safer policy runs.
+    # Rebuild from pristine decompiled source on every retest; OnQuit is
+    # reapplied only through its explicit native-reviewed restoration spec.
     empty_method(game_state, "OnQuit")
     restore_main()
     write_native_review_packet()
