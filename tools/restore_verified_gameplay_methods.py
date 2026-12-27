@@ -41,6 +41,7 @@ METHODS = [
     ("InfiniteSpike", "OnDestroy", ""),
     ("KPI", "ClickStart", ""),
     ("KPI", "ClickLevelMenu", ""),
+    ("WalkingMob", "FireComplete", ""),
     # Additional field-only Player methods. Each still passes the same
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
     ("Player", "GetInteractivity", ""),
@@ -95,6 +96,32 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    # The indirect branch at class-vtable offset 0x368 maps to WalkingMob.set_firing(bool)
+    # (metadata slot 35); W1 is zero, so the original operation is firing = false.
+    ("WalkingMob", "FireComplete", ""): {
+        "body": """
+        firing = false;
+    """,
+        "source_fragments": [
+            "nint num = (nint)this;",
+            "Indirect jump: [v0 @ X8_v1 (Il2CppClass<WalkingMob>)+368]",
+        ],
+        "native_fragments": [
+            "(**(code **)(*param_1 + 0x368))(param_1,0,*(undefined8 *)(*param_1 + 0x370));",
+        ],
+        "native_disassembly_fragments": [
+            "ldr\tx8, [x0]",
+            "mov\tw1, wzr",
+            "ldr\tx3, [x8, #872]",
+            "ldr\tx2, [x8, #880]",
+            "br\tx3",
+        ],
+        "dump_fragments": [
+            "protected virtual void set_firing(bool value) { }",
+            "// RVA: 0x8D58C0 Offset: 0x8D58C0 VA: 0x8D58C0 Slot: 35",
+        ],
+        "field_offsets": {},
+    },
     ("InfiniteSpike", "OnDestroy", ""): {
         "body": """
         spikesnd.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
