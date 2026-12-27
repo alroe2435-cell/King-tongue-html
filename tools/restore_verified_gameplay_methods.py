@@ -37,6 +37,10 @@ METHODS = [
     ("Mob", "OnDestroy", ""),
     ("Pause", "OnDestroy", ""),
     ("Tutorial", "OnDisable", ""),
+    # Additional native-reviewed audio and menu analytics callbacks.
+    ("InfiniteSpike", "OnDestroy", ""),
+    ("KPI", "ClickStart", ""),
+    ("KPI", "ClickLevelMenu", ""),
     # Additional field-only Player methods. Each still passes the same
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
     ("Player", "GetInteractivity", ""),
@@ -91,6 +95,85 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("InfiniteSpike", "OnDestroy", ""): {
+        "body": """
+        spikesnd.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        spikesnd.release();
+    """,
+        "source_fragments": [
+            "EventInstance eventInstance = (EventInstance)(this + 40);",
+            "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+            "((EventInstance*)eventInstance)->release();",
+        ],
+        "native_fragments": [
+            "FUN_009b5b94(param_1 + 0x28,0,0);",
+            "FUN_009b5e50(param_1 + 0x28,0);",
+        ],
+        "native_disassembly_fragments": [
+            "add\tx19, x0, #0x28",
+            "mov\tw1, wzr",
+            "mov\tx2, xzr",
+            "bl\t8b5b94",
+            "mov\tx1, xzr",
+            "b\t8b5e50",
+        ],
+        "dump_fragments": [
+            "private EventInstance spikesnd; // 0x28",
+        ],
+        "field_offsets": {},
+    },
+    ("KPI", "ClickStart", ""): {
+        "body": """
+        Haapi.SendEvent(GameEvent.CLICK_START, null, null);
+    """,
+        "source_fragments": [
+            "Haapi.SendEvent(GameEvent.CLICK_START, null, (DateTime?)(object)0);",
+        ],
+        "native_fragments": [
+            "FUN_009e31fc(0x134,0,0,0);",
+        ],
+        "native_disassembly_fragments": [
+            "mov\tw0, #0x134",
+            "mov\tx1, xzr",
+            "mov\tx2, xzr",
+            "mov\tx3, xzr",
+            "b\t8e31fc",
+        ],
+        "dump_fragments": [
+            "public static void SendEvent(GameEvent evt, string data, Nullable<DateTime> date) { }",
+            "public const GameEvent CLICK_START = 308;",
+        ],
+        "field_offsets": {},
+    },
+    ("KPI", "ClickLevelMenu", ""): {
+        "body": """
+        Haapi.SendEvent(GameEvent.CLICK_LEVEL_MENU, null, null);
+        ScreenVisit(ScreenName.Map);
+    """,
+        "source_fragments": [
+            "Haapi.SendEvent(GameEvent.CLICK_LEVEL_MENU, null, (DateTime?)(object)0);",
+            "ScreenVisit(ScreenName.Map);",
+        ],
+        "native_fragments": [
+            "FUN_009e31fc(0x132,0,0,0);",
+            "KPI_public_static_void_ScreenVisit_ScreenName_screen_8E9B8C(3);",
+        ],
+        "native_disassembly_fragments": [
+            "mov\tw0, #0x132",
+            "mov\tx1, xzr",
+            "mov\tx2, xzr",
+            "mov\tx3, xzr",
+            "bl\t8e31fc",
+            "mov\tw0, #0x3",
+            "b\t8e9b8c",
+        ],
+        "dump_fragments": [
+            "public static void SendEvent(GameEvent evt, string data, Nullable<DateTime> date) { }",
+            "public const GameEvent CLICK_LEVEL_MENU = 306;",
+            "public const ScreenName Map = 3;",
+        ],
+        "field_offsets": {},
+    },
     ("Bananaballon", "OnDestroy", ""): {
         "body": """
         base.OnDestroy();
