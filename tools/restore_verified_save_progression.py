@@ -20,6 +20,7 @@ DATA_METHODS = {
     ".ctor": "0x8f99e8",
 }
 LAMBDA_RVA = "0x8fd688"
+GET_LEVEL_LAMBDA_RVA = "0x8fd6ac"
 
 
 def read_json(path: Path) -> dict:
@@ -129,6 +130,19 @@ def replace_save_method(text: str, name: str, body: str):
     span = find_class_body(text, "Save")
     return replace_method(text, span, name, body) if span else (text, False)
 
+def replace_class_method(text: str, class_name: str, name: str, body: str):
+    span = find_class_body(text, class_name)
+    return replace_method(text, span, name, body) if span else (text, False)
+
+
+def replace_expression_property(text: str, span: tuple[int, int], name: str, expression: str):
+    start, end = span
+    block = text[start:end]
+    match = re.search(rf"(?m)^\s*public int {re.escape(name)}\s*=>\s*[^;]+;", block)
+    if not match: return text, False
+    left, right = start + match.start(), start + match.end()
+    return text[:left] + f"public int {name} => {expression};" + text[right:], True
+
 
 def restore_save_progression(root: Path):
     native = read_json(root / "native-gameplay-disassembly/native-gameplay-disassembly.json")
@@ -170,11 +184,10 @@ def restore_save_progression(root: Path):
     # The nested Data getter reads List<T>.Count at the original +0x18 field.
     if has("Save.Data", DATA_METHODS["get_levelCompletedCount"], ["param_1 + 0x18", "return"]):
         data_span = find_class_body(text, "Data", "Save")
-        prop = re.search(r"(?m)^\s*public int levelCompletedCount\s*=>\s*[^;]+;", text[data_span[0]:data_span[1]]) if data_span else None
-        if prop:
-            s, e = data_span[0] + prop.start(), data_span[0] + prop.end()
-            text = text[:s] + "public int levelCompletedCount => levels.Count;" + text[e:]
-            report.append({"class":"Save.Data","method":"get_levelCompletedCount","rva":DATA_METHODS["get_levelCompletedCount"],"status":"restored_from_verified_native","logic":"levels.Count at original field offset 0x18"})
+        if data_span:
+            text, ok = replace_expression_property(text, data_span, "levelCompletedCount", "levels.Count")
+            if ok:
+                report.append({"class":"Save.Data","method":"get_levelCompletedCount","parameters":"","rva":DATA_METHODS["get_levelCompletedCount"],"status":"restored_from_verified_native","logic":"levels.Count at original field offset 0x18"})
 
     # The original medal aggregate is LINQ Sum over LevelData.medalCount; its
     # compiler-generated selector returns scoreMedal + timeMedal + 1.
@@ -183,11 +196,22 @@ def restore_save_progression(root: Path):
             and "param_1 + 0x14" in lambda_evidence["text"]
             and "param_1 + 0x15" in lambda_evidence["text"]):
         data_span = find_class_body(text, "Data", "Save")
-        prop = re.search(r"(?m)^\s*public int medalCount\s*=>\s*[^;]+;", text[data_span[0]:data_span[1]]) if data_span else None
-        if prop:
-            s, e = data_span[0] + prop.start(), data_span[0] + prop.end()
-            text = text[:s] + "public int medalCount => levels.Sum(level => level.medalCount);" + text[e:]
-            report.append({"class":"Save.Data","method":"get_medalCount","rva":DATA_METHODS["get_medalCount"],"status":"restored_from_verified_native","logic":"levels.Sum(level => level.medalCount)"})
+        if data_span:
+            text, ok = replace_expression_property(text, data_span, "medalCount", "levels.Sum(level => level.medalCount)")
+            if ok:
+                report.append({"class":"Save.Data","method":"get_medalCount","parameters":"","rva":DATA_METHODS["get_medalCount"],"status":"restored_from_verified_native","logic":"levels.Sum(level => level.medalCount)"})
+
+    # Data.GetLevel is List<LevelData>.Find with a compiler-generated id predicate.
+    get_level = evidence_row(root, summary, native, "Save.Data", DATA_METHODS["GetLevel"])
+    get_level_lambda = evidence_row(root, summary, native, "Save.Data.<>c__DisplayClass5_0", GET_LEVEL_LAMBDA_RVA)
+    if get_level and get_level_lambda and "0x18" in get_level["text"] and "0x10" in get_level_lambda["text"]:
+        data_span = find_class_body(text, "Data", "Save")
+        method_span = method_body(text, data_span, "GetLevel") if data_span else None
+        if method_span:
+            opening, closing = method_span
+            replacement = "{\n\t\t\treturn levels.Find(level => level.id == id);\n\t\t}"
+            text = text[:opening] + replacement + text[closing + 1:]
+            report.append({"class":"Save.Data","method":"GetLevel","parameters":"int id","rva":DATA_METHODS["GetLevel"],"status":"restored_from_verified_native","logic":"levels.Find(level => level.id == id)"})
 
     # The original nested Data constructor allocates only empty player/level lists.
     ctor = evidence_row(root, summary, native, "Save.Data", DATA_METHODS[".ctor"])
@@ -197,6 +221,48 @@ def restore_save_progression(root: Path):
             insert_at = data_span[0]
             text = text[:insert_at] + "\n\t\tpublic Data()\n\t\t{\n\t\t\tavailablePlayers = new List<int>();\n\t\t\tlevels = new List<LevelData>();\n\t\t}\n\n" + text[insert_at:]
             report.append({"class":"Save.Data","method":".ctor","rva":DATA_METHODS[".ctor"],"status":"restored_from_verified_native","logic":"initialize empty availablePlayers and levels lists"})
+
+    # ResetData's native body clears pending queues, resets preferredPlayer,
+    # creates an empty Data object, then creates only the requested test levels.
+    if reset and "Random" not in reset["text"] and "Save_private_bool_CheckIntegrity_8F8FFC" in reset["text"]:
+        reset_body = """
+        if (levelsToSubmitScore != null && levelsToSubmitScore.Count > 0)
+        {
+            needSerialize = true;
+            levelsToSubmitScore.Clear();
+        }
+        if (levelsToSubmitTime != null && levelsToSubmitTime.Count > 0)
+        {
+            needSerialize = true;
+            levelsToSubmitTime.Clear();
+        }
+        if (achievmentsToSubmit != null && achievmentsToSubmit.Count > 0)
+        {
+            needSerialize = true;
+            achievmentsToSubmit.Clear();
+        }
+        if (preferredPlayer != 0)
+        {
+            preferredPlayer = 0;
+            needSerialize = true;
+        }
+        data = new Data();
+        SetPlayerAvailable(0);
+        for (int index = 1; index <= levelCompletedCount; index++)
+        {
+            LevelData level = new LevelData(index);
+            level.hasScoreMedal = UnityEngine.Random.value > 0.5f;
+            level.hasTimeMedal = UnityEngine.Random.value > 0.5f;
+            level.bestTime = UnityEngine.Random.Range(5, 150);
+            level.highScore = UnityEngine.Random.Range(100, 1000000);
+            data.levels.Add(level);
+        }
+        CheckIntegrity();
+        LocalSave();
+        """
+        text, ok = replace_save_method(text, "ResetData", reset_body)
+        if ok:
+            report.append({"class":"Save","method":"ResetData","parameters":"int levelCompletedCount","rva":SAVE_METHODS["ResetData"],"status":"restored_from_verified_native","logic":"clear submission queues; rebuild Data with requested randomized test-level records; validate and local-save"})
 
     # The original Save constructor falls back to ResetData(0); it does not
     # pre-populate all 40 levels. Remove only the known non-original loop.
@@ -213,6 +279,55 @@ def restore_save_progression(root: Path):
         text, count = loop.subn("", text, count=1)
         if count:
             report.append({"class":"Save","method":".ctor","rva":SAVE_METHODS[".ctor"],"status":"corrected_from_verified_native","logic":"remove non-original 40-level prepopulation; original empty save starts with no completed levels"})
+
+    # LevelData's own medal and merge rules are independently verified against
+    # the original field offsets and native method bodies.
+    level_path = project / "LevelData.cs"
+    if level_path.is_file():
+        level_text = level_path.read_text(encoding="utf-8")
+        if has("LevelData", "0x8fc3f0", ["param_1 + 0x14", "param_1 + 0x15", "+ 1"]):
+            span = find_class_body(level_text, "LevelData")
+            if span:
+                level_text, ok = replace_expression_property(level_text, span, "medalCount",
+                    "(hasScoreMedal ? 1 : 0) + (hasTimeMedal ? 1 : 0) + 1")
+                if ok:
+                    report.append({"class":"LevelData","method":"get_medalCount","parameters":"","rva":"0x8fc3f0","status":"restored_from_verified_native","logic":"score medal + time medal + base medal"})
+        if has("LevelData", "0x8f9ac0", ["param_1 + 0x10", "param_2"]):
+            level_text, ok = replace_class_method(level_text, "LevelData", "LevelData",
+                "this.id = id;")
+            if ok:
+                report.append({"class":"LevelData","method":".ctor","parameters":"int id","rva":"0x8f9ac0","status":"restored_from_verified_native","logic":"assign constructor id to original field offset 0x10"})
+        merge_evidence = evidence_row(root, summary, native, "LevelData", "0x8fd588")
+        if merge_evidence and all(token in merge_evidence["text"] for token in ["0x14", "0x15", "0x18", "0x1c"]):
+            merge_body = """
+            bool changed = false;
+            if (level.hasScoreMedal && !hasScoreMedal)
+            {
+                hasScoreMedal = true;
+                changed = true;
+            }
+            if (level.hasTimeMedal && !hasTimeMedal)
+            {
+                hasTimeMedal = true;
+                changed = true;
+            }
+            if (highScore < level.highScore)
+            {
+                highScore = level.highScore;
+                changed = true;
+            }
+            if (level.bestTime < bestTime)
+            {
+                bestTime = level.bestTime;
+                changed = true;
+            }
+            return changed;
+            """
+            level_text, ok = replace_class_method(level_text, "LevelData", "MergeWith", merge_body)
+            if ok:
+                report.append({"class":"LevelData","method":"MergeWith","parameters":"LevelData level","rva":"0x8fd588","status":"restored_from_verified_native","logic":"merge medals monotonically, keep max high score and min best time"})
+        if any(row.get("class") == "LevelData" for row in report):
+            level_path.write_text(level_text, encoding="utf-8")
 
     if "using System.Linq;" not in text:
         text = text.replace("using System.Collections.Generic;", "using System.Collections.Generic;\nusing System.Linq;", 1)
