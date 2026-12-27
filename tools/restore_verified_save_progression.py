@@ -246,7 +246,7 @@ def restore_save_progression(root: Path):
 
     if has("Save", SAVE_METHODS["HasExtraIllustration"], ["param_2 * 0x1e", "param_2 + 0x14", "param_2 + 10", "param_2 + 0x1e"]):
         illustration_body = """
-        int requiredMedalCount = player * MEDAL_COUNT_PER_PLAYER;
+        int requiredMedalCount = player * MEDAL_COUNT_PER_WORLD;
         switch (lastType)
         {
             case LastType.Kick:
