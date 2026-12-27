@@ -181,7 +181,7 @@ def restore_save_progression(root: Path):
     if has("Save", SAVE_METHODS["GetWorldFor"], ["(param_1 + -1) / 10 + 1"]):
         text, ok = replace_save_method(text, "GetWorldFor",
                                   "return (level - 1) / LEVEL_COUNT_PER_WORLD + 1;")
-        if ok: report.append({"class":"Save","method":"GetWorldFor","rva":SAVE_METHODS["GetWorldFor"],"status":"restored_from_verified_native","logic":"(level - 1) / LEVEL_COUNT_PER_WORLD + 1"})
+        if ok: report.append({"class":"Save","method":"GetWorldFor","parameters":"int level","rva":SAVE_METHODS["GetWorldFor"],"status":"restored_from_verified_native","logic":"(level - 1) / LEVEL_COUNT_PER_WORLD + 1"})
 
     if has("Save", SAVE_METHODS["GetAvailableWorldCount"], ["iVar1 = iVar1 / 10", "iVar1 = 3", "return iVar1 + 1"]):
         text, ok = replace_save_method(text, "GetAvailableWorldCount",
