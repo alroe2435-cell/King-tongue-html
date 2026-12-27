@@ -46,7 +46,6 @@ class WholeGameForensicArtifactTests(unittest.TestCase):
             self.make_artifact(root, include_fire_preview=True)
             path = root / "native-gameplay-disassembly/native-gameplay-disassembly.json"
             data = json.loads(path.read_text(encoding="utf-8"))
-            data["types"] = json.loads((root / "il2cpp-game-api.json").read_text(encoding="utf-8"))["types"]
             api_path = root / "il2cpp-game-api.json"
             api = json.loads(api_path.read_text(encoding="utf-8"))
             api["types"].append({"name": "Save.Data", "methods": [{"rva": "0x4000"}]})
