@@ -26,6 +26,7 @@ METHODS = {
     "Collect": "0x8dc99c",
     "GameOver": "0x8db974",
     "CompleteCombo": "0x8dbdbc",
+    "PlayerIsInvincible": "0x8dbb9c",
     "LastOne": "0x8dc8f0",
     "GetLevelName": "0x8de7a4",
     "GetCurrentLevelName": "0x8de79c",
@@ -393,7 +394,7 @@ def restore_game_state(root: Path):
     apply(
         "Collect",
         """
-        if (Player.instance == null || Player.instance.isDead || mob == null)
+        if (Player.instance == null || Player.instance.IsDead() || mob == null)
         {
             return;
         }
@@ -555,26 +556,37 @@ def restore_game_state(root: Path):
         path.write_text(source, encoding="utf-8")
 
     player_path = project / "Player.cs"
-    helper_added = False
+    player_accessor_restored = False
     if player_path.is_file():
-        player_source = player_path.read_text(encoding="utf-8")
-        if "public bool isDead" not in player_source:
-            anchor = "public bool isInvincible"
-            if anchor in player_source:
-                player_source = player_source.replace(
-                    anchor,
-                    "public bool isDead { get { return dead; } }\n\n\t" + anchor,
-                    1,
-                )
+        player_evidence = evidence_row(root, summary, native, "Player", METHODS["PlayerIsInvincible"])
+        if player_evidence and all(fragment in player_evidence["text"] for fragment in
+                                   ("param_1 + 0x4d", "param_1 + 0x28", "param_1 + 0x29")):
+            player_source = player_path.read_text(encoding="utf-8")
+            import re
+            player_source, replacements = re.subn(
+                r"(?m)^(\\s*public bool isInvincible\\s*=>\\s*)false\\s*;",
+                r"\\1invincible || endWaveInvincible || powerInvincible;",
+                player_source,
+                count=1,
+            )
+            if replacements:
                 player_path.write_text(player_source, encoding="utf-8")
-                helper_added = True
+                player_accessor_restored = True
+                report.append({
+                    "class": "Player",
+                    "method": "get_isInvincible",
+                    "parameters": "",
+                    "rva": METHODS["PlayerIsInvincible"],
+                    "status": "restored_core_from_verified_native",
+                    "logic": "return true when any original invincible, end-wave-invincible or power-invincible field is set",
+                })
 
     output = root / "verified-game-state-restoration.json"
     output.write_text(json.dumps({
         "format": "king-tongue-verified-game-state-restoration-v2",
         "status": "evidence_gated",
         "restored_count": len(report),
-        "player_dead_accessor_added": helper_added,
+        "player_is_invincible_accessor_restored": player_accessor_restored,
         "methods": report,
     }, indent=2) + "\n", encoding="utf-8")
     print(f"Verified GameState restorations: {len(report)}")
