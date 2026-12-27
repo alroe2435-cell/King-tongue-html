@@ -53,6 +53,7 @@ def build_report(root: Path = ROOT) -> dict:
     auto_properties = read_json(root / "verified-auto-property-accessors.json")
     constant_overrides = read_json(root / "verified-constant-overrides.json")
     save_progression = read_json(root / "verified-save-progression-restoration.json")
+    game_state = read_json(root / "verified-game-state-restoration.json")
     scene_inventory = read_json(root / "assetripper-scene-script-inventory.json")
     methods = cross.get("methods", [])
     restored_rows = restoration.get("methods", [])
@@ -70,6 +71,10 @@ def build_report(root: Path = ROOT) -> dict:
         restored_lookup[key] = {"status": "already_restored_constant_override"}
     save_progression_rows = save_progression.get("methods", [])
     for row in save_progression_rows:
+        key = (str(row.get("class")), str(row.get("method")), str(row.get("parameters", "")).strip())
+        restored_lookup[key] = {"status": row.get("status", "restored_from_verified_native")}
+    game_state_rows = game_state.get("methods", [])
+    for row in game_state_rows:
         key = (str(row.get("class")), str(row.get("method")), str(row.get("parameters", "")).strip())
         restored_lookup[key] = {"status": row.get("status", "restored_from_verified_native")}
 
@@ -147,6 +152,7 @@ def build_report(root: Path = ROOT) -> dict:
         "auto_property_accessor_count": len(auto_property_rows),
         "verified_constant_override_count": len(constant_override_rows),
         "verified_save_progression_method_count": len(save_progression_rows),
+        "verified_game_state_method_count": len(game_state_rows),
         "method_coverage": {
             "total_core_methods": total_methods,
             "restored_methods": total_restored,
