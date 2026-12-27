@@ -38,6 +38,12 @@ def read_json(path: Path) -> dict:
     except (OSError, json.JSONDecodeError):
         return {}
 
+def read_json_value(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
 
 def block_end(text: str, opening: int) -> int:
     depth = 0
@@ -168,7 +174,7 @@ def restore_save_progression(root: Path):
     native = read_json(root / "native-gameplay-disassembly/native-gameplay-disassembly.json")
     summary = read_json(root / "ghidra-gameplay/ghidra-gameplay-summary.json")
     api = read_json(root / "il2cpp-game-api.json")
-    string_literals = read_json(root / "il2cpp-dump/arm64-v8a/stringliteral.json")
+    string_literals = read_json_value(root / "il2cpp-dump/arm64-v8a/stringliteral.json")
     project = root / "reconstructed-project/UnityProject/Assets/Scripts/Assembly-CSharp"
     path = project / "Save.cs"
     if not path.is_file() or native.get("status") != "success" or not summary:
