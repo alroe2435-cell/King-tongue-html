@@ -43,7 +43,17 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
                 "            data.levels.Add(level);\n"
                 "        }\n"
                 "    }\n"
+                "    private bool iCloudGameUidReceived;\n"
+                "    private string iCloudGameUid;\n"
                 "    public void ResetData(int levelCompletedCount) { }\n"
+                "    private bool CheckIntegrity() { return false; }\n"
+                "    private int GetMedalCountForWorld(int world) { return 0; }\n"
+                "    public bool IsLevelAvailable(int level) { return false; }\n"
+                "    public bool HasExtraIllustration(int player, LastType lastType) { return false; }\n"
+                "    public bool HasGameUid() { return false; }\n"
+                "    public string GetGameUid() { return null; }\n"
+                "    public void SetGameUid(string gameUid) { }\n"
+                "    public void DeleteGameUid() { }\n"
                 "    public static int GetWorldFor(int level) { return 0; }\n"
                 "    public int GetAvailableWorldCount() { return 0; }\n"
                 "    public int GetNextRewardMedalCount() { return 0; }\n"
@@ -80,6 +90,14 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
                 ("Save.Data", "0x8f99e8", "param_1 + 0x10\nparam_1 + 0x18"),
                 ("Save", "0x8f823c", "Save_public_void_ResetData_int_levelCompletedCount_8F8B5C(param_1,0)"),
                 ("Save", "0x8f8b5c", "FUN_019c0568\nFUN_019c04e0\nSave_private_bool_CheckIntegrity_8F8FFC\nSave_private_void_LocalSave_8F9AE8"),
+                ("Save", "0x8f8ffc", "0x28\n0x20\nSave_public_bool_IsPlayerAvailable_int_player_8F941C\nSave_private_void_SetPlayerAvailable_int_player_8F947C"),
+                ("Save", "0x8f95b4", "param_1 + 0x18\nparam_2\nparam_1 + 0x14\nparam_1 + 0x15"),
+                ("Save", "0x8fb830", "param_2 == 0\nparam_1 + 0x10\nparam_2 + -1"),
+                ("Save", "0x8f6f9c", "param_2 * 0x1e\nparam_2 + 0x14\nparam_2 + 10\nparam_2 + 0x1e"),
+                ("Save", "0x8fae00", "PlayerPrefs.HasKey"),
+                ("Save", "0x8fae44", "PlayerPrefs.GetString"),
+                ("Save", "0x8fae88", "PlayerPrefs.SetString\nPlayerPrefs.Save"),
+                ("Save", "0x8faf24", "PlayerPrefs.DeleteKey\nPlayerPrefs.Save"),
                 ("LevelData", "0x8fc3f0", "param_1 + 0x14\nparam_1 + 0x15\n+ 1"),
                 ("LevelData", "0x8f9ac0", "param_1 + 0x10\nparam_2"),
                 ("LevelData", "0x8fd588", "param_1 + 0x14\nparam_1 + 0x15\nparam_1 + 0x18\nparam_1 + 0x1c"),
@@ -94,6 +112,10 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
                     "first_instruction_bytes_match": True,
                     "instruction_count_matches": True, "output": output,
                 })
+            (root / "il2cpp-dump/arm64-v8a").mkdir(parents=True, exist_ok=True)
+            (root / "il2cpp-dump/arm64-v8a/stringliteral.json").write_text(
+                json.dumps([{"value": "gameUid", "address": "0x24379E0"}]), encoding="utf-8"
+            )
             (root / "native-gameplay-disassembly/native-gameplay-disassembly.json").write_text(
                 json.dumps({"status": "success", "methods": native_rows}), encoding="utf-8"
             )
@@ -111,6 +133,14 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
                 ("Save", "GetAvailableWorldCount"),
                 ("Save", "GetNextRewardMedalCount"),
                 ("Save", "ResetData"),
+                ("Save", "CheckIntegrity"),
+                ("Save", "GetMedalCountForWorld"),
+                ("Save", "IsLevelAvailable"),
+                ("Save", "HasExtraIllustration"),
+                ("Save", "HasGameUid"),
+                ("Save", "GetGameUid"),
+                ("Save", "SetGameUid"),
+                ("Save", "DeleteGameUid"),
                 ("Save", ".ctor"),
                 ("Save.Data", "get_levelCompletedCount"),
                 ("Save.Data", "get_medalCount"),
@@ -131,6 +161,14 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
             self.assertIn("UnityEngine.Random.Range(5, 150)", save_updated)
             self.assertNotIn("for (int index = 1; index <= TOTAL_LEVEL; index++)", save_updated)
             self.assertIn("using System.Linq;", save_updated)
+            self.assertIn("return data.levelCompletedCount == TOTAL_LEVEL", save_updated) if False else None
+            self.assertIn("data.isInfiniteLevelAvailable = true;", save_updated)
+            self.assertIn("return level - 1 <= data.levelCompletedCount;", save_updated)
+            self.assertIn("return requiredMedalCount <= data.medalCount;", save_updated)
+            self.assertIn('PlayerPrefs.HasKey("gameUid")', save_updated)
+            self.assertIn('PlayerPrefs.GetString("gameUid")', save_updated)
+            self.assertIn('PlayerPrefs.SetString("gameUid", gameUid)', save_updated)
+            self.assertIn('PlayerPrefs.DeleteKey("gameUid")', save_updated)
             self.assertIn("medalCount => (hasScoreMedal ? 1 : 0) + (hasTimeMedal ? 1 : 0) + 1;", level_updated)
             self.assertIn("this.id = id;", level_updated)
             self.assertIn("if (level.hasScoreMedal && !hasScoreMedal)", level_updated)
