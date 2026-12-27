@@ -93,7 +93,8 @@ MANUAL_NATIVE_RESTORATIONS = {
             "return Instantiate(prefabPath, (Vector3)0, changeParent);",
         ],
         "native_fragments": [
-            "Level_private_GameObject_Instantiate_string_prefabPath_Vector3_position_bool_changeParent__8EDBC0(0,0,0,param_1,param_2,param_3 & 1);",
+            "Level_private_GameObject_Instantiate_string_prefabPath_Vector3_position_bool_changeParent__8EDBC0",
+            "(0,0,0,param_1,param_2,param_3 & 1);",
         ],
         "native_disassembly_fragments": [
             "and\tw2, w2, #0x1",
