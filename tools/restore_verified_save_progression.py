@@ -25,6 +25,7 @@ DATA_METHODS = {
     "get_levelCompletedCount": "0x8fc3a8",
     "get_medalCount": "0x8fbac8",
     "GetLevel": "0x8fb39c",
+    "MergeWith": "0x8fa994",
     ".ctor": "0x8f99e8",
 }
 LAMBDA_RVA = "0x8fd688"
@@ -346,6 +347,71 @@ def restore_save_progression(root: Path):
             replacement = "{\n\t\t\treturn levels.Find(level => level.id == id);\n\t\t}"
             text = text[:opening] + replacement + text[closing + 1:]
             report.append({"class":"Save.Data","method":"GetLevel","parameters":"int id","rva":DATA_METHODS["GetLevel"],"status":"restored_from_verified_native","logic":"levels.Find(level => level.id == id)"})
+
+    # Data.MergeWith unions player unlocks, merges each level, and takes the
+    # monotonic maximum for infinite-level progress and score fields.
+    data_merge = evidence_row(root, summary, native, "Save.Data", DATA_METHODS["MergeWith"])
+    merge_asm = str(data_merge["native"].get("disassembly", "")) if data_merge else ""
+    merge_native_fragments = [
+        "#0x10", "#0x18", "#0x20", "#0x21", "#0x24", "#0x28",
+        "0x8fb39c", "0x8fd588",
+    ]
+    if data_merge and all(fragment in merge_asm for fragment in merge_native_fragments):
+        merge_body = """
+        bool changed = false;
+        foreach (int player in data.availablePlayers)
+        {
+            if (!availablePlayers.Contains(player))
+            {
+                availablePlayers.Add(player);
+                changed = true;
+            }
+        }
+        foreach (LevelData level in data.levels)
+        {
+            LevelData existingLevel = GetLevel(level.id);
+            if (existingLevel != null)
+            {
+                if (existingLevel.MergeWith(level))
+                {
+                    changed = true;
+                }
+            }
+            else
+            {
+                levels.Add(level);
+                changed = true;
+            }
+        }
+        if (data.isInfiniteLevelAvailable && !isInfiniteLevelAvailable)
+        {
+            isInfiniteLevelAvailable = true;
+            changed = true;
+        }
+        if (data.infiniteLevelPlayed && !infiniteLevelPlayed)
+        {
+            infiniteLevelPlayed = true;
+            changed = true;
+        }
+        if (data.infiniteLevelHighScore > infiniteLevelHighScore)
+        {
+            infiniteLevelHighScore = data.infiniteLevelHighScore;
+            changed = true;
+        }
+        if (data.infiniteLevelHighestWave > infiniteLevelHighestWave)
+        {
+            infiniteLevelHighestWave = data.infiniteLevelHighestWave;
+            changed = true;
+        }
+        return changed;
+        """
+        data_span = find_class_body(text, "Data", "Save")
+        method_span = method_body(text, data_span, "MergeWith") if data_span else None
+        if method_span:
+            opening, closing = method_span
+            replacement = "{\n" + merge_body.strip("\n") + "\n\t\t}"
+            text = text[:opening] + replacement + text[closing + 1:]
+            report.append({"class":"Save.Data","method":"MergeWith","parameters":"Save.Data data","rva":DATA_METHODS["MergeWith"],"status":"restored_from_verified_native","logic":"union available players, merge level records, OR unlock flags, and keep maximum infinite-level score/wave"})
 
     # The original nested Data constructor allocates only empty player/level lists.
     ctor = evidence_row(root, summary, native, "Save.Data", DATA_METHODS[".ctor"])
