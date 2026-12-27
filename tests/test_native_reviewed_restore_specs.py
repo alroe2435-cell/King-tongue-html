@@ -250,5 +250,28 @@ class NativeReviewedShootTests(unittest.TestCase):
                 self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
 
 
+    def test_walking_mob_fire_complete_dispatches_false_to_firing_setter(self):
+        key = ("WalkingMob", "FireComplete", "")
+        self.assertIn(key, METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
+        dump = "\n".join(spec["dump_fragments"])
+        self.assertEqual(spec["body"].strip(), "firing = false;")
+        with tempfile.TemporaryDirectory() as directory:
+            dump_path = Path(directory) / "dump.cs"
+            dump_path.write_text(dump, encoding="utf-8")
+            with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                self.assertEqual(
+                    verify_manual_native_candidate(spec, source, native, disassembly),
+                    [],
+                )
+                failures = verify_manual_native_candidate(
+                    spec, source, native, disassembly.replace("mov\tw1, wzr", "mov\tw1, #0x1")
+                )
+        self.assertTrue(any("disassembly is missing" in item for item in failures))
+
+
 if __name__ == "__main__":
     unittest.main()
