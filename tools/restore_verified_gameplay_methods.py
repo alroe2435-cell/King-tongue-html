@@ -46,6 +46,8 @@ METHODS = [
     ("Victory", "OnDisable", ""),
     ("Bumper", "Awake", ""),
     ("InfiniteSpike", "Activate", ""),
+    ("Bumper", "UpdateLayer", ""),
+    ("InfiniteSpike", "Reset", ""),
     # Additional field-only Player methods. Each still passes the same
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
     ("Player", "GetInteractivity", ""),
@@ -100,6 +102,114 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Bumper", "UpdateLayer", ""): {
+        "body": """
+        Collider2D collider = GetComponent<Collider2D>();
+        if (collider != null)
+        {
+            GameObject gameObject = base.gameObject;
+            string layerName = collider.isTrigger ? "TriggerBumper" : "Map";
+            int layer = LayerMask.NameToLayer(layerName);
+            gameObject.layer = layer;
+        }
+    """,
+        "source_fragments": [
+            "Unmanaged memory load: [236AED8]",
+            "Method not found @AE4838",
+            "bool isTrigger = ((Collider2D)obj2).isTrigger;",
+            "Unmanaged memory load: [237AB08]",
+            "Unmanaged memory load: [2371F68]",
+            "int layer = LayerMask.NameToLayer((string)layerName);",
+            "gameObject.layer = layer;",
+        ],
+        "native_fragments": [
+            "lVar5 = FUN_00be4838(param_1,*(undefined8 *)puVar3);",
+            "uVar6 = FUN_019db1c4(lVar5,0,0);",
+            "lVar7 = FUN_019d4e08(param_1,0);",
+            "uVar6 = FUN_01a1cef0(lVar5,0);",
+            "uVar4 = FUN_019d8878(*puVar1,0);",
+            "FUN_019d756c(lVar7,uVar4,0);",
+        ],
+        "native_disassembly_fragments": [
+            "bl\tae4838",
+            "bl\t18db1c4",
+            "tbz\tw0, #0",
+            "bl\t18d4e08",
+            "bl\t191cef0",
+            "csel\tx8, x21, x22, ne",
+            "bl\t18d8878",
+            "b\t18d756c",
+        ],
+        "dump_fragments": [
+            "public T GetComponent<T>() { }",
+            "public bool get_isTrigger() { }",
+            "public static int NameToLayer(string layerName) { }",
+            "public void set_layer(int value) { }",
+        ],
+        "asset_fragments": {
+            "Levels/level17.unity": [
+                "guid: c3b80bd87425e9df81f84a12ca3800cc",
+                "m_Layer: 19",
+                "m_IsTrigger: 1",
+            ],
+            "Levels/level19.unity": [
+                "guid: c3b80bd87425e9df81f84a12ca3800cc",
+                "m_Layer: 8",
+                "m_IsTrigger: 0",
+            ],
+        },
+        "project_fragments": {
+            "ProjectSettings/TagManager.asset": [
+                "- Map",
+                "- TriggerBumper",
+            ],
+        },
+        "field_offsets": {},
+    },
+    ("InfiniteSpike", "Reset", ""): {
+        "body": """
+        activated = false;
+        GameObject gameObject = base.gameObject;
+        gameObject.SetActive(false);
+        GameObject gameObject2 = base.gameObject;
+        gameObject2.SetActive(true);
+        spikesnd.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        spikesnd.release();
+    """,
+        "source_fragments": [
+            "activated = false;",
+            "gameObject.SetActive(value: false);",
+            "gameObject2.SetActive(value: true);",
+            "EventInstance eventInstance = (EventInstance)(this + 40);",
+            "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+            "((EventInstance*)eventInstance)->release();",
+        ],
+        "native_fragments": [
+            "*(undefined1 *)(param_1 + 0x20) = 0;",
+            "FUN_019d75b0(lVar1,0,0);",
+            "FUN_019d75b0(lVar1,1,0);",
+            "FUN_009b5b94(param_1 + 0x28,0,0);",
+            "FUN_009b5e50(param_1 + 0x28,0);",
+        ],
+        "native_disassembly_fragments": [
+            "strb\twzr, [x0, #32]",
+            "bl\t18d4e08",
+            "bl\t18d75b0",
+            "bl\t18d4e08",
+            "bl\t18d75b0",
+            "add\tx19, x19, #0x28",
+            "bl\t8b5b94",
+            "b\t8b5e50",
+        ],
+        "dump_fragments": [
+            "private bool activated; // 0x20",
+            "private EventInstance spikesnd; // 0x28",
+            "public void SetActive(bool value) { }",
+            "public RESULT stop(STOP_MODE mode) { }",
+            "public RESULT release() { }",
+        ],
+        "field_offsets": {},
+    },
     ("Bumper", "Awake", ""): {
         "body": """
         UpdateLayer();
@@ -1927,13 +2037,20 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
     ):
         failures.append("Related native callback body does not contain the reviewed Animator/event evidence.")
     dump = DUMP_PATH.read_text(encoding="utf-8", errors="replace") if DUMP_PATH.is_file() else ""
-    asset_root = ROOT / "assetripper-export/ExportedProject/Assets"
+    project_root = ROOT / "assetripper-export/ExportedProject"
+    asset_root = project_root / "Assets"
     for relative_path, fragments in spec.get("asset_fragments", {}).items():
         asset_path = asset_root / relative_path
         asset_text = asset_path.read_text(encoding="utf-8", errors="replace") if asset_path.is_file() else ""
         missing_asset = [fragment for fragment in fragments if fragment not in asset_text]
         if missing_asset:
             failures.append(f"Unity asset evidence missing from {relative_path}: " + " | ".join(missing_asset))
+    for relative_path, fragments in spec.get("project_fragments", {}).items():
+        project_path = project_root / relative_path
+        project_text = project_path.read_text(encoding="utf-8", errors="replace") if project_path.is_file() else ""
+        missing_project = [fragment for fragment in fragments if fragment not in project_text]
+        if missing_project:
+            failures.append(f"Unity project evidence missing from {relative_path}: " + " | ".join(missing_project))
     bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour", "Player": "MonoBehaviour", "Camera2D": "MonoBehaviour", "Feedback": "MonoBehaviour"}
     for fragment in spec.get("dump_fragments", []):
         if fragment not in dump:
