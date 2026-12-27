@@ -96,6 +96,7 @@ METHODS = [
     ("Player", "StartHook", "Vector2 point"),
     ("Camera2D", "SetAspectRatio", ""),
     # Clean Cpp2IL bodies corroborated by the exact original ARM64 method mapping.
+    ("Home", "OnPlay", ""),
     ("Home", "OnBuyIAP", ""),
     ("Home", "OnGameCenter", ""),
     ("Home", "OnRestore", ""),
@@ -157,6 +158,89 @@ MANUAL_NATIVE_RESTORATIONS = {
                 "aspectRatio": "0x80",
             },
         },
+    },
+    ("Home", "OnPlay", ""): {
+        "body": """
+        if (playButton != null)
+        {
+            Transform transform = playButton.transform;
+            FMODUtils.Play(Sounds.uiBtnStart, update3DAttributes: false, transform);
+            LoadingScreen loadingScreen = LoadingScreen.instance;
+            Save save = Save.instance;
+            if (save != null)
+            {
+                string levelName = "level" + save.GetNextLevel().ToString();
+                if (loadingScreen != null)
+                {
+                    loadingScreen.Load(levelName);
+                    KPI.ClickStart();
+                }
+            }
+        }
+    """,
+        "source_fragments": [
+            "Transform transform = playButton.transform;",
+            "FMODUtils.Play(Sounds.uiBtnStart, update3DAttributes: false, transform);",
+            "LoadingScreen instance = LoadingScreen.instance;",
+            "Save instance2 = Save.instance;",
+            "NoteDecompilerIssue(\"Unmanaged memory load: [236ED10]\");",
+            "string levelName = (string)obj + text;",
+            "bool flag = instance.Load(levelName);",
+            "KPI.ClickStart();",
+        ],
+        "native_fragments": [
+            "puVar1 = PTR_DAT_0246ed10;",
+            "if (*(long *)(param_1 + 0x18) != 0)",
+            "FMODUtils_public_static_EventInstance_Play_Sounds_sound_bool_update3DAttributes_Transform__8C9B24",
+            "LoadingScreen_public_static_LoadingScreen_get_instance_90E6D4(0);",
+            "Save_public_static_Save_get_instance_8F6F1C();",
+            "Save_public_int_GetNextLevel_8FB874();",
+            "uVar2 = FUN_011d2edc(*(undefined8 *)puVar1,uVar2,0);",
+            "LoadingScreen_public_bool_Load_string_levelName_90E8BC",
+            "KPI_public_static_void_ClickStart_8E9BE8",
+        ],
+        "native_disassembly_fragments": [
+            "908250:\tb9000fff \tstr\twzr, [sp, #12]",
+            "908254:\tf9400e60 \tldr\tx0, [x19, #24]",
+            "908270:\t97ff062d \tbl\t8c9b24",
+            "908278:\t94001917 \tbl\t90e6d4",
+            "908280:\t97ffbb27 \tbl\t8f6f1c",
+            "908290:\t97ffcd79 \tbl\t8fb874",
+            "9082b4:\t941f2b0a \tbl\t10d2edc",
+            "9082c8:\t9400197d \tbl\t90e8bc",
+            "9082d0:\t97ff8646 \tbl\t8e9be8",
+        ],
+        "dump_fragments": [
+            "public class Home : MonoBehaviour // TypeDefIndex: 1862",
+            "public Button playButton; // 0x18",
+            "private void OnPlay() { }",
+            "public static EventInstance Play(Sounds sound, bool update3DAttributes, Transform transform) { }",
+            "public int GetNextLevel() { }",
+            "public bool Load(string levelName) { }",
+            "public static void ClickStart() { }",
+            "public const Sounds uiBtnStart = 13;",
+        ],
+        "project_fragments": {
+            "ProjectSettings/EditorBuildSettings.asset": [
+                "path: Assets/Levels/level0.unity",
+                "path: Assets/Levels/level40.unity",
+            ],
+        },
+        "related_source_fragments": {
+            "Level.cs": [
+                "NoteDecompilerIssue(\"Unmanaged memory load: [236ED10]\");",
+                "if (!text.StartsWith((string)value))",
+                "string s = text2.Substring(5);",
+            ],
+        },
+        "related_native_methods": [
+            {"class": "Level", "rva": "0x8ED38C"},
+        ],
+        "related_native_fragments": [
+            "PTR_DAT_0246ed10",
+            "FUN_011dfa04",
+        ],
+        "field_offsets": {},
     },
     ("GameState", "OnQuit", ""): {
         "body": """
@@ -2562,6 +2646,12 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
         missing_project = [fragment for fragment in fragments if fragment not in project_text]
         if missing_project:
             failures.append(f"Unity project evidence missing from {relative_path}: " + " | ".join(missing_project))
+    for relative_path, fragments in spec.get("related_source_fragments", {}).items():
+        related_path = SOURCE_DIR / relative_path
+        related_source = related_path.read_text(encoding="utf-8", errors="replace") if related_path.is_file() else ""
+        missing_related = [fragment for fragment in fragments if fragment not in related_source]
+        if missing_related:
+            failures.append(f"Related recovered source evidence missing from {relative_path}: " + " | ".join(missing_related))
     bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour", "Player": "MonoBehaviour", "Camera2D": "MonoBehaviour", "Feedback": "MonoBehaviour"}
     for fragment in spec.get("dump_fragments", []):
         if fragment not in dump:
