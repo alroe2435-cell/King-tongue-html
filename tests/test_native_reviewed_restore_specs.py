@@ -273,5 +273,42 @@ class NativeReviewedShootTests(unittest.TestCase):
         self.assertTrue(any("disassembly is missing" in item for item in failures))
 
 
+    def test_walking_apparition_and_victory_audio_cleanup_evidence(self):
+        cases = [
+            ("WalkingMob", "ApparitionComplete", ""),
+            ("Victory", "OnDisable", ""),
+        ]
+        for key in cases:
+            with self.subTest(method=key):
+                self.assertIn(key, METHODS)
+                spec = MANUAL_NATIVE_RESTORATIONS[key]
+                source = "\n".join(spec["source_fragments"])
+                native = "\n".join(spec["native_fragments"])
+                disassembly = "\n".join(spec["native_disassembly_fragments"])
+                dump = "\n".join(spec["dump_fragments"])
+                if key[0] == "WalkingMob":
+                    self.assertEqual(
+                        [line.strip() for line in spec["body"].strip().splitlines()],
+                        ["base.ApparitionComplete();", "falling = true;"],
+                    )
+                else:
+                    self.assertEqual(spec["body"].count(".stop("), 3)
+                    self.assertEqual(spec["body"].count(".release();"), 3)
+                with tempfile.TemporaryDirectory() as directory:
+                    dump_path = Path(directory) / "dump.cs"
+                    dump_path.write_text(dump, encoding="utf-8")
+                    with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                        self.assertEqual(
+                            verify_manual_native_candidate(spec, source, native, disassembly),
+                            [],
+                        )
+                        failures = verify_manual_native_candidate(
+                            spec, source, native,
+                            disassembly.replace(spec["native_disassembly_fragments"][1],
+                                                "wrong_instruction"),
+                        )
+                self.assertTrue(any("disassembly is missing" in item for item in failures))
+
+
 if __name__ == "__main__":
     unittest.main()
