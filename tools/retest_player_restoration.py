@@ -308,6 +308,18 @@ def main():
             or "Vector3.zero" not in fmod_play or "AddComponent" in fmod_play
             or "setParameterByName" in fmod_play):
         raise SystemExit("FMODUtils.Play does not match the native parameter/spatial-emitter lifecycle.")
+    levels_body = method_body(home, "OnLevels")
+    if ("if (levelButton == null)" not in levels_body
+            or 'loadingScreen.Load("LevelSelect");' not in levels_body
+            or "KPI.ClickLevelMenu();" not in levels_body
+            or "if (loadingScreen == null)" not in levels_body):
+        raise SystemExit("Home.OnLevels did not preserve the original LevelSelect load and native null guards.")
+    credits_body = method_body(home, "OnCredits")
+    if ("if (creditsButton == null)" not in credits_body
+            or 'loadingScreen.Load("Credits");' not in credits_body
+            or "KPI.ScreenVisit(ScreenName.Credits);" not in credits_body
+            or "if (loadingScreen == null)" not in credits_body):
+        raise SystemExit("Home.OnCredits did not preserve the original Credits load and native null guards.")
     shoot = EXPORT / "Shoot.cs"
     first_point = method_body(shoot, "FirstPoint")
     if "CollectionExtensions.Any(middlePoints)" not in first_point or "return source.transform.position;" not in first_point:
@@ -319,6 +331,7 @@ def main():
     print("PASS: Home.OnPlay restores the original next-level scene navigation.")
     print("PASS: Save.GetNextLevel restores the original 40-level progression rollover.")
     print("PASS: FMODUtils.Play matches the original parameter and spatial-emitter lifecycle.")
+    print("PASS: Home.OnLevels and Home.OnCredits preserve original scene loads and null guards.")
     report = json.loads((ROOT / "verified-gameplay-restoration.json").read_text(encoding="utf-8"))
     print("RESTORATION ERRORS:", json.dumps(report.get("errors", []), indent=2))
     shoot_source = ROOT / "decompiled-gameplay/Shoot.cs"
