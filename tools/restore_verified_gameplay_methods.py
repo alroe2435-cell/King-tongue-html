@@ -113,15 +113,15 @@ MANUAL_NATIVE_RESTORATIONS = {
                   "FUN_009b5e50(param_1 + 0xe8,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\\tx20, x0, #0x78",
-                  "mov\\tw1, wzr",
-                  "mov\\tx2, xzr",
-                  "bl\\t8b5b94",
-                  "mov\\tx1, xzr",
-                  "bl\\t8b5e50",
-                  "add\\tx19, x19, #0xe8",
-                  "bl\\t8b5b94",
-                  "b\\t8b5e50"
+                  "add\tx20, x0, #0x78",
+                  "mov\tw1, wzr",
+                  "mov\tx2, xzr",
+                  "bl\t8b5b94",
+                  "mov\tx1, xzr",
+                  "bl\t8b5e50",
+                  "add\tx19, x19, #0xe8",
+                  "bl\t8b5b94",
+                  "b\t8b5e50"
         ],
         "dump_fragments": [
                   "protected EventInstance m_projectile; // 0x78",
@@ -151,15 +151,15 @@ MANUAL_NATIVE_RESTORATIONS = {
                   "FUN_009b5e50(param_1 + 0xe8,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\\tx20, x0, #0x78",
-                  "mov\\tw1, wzr",
-                  "mov\\tx2, xzr",
-                  "bl\\t8b5b94",
-                  "mov\\tx1, xzr",
-                  "bl\\t8b5e50",
-                  "add\\tx19, x19, #0xe8",
-                  "bl\\t8b5b94",
-                  "b\\t8b5e50"
+                  "add\tx20, x0, #0x78",
+                  "mov\tw1, wzr",
+                  "mov\tx2, xzr",
+                  "bl\t8b5b94",
+                  "mov\tx1, xzr",
+                  "bl\t8b5e50",
+                  "add\tx19, x19, #0xe8",
+                  "bl\t8b5b94",
+                  "b\t8b5e50"
         ],
         "dump_fragments": [
                   "protected EventInstance m_projectile; // 0x78",
@@ -189,15 +189,15 @@ MANUAL_NATIVE_RESTORATIONS = {
                   "FUN_009b5e50(param_1 + 0xe0,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\\tx20, x0, #0x78",
-                  "mov\\tw1, wzr",
-                  "mov\\tx2, xzr",
-                  "bl\\t8b5b94",
-                  "mov\\tx1, xzr",
-                  "bl\\t8b5e50",
-                  "add\\tx19, x19, #0xe0",
-                  "bl\\t8b5b94",
-                  "b\\t8b5e50"
+                  "add\tx20, x0, #0x78",
+                  "mov\tw1, wzr",
+                  "mov\tx2, xzr",
+                  "bl\t8b5b94",
+                  "mov\tx1, xzr",
+                  "bl\t8b5e50",
+                  "add\tx19, x19, #0xe0",
+                  "bl\t8b5b94",
+                  "b\t8b5e50"
         ],
         "dump_fragments": [
                   "protected EventInstance m_projectile; // 0x78",
@@ -227,15 +227,15 @@ MANUAL_NATIVE_RESTORATIONS = {
                   "FUN_009b5e50(param_1 + 0xf0,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\\tx20, x0, #0x78",
-                  "mov\\tw1, wzr",
-                  "mov\\tx2, xzr",
-                  "bl\\t8b5b94",
-                  "mov\\tx1, xzr",
-                  "bl\\t8b5e50",
-                  "add\\tx19, x19, #0xf0",
-                  "bl\\t8b5b94",
-                  "b\\t8b5e50"
+                  "add\tx20, x0, #0x78",
+                  "mov\tw1, wzr",
+                  "mov\tx2, xzr",
+                  "bl\t8b5b94",
+                  "mov\tx1, xzr",
+                  "bl\t8b5e50",
+                  "add\tx19, x19, #0xf0",
+                  "bl\t8b5b94",
+                  "b\t8b5e50"
         ],
         "dump_fragments": [
                   "protected EventInstance m_projectile; // 0x78",
@@ -258,12 +258,12 @@ MANUAL_NATIVE_RESTORATIONS = {
                   "FUN_009b5e50(param_1 + 0x78,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\\tx19, x0, #0x78",
-                  "mov\\tw1, wzr",
-                  "mov\\tx2, xzr",
-                  "bl\\t8b5b94",
-                  "mov\\tx1, xzr",
-                  "b\\t8b5e50"
+                  "add\tx19, x0, #0x78",
+                  "mov\tw1, wzr",
+                  "mov\tx2, xzr",
+                  "bl\t8b5b94",
+                  "mov\tx1, xzr",
+                  "b\t8b5e50"
         ],
         "dump_fragments": [
                   "protected EventInstance m_projectile; // 0x78"
@@ -288,13 +288,13 @@ MANUAL_NATIVE_RESTORATIONS = {
                   "KingTongueMain_public_static_void_ResetTimeScale_8E19C8(0);"
         ],
         "native_disassembly_fragments": [
-                  "add\\tx19, x0, #0xa0",
-                  "mov\\tw1, wzr",
-                  "mov\\tx2, xzr",
-                  "bl\\t8b5b94",
-                  "mov\\tx1, xzr",
-                  "bl\\t8b5e50",
-                  "b\\t8e19c8"
+                  "add\tx19, x0, #0xa0",
+                  "mov\tw1, wzr",
+                  "mov\tx2, xzr",
+                  "bl\t8b5b94",
+                  "mov\tx1, xzr",
+                  "bl\t8b5e50",
+                  "b\t8e19c8"
         ],
         "dump_fragments": [
                   "private EventInstance mixPause; // 0xA0"
@@ -316,12 +316,12 @@ MANUAL_NATIVE_RESTORATIONS = {
                   "FUN_009b5e50(param_1 + 0x48,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\\tx19, x0, #0x48",
-                  "mov\\tw1, #0x1",
-                  "mov\\tx2, xzr",
-                  "bl\\t8b5b94",
-                  "mov\\tx1, xzr",
-                  "b\\t8b5e50"
+                  "add\tx19, x0, #0x48",
+                  "mov\tw1, #0x1",
+                  "mov\tx2, xzr",
+                  "bl\t8b5b94",
+                  "mov\tx1, xzr",
+                  "b\t8b5e50"
         ],
         "dump_fragments": [
                   "private EventInstance m_waitingPlayerLp; // 0x48"
