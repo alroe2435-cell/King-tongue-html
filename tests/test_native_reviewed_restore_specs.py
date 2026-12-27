@@ -672,5 +672,57 @@ class NativeReviewedShootTests(unittest.TestCase):
         self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
 
 
+    def test_home_levels_and_credits_navigation_keep_native_null_guards(self):
+        cases = [
+            (
+                ("Home", "OnLevels", ""),
+                "LevelSelect",
+                "levelButton",
+                "if (levelButton != null) FMODUtils.Play(Sounds.uiBtnStart, false, levelButton.transform); LoadingScreen.instance.Load(\"LevelSelect\"); KPI.ClickLevelMenu();",
+                "KPI.ClickLevelMenu();",
+                "9082e4",
+            ),
+            (
+                ("Home", "OnCredits", ""),
+                "Credits",
+                "creditsButton",
+                "if (creditsButton != null) FMODUtils.Play(Sounds.uiBtnStart, false, creditsButton.transform); LoadingScreen.instance.Load(\"Credits\"); KPI.ScreenVisit(ScreenName.Credits);",
+                "KPI.ScreenVisit(ScreenName.Credits);",
+                "9083ac",
+            ),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dump_path = root / "dump.cs"
+            source_dir = root / "decompiled-gameplay"
+            source_dir.mkdir()
+            build_settings = root / "assetripper-export/ExportedProject/ProjectSettings/EditorBuildSettings.asset"
+            build_settings.parent.mkdir(parents=True)
+            build_settings.write_text(
+                "path: Assets/Levels/LevelSelect.unity\npath: Assets/Levels/Credits.unity\n",
+                encoding="utf-8",
+            )
+            for key, scene, button, old_body, analytics, _ in cases:
+                with self.subTest(method=key):
+                    self.assertIn(key, METHODS)
+                    spec = MANUAL_NATIVE_RESTORATIONS[key]
+                    self.assertIn(f"if ({button} == null)", spec["body"])
+                    self.assertIn(f'loadingScreen.Load("{scene}");', spec["body"])
+                    self.assertIn(analytics, spec["body"])
+                    self.assertTrue(approved_non_stub_replacement(old_body, spec))
+                    self.assertFalse(approved_non_stub_replacement("return;", spec))
+                    source = "\n".join(spec["source_fragments"])
+                    native = "\n".join(spec["native_fragments"])
+                    disassembly = "\n".join(spec["native_disassembly_fragments"])
+                    dump = "\n".join(spec["dump_fragments"])
+                    dump_path.write_text(dump, encoding="utf-8")
+                    with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path), \
+                         patch("tools.restore_verified_gameplay_methods.ROOT", root):
+                        self.assertEqual(
+                            verify_manual_native_candidate(spec, source, native, disassembly),
+                            [],
+                        )
+
+
 if __name__ == "__main__":
     unittest.main()

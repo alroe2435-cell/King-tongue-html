@@ -98,6 +98,8 @@ METHODS = [
     ("Camera2D", "SetAspectRatio", ""),
     # Clean Cpp2IL bodies corroborated by the exact original ARM64 method mapping.
     ("Save", "GetNextLevel", ""),
+    ("Home", "OnLevels", ""),
+    ("Home", "OnCredits", ""),
     ("Home", "OnPlay", ""),
     ("Home", "OnBuyIAP", ""),
     ("Home", "OnGameCenter", ""),
@@ -314,6 +316,127 @@ MANUAL_NATIVE_RESTORATIONS = {
         "related_native_fragments": [
             "FUN_009b5b10",
             "FUN_009b55cc",
+        ],
+        "field_offsets": {},
+    },
+    ("Home", "OnLevels", ""): {
+        "body": """
+        if (levelButton == null)
+        {
+            throw new NullReferenceException();
+        }
+        Transform transform = levelButton.transform;
+        FMODUtils.Play(Sounds.uiBtnStart, update3DAttributes: false, transform);
+        LoadingScreen loadingScreen = LoadingScreen.instance;
+        if (loadingScreen == null)
+        {
+            throw new NullReferenceException();
+        }
+        loadingScreen.Load("LevelSelect");
+        KPI.ClickLevelMenu();
+    """,
+        "source_fragments": [
+            "levelButton.transform;",
+            "FMODUtils.Play(Sounds.uiBtnStart, update3DAttributes: false, transform);",
+            "NoteDecompilerIssue(\"Unmanaged memory load: [2383678]\");",
+            "instance.Load(levelName);",
+            "KPI.ClickLevelMenu();",
+        ],
+        "native_fragments": [
+            "if (*(long *)(param_1 + 0x20) != 0)",
+            "FMODUtils_public_static_EventInstance_Play_Sounds_sound_bool_update3DAttributes_Transform__8C9B24",
+            "lVar2 = LoadingScreen_public_static_LoadingScreen_get_instance_90E6D4(0);",
+            "if (lVar2 != 0)",
+            "LoadingScreen_public_bool_Load_string_levelName_90E8BC",
+            "KPI_public_static_void_ClickLevelMenu_8E9B68(0);",
+            "PTR_DAT_02483678",
+            "FUN_008059b4();",
+        ],
+        "native_disassembly_fragments": [
+            "f9401260",
+            "b4000280",
+            "943f32ac",
+            "528001a0",
+            "97ff05fd",
+            "940018e7",
+            "b4000140",
+            "9400195b",
+            "17ff8602",
+        ],
+        "dump_fragments": [
+            "public Button levelButton; // 0x20",
+            "private void OnLevels() { }",
+            "public bool Load(string levelName) { }",
+            "public static void ClickLevelMenu() { }",
+        ],
+        "project_fragments": {
+            "ProjectSettings/EditorBuildSettings.asset": [
+                "path: Assets/Levels/LevelSelect.unity",
+            ],
+        },
+        "replace_existing_body_if_matches": [
+            "if (levelButton != null) FMODUtils.Play(Sounds.uiBtnStart, false, levelButton.transform); LoadingScreen.instance.Load(\"LevelSelect\"); KPI.ClickLevelMenu();",
+        ],
+        "field_offsets": {},
+    },
+    ("Home", "OnCredits", ""): {
+        "body": """
+        if (creditsButton == null)
+        {
+            throw new NullReferenceException();
+        }
+        Transform transform = creditsButton.transform;
+        FMODUtils.Play(Sounds.uiBtnStart, update3DAttributes: false, transform);
+        LoadingScreen loadingScreen = LoadingScreen.instance;
+        if (loadingScreen == null)
+        {
+            throw new NullReferenceException();
+        }
+        loadingScreen.Load("Credits");
+        KPI.ScreenVisit(ScreenName.Credits);
+    """,
+        "source_fragments": [
+            "playButton.transform;",
+            "FMODUtils.Play(Sounds.uiBtnStart, update3DAttributes: false, transform);",
+            "NoteDecompilerIssue(\"Unmanaged memory load: [2393518]\");",
+            "instance.Load(levelName);",
+            "KPI.ScreenVisit(ScreenName.Credits);",
+        ],
+        "native_fragments": [
+            "if (*(long *)(param_1 + 0x18) != 0)",
+            "FMODUtils_public_static_EventInstance_Play_Sounds_sound_bool_update3DAttributes_Transform__8C9B24",
+            "lVar2 = LoadingScreen_public_static_LoadingScreen_get_instance_90E6D4(0);",
+            "if (lVar2 != 0)",
+            "LoadingScreen_public_bool_Load_string_levelName_90E8BC",
+            "KPI_public_static_void_ScreenVisit_ScreenName_screen_8E9B8C(6,0);",
+            "PTR_DAT_02493518",
+            "FUN_008059b4();",
+        ],
+        "native_disassembly_fragments": [
+            "f9400e60",
+            "b40002a0",
+            "943f327a",
+            "528001a0",
+            "97ff05cb",
+            "940018b5",
+            "b4000160",
+            "94001929",
+            "17ff85d8",
+        ],
+        "dump_fragments": [
+            "public Button creditsButton; // 0x18",
+            "private void OnCredits() { }",
+            "public bool Load(string levelName) { }",
+            "public static void ScreenVisit(ScreenName screen) { }",
+            "public const ScreenName Credits = 6;",
+        ],
+        "project_fragments": {
+            "ProjectSettings/EditorBuildSettings.asset": [
+                "path: Assets/Levels/Credits.unity",
+            ],
+        },
+        "replace_existing_body_if_matches": [
+            "if (creditsButton != null) FMODUtils.Play(Sounds.uiBtnStart, false, creditsButton.transform); LoadingScreen.instance.Load(\"Credits\"); KPI.ScreenVisit(ScreenName.Credits);",
         ],
         "field_offsets": {},
     },
