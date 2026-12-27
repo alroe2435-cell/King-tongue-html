@@ -139,11 +139,11 @@ def replace_constructor(text: str, class_name: str, body: str):
     if not span: return text, False
     start, end = span
     block = text[start:end]
-    match = re.search(rf"(?m)^[ \\t]*(?:public|private|protected|internal)\\s+{re.escape(class_name)}\\s*\\([^)]*\\)\\s*\\{{", block)
+    match = re.search(rf"(?m)^[ \t]*(?:public|private|protected|internal)\s+{re.escape(class_name)}\s*\([^)]*\)\s*\{{", block)
     if not match: return text, False
     opening = start + match.end() - 1
     closing = block_end(text, opening) - 1
-    replacement = "{\\n" + body.strip("\\n") + "\\n\\t}"
+    replacement = "{\n" + body.strip("\n") + "\n\t}"
     return text[:opening] + replacement + text[closing + 1:], True
 
 
@@ -237,7 +237,7 @@ def restore_save_progression(root: Path):
     # ResetData's native body clears pending queues, resets preferredPlayer,
     # creates an empty Data object, then creates only the requested test levels.
     data_span = find_class_body(text, "Data", "Save")
-    data_ctor_ready = bool(data_span and re.search(r"(?m)^\\s*public Data\\s*\\(", text[data_span[0]:data_span[1]]))
+    data_ctor_ready = bool(data_span and re.search(r"(?m)^\s*public Data\s*\(", text[data_span[0]:data_span[1]]))
     if (reset and data_ctor_ready
             and "FUN_019c0568" in reset["text"]
             and "FUN_019c04e0" in reset["text"]
