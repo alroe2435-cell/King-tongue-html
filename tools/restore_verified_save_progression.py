@@ -173,6 +173,8 @@ def restore_save_progression(root: Path):
         return []
 
     report = []
+    save_ctor = evidence_row(root, summary, native, "Save", SAVE_METHODS[".ctor"])
+    reset = evidence_row(root, summary, native, "Save", SAVE_METHODS["ResetData"])
     def has(class_name, rva, fragments=()):
         row = evidence_row(root, summary, native, class_name, rva)
         return bool(row and all(fragment in row["text"] for fragment in fragments))
@@ -284,8 +286,6 @@ def restore_save_progression(root: Path):
 
     # The original Save constructor falls back to ResetData(0); it does not
     # pre-populate all 40 levels. Remove only the known non-original loop.
-    save_ctor = evidence_row(root, summary, native, "Save", SAVE_METHODS[".ctor"])
-    reset = evidence_row(root, summary, native, "Save", SAVE_METHODS["ResetData"])
     if (save_ctor and "Save_public_void_ResetData_int_levelCompletedCount_8F8B5C(param_1,0)" in save_ctor["text"]
             and reset and "Save_private_void_CheckIntegrity_8F8FFC" in reset["text"]
             and "Save_private_void_LocalSave_8F9AE8" in reset["text"]):
