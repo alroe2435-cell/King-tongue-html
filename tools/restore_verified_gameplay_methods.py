@@ -1377,7 +1377,8 @@ ALLOWED_CLASSES = {
     "LevelData", "WaveData", "WaveMobData", "GameplayTweaker",
     "Bananaballon", "Bananabunker", "Bananacopter", "BananaDino",
     "Bananagrenade", "Bananapichon", "Bananazooka", "Banazai",
-    "Element", "Resetable", "FirePreview"
+    "Element", "Resetable", "FirePreview",
+    "Score", "Timer", "Pause", "PowerFeedback", "MobScore", "KPI"
 }
 
 
