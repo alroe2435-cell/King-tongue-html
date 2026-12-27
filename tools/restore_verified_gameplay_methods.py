@@ -44,6 +44,8 @@ METHODS = [
     ("WalkingMob", "FireComplete", ""),
     ("WalkingMob", "ApparitionComplete", ""),
     ("Victory", "OnDisable", ""),
+    ("Bumper", "Awake", ""),
+    ("InfiniteSpike", "Activate", ""),
     # Additional field-only Player methods. Each still passes the same
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
     ("Player", "GetInteractivity", ""),
@@ -98,6 +100,70 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Bumper", "Awake", ""): {
+        "body": """
+        UpdateLayer();
+        animator = GetComponent<Animator>();
+    """,
+        "source_fragments": [
+            "UpdateLayer();",
+            "Method not found @AE4838",
+            "Method not found @705844",
+        ],
+        "native_fragments": [
+            "Bumper_private_void_UpdateLayer_8CA0DC(param_1);",
+            "uVar2 = FUN_00be4838(param_1,*(undefined8 *)puVar1);",
+            "*(undefined8 *)(param_1 + 0x28) = uVar2;",
+            "thunk_FUN_008762bc((undefined8 *)(param_1 + 0x28),uVar2);",
+        ],
+        "native_disassembly_fragments": [
+            "bl\t8ca0dc",
+            "ldr\tx1, [x20]",
+            "bl\tae4838",
+            "str\tx0, [x19, #40]!",
+            "b\t705844",
+        ],
+        "dump_fragments": [
+            "private Animator animator; // 0x28",
+            "public T GetComponent<T>() { }",
+            "|-RVA: 0xAE4838 Offset: 0xAE4838 VA: 0xAE4838",
+        ],
+        "field_offsets": {},
+    },
+    ("InfiniteSpike", "Activate", ""): {
+        "body": """
+        Animator animator = this.animator;
+        activated = true;
+        animator.SetTrigger("Activate");
+    """,
+        "source_fragments": [
+            "Animator animator = this.animator;",
+            "activated = true;",
+            "animator.SetTrigger((string)trigger);",
+        ],
+        "native_fragments": [
+            "*(undefined1 *)(param_1 + 0x20) = 1;",
+            "FUN_019b42e4(*(long *)(param_1 + 0x18),*(undefined8 *)PTR_DAT_02481440,0);",
+        ],
+        "native_disassembly_fragments": [
+            "ldr\tx0, [x19, #24]",
+            "strb\tw8, [x19, #32]",
+            "ldr\tx1, [x8]",
+            "b\t18b42e4",
+        ],
+        "dump_fragments": [
+            "private Animator animator; // 0x18",
+            "private bool activated; // 0x20",
+        ],
+        "asset_fragments": {
+            "AnimatorController/SpikeController.controller": [
+                "m_Name: SpikeController",
+                "m_Name: Activate",
+                "m_Type: 9",
+            ],
+        },
+        "field_offsets": {},
+    },
     # Vtable offset 0x348 maps to WalkingMob.set_falling(bool), metadata slot 33.
     # The original dispatch passes true after the base apparition-complete callback.
     ("WalkingMob", "ApparitionComplete", ""): {
@@ -1861,6 +1927,13 @@ def verify_manual_native_candidate(spec: dict, source_body: str, native_text: st
     ):
         failures.append("Related native callback body does not contain the reviewed Animator/event evidence.")
     dump = DUMP_PATH.read_text(encoding="utf-8", errors="replace") if DUMP_PATH.is_file() else ""
+    asset_root = ROOT / "assetripper-export/ExportedProject/Assets"
+    for relative_path, fragments in spec.get("asset_fragments", {}).items():
+        asset_path = asset_root / relative_path
+        asset_text = asset_path.read_text(encoding="utf-8", errors="replace") if asset_path.is_file() else ""
+        missing_asset = [fragment for fragment in fragments if fragment not in asset_text]
+        if missing_asset:
+            failures.append(f"Unity asset evidence missing from {relative_path}: " + " | ".join(missing_asset))
     bases = {"Mob": "Element", "Element": "Resetable", "Shoot": "MonoBehaviour", "Player": "MonoBehaviour", "Camera2D": "MonoBehaviour", "Feedback": "MonoBehaviour"}
     for fragment in spec.get("dump_fragments", []):
         if fragment not in dump:

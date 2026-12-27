@@ -310,5 +310,34 @@ class NativeReviewedShootTests(unittest.TestCase):
                 self.assertTrue(any("disassembly is missing" in item for item in failures))
 
 
+    def test_bumper_animator_binding_and_spike_trigger_use_original_assets(self):
+        for key in [("Bumper", "Awake", ""), ("InfiniteSpike", "Activate", "")]:
+            with self.subTest(method=key):
+                self.assertIn(key, METHODS)
+                spec = MANUAL_NATIVE_RESTORATIONS[key]
+                source = "\n".join(spec["source_fragments"])
+                native = "\n".join(spec["native_fragments"])
+                disassembly = "\n".join(spec["native_disassembly_fragments"])
+                dump = "\n".join(spec["dump_fragments"])
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    dump_path = root / "dump.cs"
+                    dump_path.write_text(dump, encoding="utf-8")
+                    asset_root = root / "assetripper-export/ExportedProject/Assets"
+                    for relative_path, fragments in spec.get("asset_fragments", {}).items():
+                        asset_path = asset_root / relative_path
+                        asset_path.parent.mkdir(parents=True, exist_ok=True)
+                        asset_path.write_text("\n".join(fragments), encoding="utf-8")
+                    with patch("tools.restore_verified_gameplay_methods.ROOT", root):
+                        with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                            self.assertEqual(
+                                verify_manual_native_candidate(spec, source, native, disassembly),
+                                [],
+                            )
+                            broken = native.replace(spec["native_fragments"][-1], "wrong_native_call", 1)
+                            failures = verify_manual_native_candidate(spec, source, broken, disassembly)
+                self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
+
+
 if __name__ == "__main__":
     unittest.main()
