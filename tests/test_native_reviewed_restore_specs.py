@@ -528,5 +528,44 @@ class NativeReviewedShootTests(unittest.TestCase):
         self.assertTrue(any("Original ARM64 disassembly is missing" in item for item in failures))
 
 
+    def test_home_on_play_loads_next_original_level_scene(self):
+        key = ("Home", "OnPlay", "")
+        self.assertIn(key, METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        self.assertIn('"level" + save.GetNextLevel().ToString()', spec["body"])
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
+        dump = "\n".join(spec["dump_fragments"])
+        related_native = ["PTR_DAT_0246ed10 FUN_011dfa04"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dump_path = root / "dump.cs"
+            dump_path.write_text(dump, encoding="utf-8")
+            source_dir = root / "decompiled-gameplay"
+            source_dir.mkdir()
+            (source_dir / "Level.cs").write_text(
+                'Cpp2ILHelpers.NoteDecompilerIssue("Unmanaged memory load: [236ED10]");\n'
+                "if (!text.StartsWith((string)value))\n"
+                "string s = text2.Substring(5);\n",
+                encoding="utf-8",
+            )
+            build_settings = root / "assetripper-export/ExportedProject/ProjectSettings/EditorBuildSettings.asset"
+            build_settings.parent.mkdir(parents=True)
+            build_settings.write_text(
+                "path: Assets/Levels/level0.unity\npath: Assets/Levels/level40.unity\n",
+                encoding="utf-8",
+            )
+            with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path), \
+                 patch("tools.restore_verified_gameplay_methods.SOURCE_DIR", source_dir), \
+                 patch("tools.restore_verified_gameplay_methods.ROOT", root):
+                self.assertEqual(
+                    verify_manual_native_candidate(
+                        spec, source, native, disassembly, related_native
+                    ),
+                    [],
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
