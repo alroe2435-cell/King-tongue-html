@@ -127,6 +127,7 @@ MANUAL_NATIVE_RESTORATIONS = {
         ],
         "native_fragments": [
             "FUN_01a532a8(param_2,*(undefined8 *)(param_1 + 0xc0),0);",
+            "(**(code **)(*param_2 + 0x2a8))",
             "(0x3f800000,0x3f800000,0x3f800000,0x3f800000,param_2,*(undefined8 *)(*param_2 + 0x2b0));",
             "lVar2 = FUN_00be4838(param_2,*(undefined8 *)puVar1);",
             "FUN_019d6d3c(lVar2,1,0);",
