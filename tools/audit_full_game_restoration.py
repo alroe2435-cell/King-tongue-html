@@ -17,6 +17,8 @@ RESTORED = {
     "already_restored",
     "already_restored_auto_property",
     "already_restored_constant_override",
+    "restored_from_verified_native",
+    "corrected_from_verified_native",
 }
 DOMAINS = {
     "player_and_combat": {"Player"},
@@ -50,6 +52,7 @@ def build_report(root: Path = ROOT) -> dict:
     restoration = read_json(root / "verified-gameplay-restoration.json")
     auto_properties = read_json(root / "verified-auto-property-accessors.json")
     constant_overrides = read_json(root / "verified-constant-overrides.json")
+    save_progression = read_json(root / "verified-save-progression-restoration.json")
     scene_inventory = read_json(root / "assetripper-scene-script-inventory.json")
     methods = cross.get("methods", [])
     restored_rows = restoration.get("methods", [])
@@ -65,6 +68,10 @@ def build_report(root: Path = ROOT) -> dict:
     for row in constant_override_rows:
         key = (str(row.get("class")), str(row.get("method")), str(row.get("parameters", "")).strip())
         restored_lookup[key] = {"status": "already_restored_constant_override"}
+    save_progression_rows = save_progression.get("methods", [])
+    for row in save_progression_rows:
+        key = (str(row.get("class")), str(row.get("method")), str(row.get("parameters", "")).strip())
+        restored_lookup[key] = {"status": row.get("status", "restored_from_verified_native")}
 
     domain_rows = []
     recovery_queue = []
@@ -139,6 +146,7 @@ def build_report(root: Path = ROOT) -> dict:
         "playable": False,
         "auto_property_accessor_count": len(auto_property_rows),
         "verified_constant_override_count": len(constant_override_rows),
+        "verified_save_progression_method_count": len(save_progression_rows),
         "method_coverage": {
             "total_core_methods": total_methods,
             "restored_methods": total_restored,
