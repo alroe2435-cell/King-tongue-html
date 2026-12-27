@@ -442,5 +442,28 @@ class NativeReviewedShootTests(unittest.TestCase):
                 self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
 
 
+    def test_victory_medal_sprite_restores_original_ui_component_state(self):
+        key = ("Victory", "SetMedalSprite", "Image emptyMedal")
+        self.assertIn(key, METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
+        dump = "\n".join(spec["dump_fragments"])
+        self.assertIn("emptyMedal.color = Color.white;", spec["body"])
+        self.assertIn("behaviour.enabled = true;", spec["body"])
+        with tempfile.TemporaryDirectory() as directory:
+            dump_path = Path(directory) / "dump.cs"
+            dump_path.write_text(dump, encoding="utf-8")
+            with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                self.assertEqual(
+                    verify_manual_native_candidate(spec, source, native, disassembly),
+                    [],
+                )
+                broken = native.replace(spec["native_fragments"][-1], "wrong_native_call", 1)
+                failures = verify_manual_native_candidate(spec, source, broken, disassembly)
+        self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
+
+
 if __name__ == "__main__":
     unittest.main()
