@@ -31,6 +31,10 @@ on:
       - "wasm/test_recovered_core.js"
       - "wasm/recovered_core.cpp"
       - "tools/ghidra-scripts/DecompileGameplay.py"
+      - "tools/restore_verified_constant_overrides.py"
+      - "tests/test_verified_constant_overrides.py"
+      - "tools/audit_full_game_restoration.py"
+      - "tests/test_full_game_restoration_audit.py"
 
 permissions:
   contents: read
@@ -70,6 +74,8 @@ jobs:
             tools/build_wasm_recovery_manifest.py \
             tools/verify_wasm_primitives.py \
             tools/restore_verified_gameplay_methods.py \
+            tools/restore_verified_constant_overrides.py \
+            tools/audit_full_game_restoration.py \
             tools/validate_unity_reconstruction_project.py \
             tests/test_dynamic_gameplay_restore.py \
             tests/test_animator_parameters.py \
@@ -85,6 +91,8 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_unity_project_validator.py'
           python3 -m unittest discover -s tests -p 'test_extract_il2cpp_game_api.py'
           python3 -m unittest discover -s tests -p 'test_animator_parameters.py'
+          python3 -m unittest discover -s tests -p 'test_verified_constant_overrides.py'
+          python3 -m unittest discover -s tests -p 'test_full_game_restoration_audit.py'
 
       - name: Download and verify the exact original release
         env:
@@ -691,6 +699,14 @@ jobs:
       - name: Check genuine Unity WebGL project readiness
         run: |
           set -euo pipefail
+          if [ -s diagnostics/reconstructed-project/UnityProject/Assets/Scripts/Assembly-CSharp/BananaDino.cs ] && [ -s diagnostics/native-gameplay-disassembly/native-gameplay-disassembly.json ] && [ -s diagnostics/cross-system-gameplay-audit/cross-system-gameplay-audit.json ]; then
+            python3 tools/restore_verified_constant_overrides.py --root diagnostics
+            mkdir -p diagnostics/reconstructed-project/UnityProject/Assets/RecoveredMetadata
+            cp diagnostics/verified-constant-overrides.json diagnostics/reconstructed-project/UnityProject/Assets/RecoveredMetadata/VerifiedConstantOverrides.json
+            python3 tools/audit_full_game_restoration.py
+          else
+            echo "Verified constant override recovery skipped: original project or native method evidence unavailable."
+          fi
           python3 tools/check_webgl_readiness.py
 
       - name: Audit unresolved Unity sprite and animator pointers
