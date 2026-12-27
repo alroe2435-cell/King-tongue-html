@@ -94,237 +94,237 @@ MANUAL_NATIVE_RESTORATIONS = {
     ("Bananaballon", "OnDestroy", ""): {
         "body": """
         m_projectile.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                m_projectile.release();
-                engine.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                engine.release();
+        m_projectile.release();
+        engine.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        engine.release();
     """,
         "source_fragments": [
-                  "EventInstance eventInstance = (EventInstance)(this + 120);",
-                  "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance)->release();",
-                  "EventInstance eventInstance2 = (EventInstance)(this + 232);",
-                  "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance2)->release();"
+          "EventInstance eventInstance = (EventInstance)(this + 120);",
+          "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance)->release();",
+          "EventInstance eventInstance2 = (EventInstance)(this + 232);",
+          "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance2)->release();"
         ],
         "native_fragments": [
-                  "FUN_009b5b94(param_1 + 0x78,0,0);",
-                  "FUN_009b5e50(param_1 + 0x78,0);",
-                  "FUN_009b5b94(param_1 + 0xe8,0,0);",
-                  "FUN_009b5e50(param_1 + 0xe8,0);"
+          "FUN_009b5b94(param_1 + 0x78,0,0);",
+          "FUN_009b5e50(param_1 + 0x78,0);",
+          "FUN_009b5b94(param_1 + 0xe8,0,0);",
+          "FUN_009b5e50(param_1 + 0xe8,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\tx20, x0, #0x78",
-                  "mov\tw1, wzr",
-                  "mov\tx2, xzr",
-                  "bl\t8b5b94",
-                  "mov\tx1, xzr",
-                  "bl\t8b5e50",
-                  "add\tx19, x19, #0xe8",
-                  "bl\t8b5b94",
-                  "b\t8b5e50"
+          "add\tx20, x0, #0x78",
+          "mov\tw1, wzr",
+          "mov\tx2, xzr",
+          "bl\t8b5b94",
+          "mov\tx1, xzr",
+          "bl\t8b5e50",
+          "add\tx19, x19, #0xe8",
+          "bl\t8b5b94",
+          "b\t8b5e50"
         ],
         "dump_fragments": [
-                  "protected EventInstance m_projectile; // 0x78",
-                  "private EventInstance engine; // 0xE8"
+          "protected EventInstance m_projectile; // 0x78",
+          "private EventInstance engine; // 0xE8"
         ],
         "field_offsets": {},
     },
     ("Bananacopter", "OnDestroy", ""): {
         "body": """
         m_projectile.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                m_projectile.release();
-                helico.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                helico.release();
+        m_projectile.release();
+        helico.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        helico.release();
     """,
         "source_fragments": [
-                  "EventInstance eventInstance = (EventInstance)(this + 120);",
-                  "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance)->release();",
-                  "EventInstance eventInstance2 = (EventInstance)(this + 232);",
-                  "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance2)->release();"
+          "EventInstance eventInstance = (EventInstance)(this + 120);",
+          "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance)->release();",
+          "EventInstance eventInstance2 = (EventInstance)(this + 232);",
+          "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance2)->release();"
         ],
         "native_fragments": [
-                  "FUN_009b5b94(param_1 + 0x78,0,0);",
-                  "FUN_009b5e50(param_1 + 0x78,0);",
-                  "FUN_009b5b94(param_1 + 0xe8,0,0);",
-                  "FUN_009b5e50(param_1 + 0xe8,0);"
+          "FUN_009b5b94(param_1 + 0x78,0,0);",
+          "FUN_009b5e50(param_1 + 0x78,0);",
+          "FUN_009b5b94(param_1 + 0xe8,0,0);",
+          "FUN_009b5e50(param_1 + 0xe8,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\tx20, x0, #0x78",
-                  "mov\tw1, wzr",
-                  "mov\tx2, xzr",
-                  "bl\t8b5b94",
-                  "mov\tx1, xzr",
-                  "bl\t8b5e50",
-                  "add\tx19, x19, #0xe8",
-                  "bl\t8b5b94",
-                  "b\t8b5e50"
+          "add\tx20, x0, #0x78",
+          "mov\tw1, wzr",
+          "mov\tx2, xzr",
+          "bl\t8b5b94",
+          "mov\tx1, xzr",
+          "bl\t8b5e50",
+          "add\tx19, x19, #0xe8",
+          "bl\t8b5b94",
+          "b\t8b5e50"
         ],
         "dump_fragments": [
-                  "protected EventInstance m_projectile; // 0x78",
-                  "private EventInstance helico; // 0xE8"
+          "protected EventInstance m_projectile; // 0x78",
+          "private EventInstance helico; // 0xE8"
         ],
         "field_offsets": {},
     },
     ("Bananapichon", "OnDestroy", ""): {
         "body": """
         m_projectile.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                m_projectile.release();
-                engine.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                engine.release();
+        m_projectile.release();
+        engine.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        engine.release();
     """,
         "source_fragments": [
-                  "EventInstance eventInstance = (EventInstance)(this + 120);",
-                  "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance)->release();",
-                  "EventInstance eventInstance2 = (EventInstance)(this + 224);",
-                  "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance2)->release();"
+          "EventInstance eventInstance = (EventInstance)(this + 120);",
+          "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance)->release();",
+          "EventInstance eventInstance2 = (EventInstance)(this + 224);",
+          "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance2)->release();"
         ],
         "native_fragments": [
-                  "FUN_009b5b94(param_1 + 0x78,0,0);",
-                  "FUN_009b5e50(param_1 + 0x78,0);",
-                  "FUN_009b5b94(param_1 + 0xe0,0,0);",
-                  "FUN_009b5e50(param_1 + 0xe0,0);"
+          "FUN_009b5b94(param_1 + 0x78,0,0);",
+          "FUN_009b5e50(param_1 + 0x78,0);",
+          "FUN_009b5b94(param_1 + 0xe0,0,0);",
+          "FUN_009b5e50(param_1 + 0xe0,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\tx20, x0, #0x78",
-                  "mov\tw1, wzr",
-                  "mov\tx2, xzr",
-                  "bl\t8b5b94",
-                  "mov\tx1, xzr",
-                  "bl\t8b5e50",
-                  "add\tx19, x19, #0xe0",
-                  "bl\t8b5b94",
-                  "b\t8b5e50"
+          "add\tx20, x0, #0x78",
+          "mov\tw1, wzr",
+          "mov\tx2, xzr",
+          "bl\t8b5b94",
+          "mov\tx1, xzr",
+          "bl\t8b5e50",
+          "add\tx19, x19, #0xe0",
+          "bl\t8b5b94",
+          "b\t8b5e50"
         ],
         "dump_fragments": [
-                  "protected EventInstance m_projectile; // 0x78",
-                  "private EventInstance engine; // 0xE0"
+          "protected EventInstance m_projectile; // 0x78",
+          "private EventInstance engine; // 0xE0"
         ],
         "field_offsets": {},
     },
     ("Banazai", "OnDestroy", ""): {
         "body": """
         m_projectile.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                m_projectile.release();
-                engine.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                engine.release();
+        m_projectile.release();
+        engine.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        engine.release();
     """,
         "source_fragments": [
-                  "EventInstance eventInstance = (EventInstance)(this + 120);",
-                  "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance)->release();",
-                  "EventInstance eventInstance2 = (EventInstance)(this + 240);",
-                  "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance2)->release();"
+          "EventInstance eventInstance = (EventInstance)(this + 120);",
+          "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance)->release();",
+          "EventInstance eventInstance2 = (EventInstance)(this + 240);",
+          "((EventInstance*)eventInstance2)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance2)->release();"
         ],
         "native_fragments": [
-                  "FUN_009b5b94(param_1 + 0x78,0,0);",
-                  "FUN_009b5e50(param_1 + 0x78,0);",
-                  "FUN_009b5b94(param_1 + 0xf0,0,0);",
-                  "FUN_009b5e50(param_1 + 0xf0,0);"
+          "FUN_009b5b94(param_1 + 0x78,0,0);",
+          "FUN_009b5e50(param_1 + 0x78,0);",
+          "FUN_009b5b94(param_1 + 0xf0,0,0);",
+          "FUN_009b5e50(param_1 + 0xf0,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\tx20, x0, #0x78",
-                  "mov\tw1, wzr",
-                  "mov\tx2, xzr",
-                  "bl\t8b5b94",
-                  "mov\tx1, xzr",
-                  "bl\t8b5e50",
-                  "add\tx19, x19, #0xf0",
-                  "bl\t8b5b94",
-                  "b\t8b5e50"
+          "add\tx20, x0, #0x78",
+          "mov\tw1, wzr",
+          "mov\tx2, xzr",
+          "bl\t8b5b94",
+          "mov\tx1, xzr",
+          "bl\t8b5e50",
+          "add\tx19, x19, #0xf0",
+          "bl\t8b5b94",
+          "b\t8b5e50"
         ],
         "dump_fragments": [
-                  "protected EventInstance m_projectile; // 0x78",
-                  "private EventInstance engine; // 0xF0"
+          "protected EventInstance m_projectile; // 0x78",
+          "private EventInstance engine; // 0xF0"
         ],
         "field_offsets": {},
     },
     ("Mob", "OnDestroy", ""): {
         "body": """
         m_projectile.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                m_projectile.release();
+        m_projectile.release();
     """,
         "source_fragments": [
-                  "EventInstance eventInstance = (EventInstance)(this + 120);",
-                  "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance)->release();"
+          "EventInstance eventInstance = (EventInstance)(this + 120);",
+          "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance)->release();"
         ],
         "native_fragments": [
-                  "FUN_009b5b94(param_1 + 0x78,0,0);",
-                  "FUN_009b5e50(param_1 + 0x78,0);"
+          "FUN_009b5b94(param_1 + 0x78,0,0);",
+          "FUN_009b5e50(param_1 + 0x78,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\tx19, x0, #0x78",
-                  "mov\tw1, wzr",
-                  "mov\tx2, xzr",
-                  "bl\t8b5b94",
-                  "mov\tx1, xzr",
-                  "b\t8b5e50"
+          "add\tx19, x0, #0x78",
+          "mov\tw1, wzr",
+          "mov\tx2, xzr",
+          "bl\t8b5b94",
+          "mov\tx1, xzr",
+          "b\t8b5e50"
         ],
         "dump_fragments": [
-                  "protected EventInstance m_projectile; // 0x78"
+          "protected EventInstance m_projectile; // 0x78"
         ],
         "field_offsets": {},
     },
     ("Pause", "OnDestroy", ""): {
         "body": """
         mixPause.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                mixPause.release();
-                KingTongueMain.ResetTimeScale();
+        mixPause.release();
+        KingTongueMain.ResetTimeScale();
     """,
         "source_fragments": [
-                  "EventInstance eventInstance = (EventInstance)(this + 160);",
-                  "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
-                  "((EventInstance*)eventInstance)->release();",
-                  "KingTongueMain.ResetTimeScale();"
+          "EventInstance eventInstance = (EventInstance)(this + 160);",
+          "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);",
+          "((EventInstance*)eventInstance)->release();",
+          "KingTongueMain.ResetTimeScale();"
         ],
         "native_fragments": [
-                  "FUN_009b5b94(param_1 + 0xa0,0,0);",
-                  "FUN_009b5e50(param_1 + 0xa0,0);",
-                  "KingTongueMain_public_static_void_ResetTimeScale_8E19C8(0);"
+          "FUN_009b5b94(param_1 + 0xa0,0,0);",
+          "FUN_009b5e50(param_1 + 0xa0,0);",
+          "KingTongueMain_public_static_void_ResetTimeScale_8E19C8(0);"
         ],
         "native_disassembly_fragments": [
-                  "add\tx19, x0, #0xa0",
-                  "mov\tw1, wzr",
-                  "mov\tx2, xzr",
-                  "bl\t8b5b94",
-                  "mov\tx1, xzr",
-                  "bl\t8b5e50",
-                  "b\t8e19c8"
+          "add\tx19, x0, #0xa0",
+          "mov\tw1, wzr",
+          "mov\tx2, xzr",
+          "bl\t8b5b94",
+          "mov\tx1, xzr",
+          "bl\t8b5e50",
+          "b\t8e19c8"
         ],
         "dump_fragments": [
-                  "private EventInstance mixPause; // 0xA0"
+          "private EventInstance mixPause; // 0xA0"
         ],
         "field_offsets": {},
     },
     ("Tutorial", "OnDisable", ""): {
         "body": """
         m_waitingPlayerLp.stop(FMOD.Studio.STOP_MODE.IMMEDIATE);
-                m_waitingPlayerLp.release();
+        m_waitingPlayerLp.release();
     """,
         "source_fragments": [
-                  "EventInstance eventInstance = (EventInstance)(this + 72);",
-                  "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.IMMEDIATE);",
-                  "((EventInstance*)eventInstance)->release();"
+          "EventInstance eventInstance = (EventInstance)(this + 72);",
+          "((EventInstance*)eventInstance)->stop(FMOD.Studio.STOP_MODE.IMMEDIATE);",
+          "((EventInstance*)eventInstance)->release();"
         ],
         "native_fragments": [
-                  "FUN_009b5b94(param_1 + 0x48,1,0);",
-                  "FUN_009b5e50(param_1 + 0x48,0);"
+          "FUN_009b5b94(param_1 + 0x48,1,0);",
+          "FUN_009b5e50(param_1 + 0x48,0);"
         ],
         "native_disassembly_fragments": [
-                  "add\tx19, x0, #0x48",
-                  "mov\tw1, #0x1",
-                  "mov\tx2, xzr",
-                  "bl\t8b5b94",
-                  "mov\tx1, xzr",
-                  "b\t8b5e50"
+          "add\tx19, x0, #0x48",
+          "mov\tw1, #0x1",
+          "mov\tx2, xzr",
+          "bl\t8b5b94",
+          "mov\tx1, xzr",
+          "b\t8b5e50"
         ],
         "dump_fragments": [
-                  "private EventInstance m_waitingPlayerLp; // 0x48"
+          "private EventInstance m_waitingPlayerLp; // 0x48"
         ],
         "field_offsets": {},
     },
