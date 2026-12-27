@@ -93,8 +93,7 @@ METHOD_RE = re.compile(
 MANUAL_NATIVE_RESTORATIONS = {
     ("Bananaballon", "OnDestroy", ""): {
         "body": """
-        m_projectile.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-        m_projectile.release();
+        base.OnDestroy();
         engine.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
         engine.release();
     """,
@@ -124,15 +123,19 @@ MANUAL_NATIVE_RESTORATIONS = {
           "b\t8b5e50"
         ],
         "dump_fragments": [
-          "protected EventInstance m_projectile; // 0x78",
+          "private EventInstance m_projectile; // 0x78",
           "private EventInstance engine; // 0xE8"
+        ],
+        "related_native_methods": [{"class": "Mob", "rva": "0x8CDF68"}],
+        "related_native_fragments": [
+            "FUN_009b5b94(param_1 + 0x78,0,0);",
+            "FUN_009b5e50(param_1 + 0x78,0);",
         ],
         "field_offsets": {},
     },
     ("Bananacopter", "OnDestroy", ""): {
         "body": """
-        m_projectile.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-        m_projectile.release();
+        base.OnDestroy();
         helico.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
         helico.release();
     """,
@@ -162,15 +165,19 @@ MANUAL_NATIVE_RESTORATIONS = {
           "b\t8b5e50"
         ],
         "dump_fragments": [
-          "protected EventInstance m_projectile; // 0x78",
+          "private EventInstance m_projectile; // 0x78",
           "private EventInstance helico; // 0xE8"
+        ],
+        "related_native_methods": [{"class": "Mob", "rva": "0x8CDF68"}],
+        "related_native_fragments": [
+            "FUN_009b5b94(param_1 + 0x78,0,0);",
+            "FUN_009b5e50(param_1 + 0x78,0);",
         ],
         "field_offsets": {},
     },
     ("Bananapichon", "OnDestroy", ""): {
         "body": """
-        m_projectile.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-        m_projectile.release();
+        base.OnDestroy();
         engine.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
         engine.release();
     """,
@@ -200,15 +207,19 @@ MANUAL_NATIVE_RESTORATIONS = {
           "b\t8b5e50"
         ],
         "dump_fragments": [
-          "protected EventInstance m_projectile; // 0x78",
+          "private EventInstance m_projectile; // 0x78",
           "private EventInstance engine; // 0xE0"
+        ],
+        "related_native_methods": [{"class": "Mob", "rva": "0x8CDF68"}],
+        "related_native_fragments": [
+            "FUN_009b5b94(param_1 + 0x78,0,0);",
+            "FUN_009b5e50(param_1 + 0x78,0);",
         ],
         "field_offsets": {},
     },
     ("Banazai", "OnDestroy", ""): {
         "body": """
-        m_projectile.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-        m_projectile.release();
+        base.OnDestroy();
         engine.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
         engine.release();
     """,
@@ -238,8 +249,13 @@ MANUAL_NATIVE_RESTORATIONS = {
           "b\t8b5e50"
         ],
         "dump_fragments": [
-          "protected EventInstance m_projectile; // 0x78",
+          "private EventInstance m_projectile; // 0x78",
           "private EventInstance engine; // 0xF0"
+        ],
+        "related_native_methods": [{"class": "Mob", "rva": "0x8CDF68"}],
+        "related_native_fragments": [
+            "FUN_009b5b94(param_1 + 0x78,0,0);",
+            "FUN_009b5e50(param_1 + 0x78,0);",
         ],
         "field_offsets": {},
     },
@@ -266,7 +282,7 @@ MANUAL_NATIVE_RESTORATIONS = {
           "b\t8b5e50"
         ],
         "dump_fragments": [
-          "protected EventInstance m_projectile; // 0x78"
+          "private EventInstance m_projectile; // 0x78"
         ],
         "field_offsets": {},
     },
