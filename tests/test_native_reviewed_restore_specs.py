@@ -649,6 +649,8 @@ class NativeReviewedShootTests(unittest.TestCase):
         self.assertTrue(approved_non_stub_replacement(target_body, spec))
         self.assertFalse(approved_non_stub_replacement("return default(EventInstance);", spec))
         source = "\n".join(spec["source_fragments"])
+        self.assertIn("eventInstance2.getParameter(name, out instance);", source)
+        self.assertNotIn("eventInstance.getParameter(name, out instance);", source)
         native = "\n".join(spec["native_fragments"])
         disassembly = "\n".join(spec["native_disassembly_fragments"])
         dump = "\n".join(spec["dump_fragments"])
