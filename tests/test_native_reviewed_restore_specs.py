@@ -7,6 +7,7 @@ from tools.restore_verified_gameplay_methods import (
     MANUAL_NATIVE_RESTORATIONS,
     verify_manual_native_candidate,
     is_stub_body,
+    find_method,
 )
 
 
@@ -16,6 +17,14 @@ class NativeReviewedShootTests(unittest.TestCase):
         self.assertTrue(is_stub_body("\\n\\treturn 0.0f;\\n"))
         self.assertTrue(is_stub_body("return null;"))
         self.assertFalse(is_stub_body("return vector1.x * vector2.y;"))
+
+    def test_method_parser_accepts_unsafe_recovered_signatures(self):
+        parsed = find_method(
+            "public unsafe void ResetStreakParameter() { musicLevelState.setValue(0f); }",
+            "ResetStreakParameter",
+            "",
+        )
+        self.assertIsNotNone(parsed)
 
     def test_game_state_reset_streak_parameter_uses_verified_fmod_field(self):
         key = ("GameState", "ResetStreakParameter", "")
