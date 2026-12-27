@@ -161,7 +161,6 @@ class VerifiedSaveProgressionTests(unittest.TestCase):
             self.assertIn("UnityEngine.Random.Range(5, 150)", save_updated)
             self.assertNotIn("for (int index = 1; index <= TOTAL_LEVEL; index++)", save_updated)
             self.assertIn("using System.Linq;", save_updated)
-            self.assertIn("return data.levelCompletedCount == TOTAL_LEVEL", save_updated) if False else None
             self.assertIn("data.isInfiniteLevelAvailable = true;", save_updated)
             self.assertIn("return level - 1 <= data.levelCompletedCount;", save_updated)
             self.assertIn("return requiredMedalCount <= data.medalCount;", save_updated)
