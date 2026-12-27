@@ -465,5 +465,33 @@ class NativeReviewedShootTests(unittest.TestCase):
         self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
 
 
+    def test_game_state_on_quit_forwards_original_fields_to_kpi(self):
+        key = ("GameState", "OnQuit", "")
+        self.assertIn(key, METHODS)
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        self.assertEqual(
+            spec["body"].strip(),
+            "KPI.LevelQuit(level__BackingField, player, currentWave, maxStreak);",
+        )
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
+        dump = "\n".join(spec["dump_fragments"])
+        self.assertIn("KPI.LevelQuit(level__BackingField, player, currentWave, maxStreak);", source)
+        self.assertIn("b\t8dc474", disassembly)
+        self.assertIn("public static void LevelQuit(int level, int character, int wave, int longestStreak) { }", dump)
+        with tempfile.TemporaryDirectory() as directory:
+            dump_path = Path(directory) / "dump.cs"
+            dump_path.write_text(dump, encoding="utf-8")
+            with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                self.assertEqual(
+                    verify_manual_native_candidate(spec, source, native, disassembly),
+                    [],
+                )
+                broken = disassembly.replace("b\t8dc474", "b\t8dc470", 1)
+                failures = verify_manual_native_candidate(spec, source, native, broken)
+        self.assertTrue(any("Original ARM64 disassembly is missing" in item for item in failures))
+
+
 if __name__ == "__main__":
     unittest.main()
