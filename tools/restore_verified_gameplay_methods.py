@@ -64,7 +64,6 @@ METHODS = [
     ("Player", "StartHook", "Vector2 point"),
     ("Camera2D", "SetAspectRatio", ""),
     # Clean Cpp2IL bodies corroborated by the exact original ARM64 method mapping.
-    ("GameState", "OnQuit", ""),
     ("Home", "OnBuyIAP", ""),
     ("Home", "OnGameCenter", ""),
     ("Home", "OnRestore", ""),
