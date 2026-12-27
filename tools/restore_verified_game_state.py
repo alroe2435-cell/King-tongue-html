@@ -5,14 +5,24 @@ import argparse
 import json
 from pathlib import Path
 
-from tools.restore_verified_save_progression import (
-    evidence_row,
-    find_class_body,
-    method_body,
-    read_json,
-    read_json_value,
-    replace_method,
-)
+try:
+    from .restore_verified_save_progression import (
+        evidence_row,
+        find_class_body,
+        method_body,
+        read_json,
+        read_json_value,
+        replace_method,
+    )
+except ImportError:
+    from restore_verified_save_progression import (
+        evidence_row,
+        find_class_body,
+        method_body,
+        read_json,
+        read_json_value,
+        replace_method,
+    )
 
 METHODS = {
     "LastOne": "0x8dc8f0",
