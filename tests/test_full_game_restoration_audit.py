@@ -153,6 +153,30 @@ class WholeGameRestorationAuditTests(unittest.TestCase):
             self.assertEqual(save["restored_count"], 1)
 
 
+    def test_verified_game_state_methods_count_as_restored(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.write_json(root, "cross-system-gameplay-audit/cross-system-gameplay-audit.json", {
+                "methods": [
+                    {"class": "GameState", "method": "LastOne", "parameters": "",
+                     "native_verified": True, "source_audit": "missing_or_ambiguous",
+                     "restoration_status": "not_restored"},
+                ]
+            })
+            self.write_json(root, "verified-gameplay-restoration.json", {"methods": []})
+            self.write_json(root, "verified-game-state-restoration.json", {
+                "methods": [
+                    {"class": "GameState", "method": "LastOne", "parameters": "",
+                     "status": "restored_from_verified_native"}
+                ]
+            })
+            report = build_report(root)
+            flow = next(row for row in report["domains"] if row["domain"] == "game_flow_and_levels")
+            self.assertEqual(report["verified_game_state_method_count"], 1)
+            self.assertEqual(report["method_coverage"]["restored_methods"], 1)
+            self.assertEqual(flow["restored_count"], 1)
+
+
     def test_restoration_lookup_keeps_overloads_separate(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
