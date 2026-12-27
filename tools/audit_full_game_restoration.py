@@ -70,7 +70,7 @@ def build_report(root: Path = ROOT) -> dict:
     recovery_queue = []
     for domain in DOMAIN_ORDER:
         classes = DOMAINS[domain]
-        rows = [row for row in methods if row.get("class") in classes]
+        rows = [row for row in methods if str(row.get("class", "")).split(".")[0] in classes]
         restored_count = 0
         native_count = 0
         clean_count = 0
@@ -100,7 +100,7 @@ def build_report(root: Path = ROOT) -> dict:
                 recovery_queue.append(item)
         domain_rows.append({
             "domain": domain,
-            "classes": sorted(classes),
+            "classes": sorted({str(row.get("class")) for row in rows}),
             "method_count": len(rows),
             "restored_count": restored_count,
             "native_verified_count": native_count,
