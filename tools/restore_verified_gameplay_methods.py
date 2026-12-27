@@ -55,6 +55,8 @@ METHODS = [
     ("SoundManager", "SetPowerNinjaMix", "bool power"),
     ("SoundManager", "SetPowerPaintballMix", "bool power"),
     ("SoundManager", "SetPowerLoveMix", "bool power"),
+    ("FMODOneShotEventEmitter", "Init", "EventInstance evt"),
+    ("FMODOneShotEventEmitter", "Update", ""),
     # Additional field-only Player methods. Each still passes the same
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
     ("Player", "GetInteractivity", ""),
@@ -109,6 +111,103 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("FMODOneShotEventEmitter", "Init", "EventInstance evt"): {
+        "body": """
+        this.evt = evt;
+        evt.start();
+        Transform transform = base.transform;
+        Vector3 position = transform.position;
+        ATTRIBUTES_3D attributes = RuntimeUtils.To3DAttributes(position);
+        evt.set3DAttributes(attributes);
+    """,
+        "source_fragments": [
+            "EventInstance eventInstance = evt;",
+            "this.evt = evt;",
+            "eventInstance.start();",
+            "Transform transform = base.transform;",
+            "Vector3 position = transform.position;",
+            "RuntimeUtils.To3DAttributes(pos);",
+            "eventInstance.set3DAttributes((ATTRIBUTES_3D)(&obj));",
+        ],
+        "native_fragments": [
+            "*(undefined8 *)(param_1 + 0x18) = param_2;",
+            "FUN_009b5b10(&uStack_18,0);",
+            "lVar1 = FUN_019d4dcc(param_1,0);",
+            "FUN_019db8c8(lVar1,0);",
+            "FUN_009bffe4(&uStack_48,0);",
+            "FUN_009b55cc(&uStack_18,&uStack_80,0);",
+        ],
+        "native_disassembly_fragments": [
+            "str\tx1, [x0, #24]",
+            "bl\t8b5b10",
+            "bl\t18d4dcc",
+            "bl\t18db8c8",
+            "bl\t8bffe4",
+            "bl\t8b55cc",
+        ],
+        "dump_fragments": [
+            "private EventInstance evt; // 0x18",
+            "public RESULT start() { }",
+            "public Transform get_transform() { }",
+            "public Vector3 get_position() { }",
+            "public static ATTRIBUTES_3D To3DAttributes(Vector3 pos) { }",
+            "public RESULT set3DAttributes(ATTRIBUTES_3D attributes) { }",
+        ],
+        "field_offsets": {},
+    },
+    ("FMODOneShotEventEmitter", "Update", ""): {
+        "body": """
+        PLAYBACK_STATE state;
+        evt.getPlaybackState(out state);
+        if (state == PLAYBACK_STATE.STOPPED)
+        {
+            UnityEngine.Object.Destroy(this);
+            return;
+        }
+        Transform transform = base.transform;
+        Vector3 position = transform.position;
+        ATTRIBUTES_3D attributes = RuntimeUtils.To3DAttributes(position);
+        evt.set3DAttributes(attributes);
+    """,
+        "source_fragments": [
+            "EventInstance eventInstance = (EventInstance)(this + 24);",
+            "getPlaybackState(out var _);",
+            "Transform transform = base.transform;",
+            "Vector3 position = transform.position;",
+            "RuntimeUtils.To3DAttributes(pos);",
+            "set3DAttributes((ATTRIBUTES_3D)(&obj));",
+        ],
+        "native_fragments": [
+            "FUN_009b5d38(param_1 + 0x18,&iStack_14,0);",
+            "if (iStack_14 == 2)",
+            "FUN_019dad2c(param_1,0);",
+            "lVar1 = FUN_019d4dcc(param_1,0);",
+            "FUN_019db8c8(lVar1,0);",
+            "FUN_009bffe4(&uStack_50,0);",
+            "FUN_009b55cc(param_1 + 0x18,&uStack_80,0);",
+        ],
+        "native_disassembly_fragments": [
+            "add\tx19, x20, #0x18",
+            "bl\t8b5d38",
+            "cmp\tw8, #0x2",
+            "bl\t18dad2c",
+            "bl\t18d4dcc",
+            "bl\t18db8c8",
+            "bl\t8bffe4",
+            "bl\t8b55cc",
+        ],
+        "dump_fragments": [
+            "private EventInstance evt; // 0x18",
+            "public RESULT getPlaybackState(out PLAYBACK_STATE state) { }",
+            "public const PLAYBACK_STATE STOPPED = 2;",
+            "public static void Destroy(Object obj) { }",
+            "public Transform get_transform() { }",
+            "public Vector3 get_position() { }",
+            "public static ATTRIBUTES_3D To3DAttributes(Vector3 pos) { }",
+            "public RESULT set3DAttributes(ATTRIBUTES_3D attributes) { }",
+        ],
+        "field_offsets": {},
+    },
     ("SoundManager", "SetUiMix", "bool ui"): {
         "body": """
         if (ui)
