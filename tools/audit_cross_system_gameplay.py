@@ -52,9 +52,13 @@ def build_report(api, source_audit, native, ghidra, restoration):
 
     methods = []
     for type_row in api.get("types", []):
-        class_name = str(type_row.get("name", ""))
-        if class_name.split(".")[0] not in CORE_CLASSES:
-            continue
+        raw_type_name = str(type_row.get("name", ""))
+        if raw_type_name.split(".")[0] in CORE_CLASSES:
+            class_name = raw_type_name
+        else:
+            class_name = raw_type_name.split(".")[-1]
+            if class_name not in CORE_CLASSES:
+                continue
         for api_method in type_row.get("methods", []):
             signature = str(api_method.get("signature", ""))
             name, params = signature_parts(signature)
