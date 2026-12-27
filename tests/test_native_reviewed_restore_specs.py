@@ -26,6 +26,30 @@ class NativeReviewedShootTests(unittest.TestCase):
         )
         self.assertIsNotNone(parsed)
 
+    def test_level_instantiate_overload_forwards_zero_position(self):
+        key = ("Level", "Instantiate", "string prefabPath, bool changeParent")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "  8edbac:\t12000042 \tand\tw2, w2, #0x1\n  8edbb0:\t1e2703e0 \tfmov\ts0, wzr\n  8edbb4:\t1e2703e1 \tfmov\ts1, wzr\n  8edbb8:\t1e2703e2 \tfmov\ts2, wzr\n  8edbbc:\t14000001 \tb\t8edbc0"
+        self.assertEqual(
+            spec["body"].strip(),
+            "return Instantiate(prefabPath, (Vector3)0, changeParent);",
+        )
+        self.assertEqual(
+            verify_manual_native_candidate(spec, source, native, disassembly),
+            [],
+        )
+
+    def test_level_instantiate_rejects_wrong_forwarding_target(self):
+        key = ("Level", "Instantiate", "string prefabPath, bool changeParent")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\n".join(spec["source_fragments"])
+        native = "call to a different method"
+        disassembly = "  8edbac:\t12000042 \tand\tw2, w2, #0x1\n  8edbb0:\t1e2703e0 \tfmov\ts0, wzr\n  8edbb4:\t1e2703e1 \tfmov\ts1, wzr\n  8edbb8:\t1e2703e2 \tfmov\ts2, wzr\n  8edbbc:\t14000001 \tb\t8edbc0"
+        failures = verify_manual_native_candidate(spec, source, native, disassembly)
+        self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
+
     def test_game_state_reset_streak_parameter_uses_verified_fmod_field(self):
         key = ("GameState", "ResetStreakParameter", "")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
