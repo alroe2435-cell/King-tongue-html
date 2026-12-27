@@ -283,8 +283,9 @@ def main():
     fixed_update = method_body(player, "FixedUpdate")
     if "velocity.normalized" not in fixed_update or "normalizedVelocity * speedLimit" not in fixed_update:
         raise SystemExit("Player.FixedUpdate did not receive the expected native-reviewed velocity clamp.")
-    if method_body(game_state, "OnQuit").strip():
-        raise SystemExit("GameState.OnQuit should remain withheld for dedicated analytics review.")
+    on_quit = method_body(game_state, "OnQuit").strip()
+    if on_quit != "KPI.LevelQuit(level__BackingField, player, currentWave, maxStreak);":
+        raise SystemExit("GameState.OnQuit did not receive the exact native-reviewed KPI.LevelQuit forwarding body.")
     shoot = EXPORT / "Shoot.cs"
     first_point = method_body(shoot, "FirstPoint")
     if "CollectionExtensions.Any(middlePoints)" not in first_point or "return source.transform.position;" not in first_point:
@@ -292,7 +293,7 @@ def main():
 
     print("PASS: Player.FixedUpdate restored from verified ARM64/field evidence.")
     print("PASS: Shoot.FirstPoint restored from verified tether field/native evidence.")
-    print("PASS: GameState.OnQuit remains withheld pending analytics/native review.")
+    print("PASS: GameState.OnQuit forwards the four native-verified fields to KPI.LevelQuit.")
     report = json.loads((ROOT / "verified-gameplay-restoration.json").read_text(encoding="utf-8"))
     print("RESTORATION ERRORS:", json.dumps(report.get("errors", []), indent=2))
     shoot_source = ROOT / "decompiled-gameplay/Shoot.cs"
