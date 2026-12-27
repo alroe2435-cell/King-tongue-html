@@ -82,6 +82,32 @@ class WholeGameRestorationAuditTests(unittest.TestCase):
 
 
 
+    def test_verified_constant_overrides_count_as_restored(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.write_json(root, "cross-system-gameplay-audit/cross-system-gameplay-audit.json", {
+                "methods": [
+                    {"class": "BananaDino", "method": "get_rotationLerpSpeed", "parameters": "",
+                     "native_verified": True, "source_audit": "missing_or_ambiguous",
+                     "restoration_status": "not_restored"},
+                    {"class": "BananaDino", "method": "get_hitSnd", "parameters": "",
+                     "native_verified": True, "source_audit": "missing_or_ambiguous",
+                     "restoration_status": "not_restored"},
+                ]
+            })
+            self.write_json(root, "verified-gameplay-restoration.json", {"methods": []})
+            self.write_json(root, "verified-constant-overrides.json", {
+                "methods": [
+                    {"class": "BananaDino", "method": "get_rotationLerpSpeed", "parameters": "",
+                     "status": "already_restored_constant_override"}
+                ]
+            })
+            report = build_report(root)
+            self.assertEqual(report["verified_constant_override_count"], 1)
+            self.assertEqual(report["method_coverage"]["restored_methods"], 1)
+            self.assertEqual(report["method_coverage"]["pending_methods"], 1)
+
+
     def test_restoration_lookup_keeps_overloads_separate(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
