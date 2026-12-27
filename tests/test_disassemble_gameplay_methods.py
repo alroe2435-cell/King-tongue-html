@@ -36,6 +36,9 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
             {"name": "Shoot", "methods": [
                 {"signature": "private void RareInternalHelper()", "rva": "0x900ABC"}
             ]},
+            {"name": "Score", "methods": [
+                {"signature": "public void Init()", "rva": "0x8FDC74"}
+            ]},
             {"name": "UnrelatedMenu", "methods": [
                 {"signature": "private void CosmeticHelper()", "rva": "0x700ABC"}
             ]},
@@ -44,6 +47,9 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
         core_rows = [row for row in selected if row["class"] == "Shoot"]
         self.assertEqual(len(core_rows), 1)
         self.assertIn("full_core_system_audit", core_rows[0]["selection_reasons"])
+        score_rows = [row for row in selected if row["class"] == "Score"]
+        self.assertEqual(len(score_rows), 1)
+        self.assertIn("full_core_system_audit", score_rows[0]["selection_reasons"])
         self.assertNotIn("UnrelatedMenu", [row["class"] for row in selected])
 
     def test_level_wave_tuning_and_banana_variants_are_in_full_game_audit(self):
