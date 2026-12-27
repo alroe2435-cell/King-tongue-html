@@ -413,5 +413,34 @@ class NativeReviewedShootTests(unittest.TestCase):
                 self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
 
 
+    def test_one_shot_fmod_emitter_spatial_lifecycle_matches_native(self):
+        cases = [
+            ("FMODOneShotEventEmitter", "Init", "EventInstance evt"),
+            ("FMODOneShotEventEmitter", "Update", ""),
+        ]
+        for key in cases:
+            with self.subTest(method=key):
+                self.assertIn(key, METHODS)
+                spec = MANUAL_NATIVE_RESTORATIONS[key]
+                source = "\n".join(spec["source_fragments"])
+                native = "\n".join(spec["native_fragments"])
+                disassembly = "\n".join(spec["native_disassembly_fragments"])
+                dump = "\n".join(spec["dump_fragments"])
+                if key[1] == "Update":
+                    self.assertIn("PLAYBACK_STATE.STOPPED", "\n".join(spec["dump_fragments"]))
+                    self.assertIn("UnityEngine.Object.Destroy(this);", spec["body"])
+                with tempfile.TemporaryDirectory() as directory:
+                    dump_path = Path(directory) / "dump.cs"
+                    dump_path.write_text(dump, encoding="utf-8")
+                    with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                        self.assertEqual(
+                            verify_manual_native_candidate(spec, source, native, disassembly),
+                            [],
+                        )
+                        broken = native.replace(spec["native_fragments"][-1], "wrong_native_call", 1)
+                        failures = verify_manual_native_candidate(spec, source, broken, disassembly)
+                self.assertTrue(any("Ghidra native output is missing" in item for item in failures))
+
+
 if __name__ == "__main__":
     unittest.main()
