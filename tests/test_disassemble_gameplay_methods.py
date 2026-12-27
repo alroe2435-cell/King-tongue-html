@@ -69,6 +69,26 @@ class UnresolvedNativeCallTargetTests(unittest.TestCase):
         self.assertTrue({"LevelData", "WaveData", "GameplayTweaker", "Bananazooka", "FirePreview"}.issubset(selected_classes))
         self.assertTrue(all("full_core_system_audit" in row["selection_reasons"] for row in selected if row["class"] != "UnresolvedCallTarget"))
 
+
+    def test_nested_types_of_audited_systems_are_selected(self):
+        api = {"types": [
+            {"name": "Save.Data", "methods": [
+                {"signature": "public int get_levelCompletedCount()", "rva": "0x8FC3A8"}
+            ]},
+            {"name": "Save.Data.<>c", "methods": [
+                {"signature": "internal int <get_medalCount>b__4_0(LevelData level)", "rva": "0x8FD688"}
+            ]},
+            {"name": "Unrelated.Data", "methods": [
+                {"signature": "private void Ignore()", "rva": "0x700001"}
+            ]},
+        ]}
+        selected, _ = select_methods(api)
+        names = {(row["class"], row["rva"]) for row in selected}
+        self.assertIn(("Save.Data", "0x8FC3A8"), names)
+        self.assertIn(("Save.Data.<>c", "0x8FD688"), names)
+        self.assertNotIn(("Unrelated.Data", "0x700001"), names)
+
+
     def test_reports_call_target_when_api_has_no_matching_method(self):
         selected, missing = select_methods({"types": []})
         self.assertEqual(len(selected), 4)
