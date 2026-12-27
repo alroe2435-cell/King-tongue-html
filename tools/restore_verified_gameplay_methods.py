@@ -249,7 +249,7 @@ MANUAL_NATIVE_RESTORATIONS = {
     """,
         "source_fragments": [
             "EventInstance eventInstance = RuntimeManager.CreateInstance(path);",
-            "eventInstance.getParameter(name, out instance);",
+            "eventInstance2.getParameter(name, out instance);",
             "instance.setValue(num);",
             "if (obj == null && update3DAttributes)",
             "GameObject gameObject = transform.gameObject;",
