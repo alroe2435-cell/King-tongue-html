@@ -115,14 +115,12 @@ METHOD_RE = re.compile(
 MANUAL_NATIVE_RESTORATIONS = {
     ("Camera2D", "SetAspectRatio", ""): {
         "body": """
-        float aspect = cam__BackingField.aspect;
-        float num = aspect;
-        aspectRatio = num / 1.33333337f;
+        float aspect = cam.aspect;
+        aspectRatio = aspect / 1.33333337f;
     """,
         "body_template": """
-        float aspect = cam__BackingField.aspect;
-        float num = aspect;
-        aspectRatio = num / {{aspectDivisor}};
+        float aspect = cam.aspect;
+        aspectRatio = aspect / {{aspectDivisor}};
     """,
         "required_static_floats": {
             "DAT_01bc9e44": "aspectDivisor",
