@@ -22,6 +22,8 @@ on:
       - "tests/test_verified_constant_overrides.py"
       - "tools/restore_verified_save_progression.py"
       - "tests/test_verified_save_progression.py"
+      - "tools/restore_verified_game_state.py"
+      - "tests/test_verified_game_state.py"
       - "tests/test_native_reviewed_restore_specs.py"
       - "tools/validate_unity_reconstruction_project.py"
       - "tools/resolve_unity_asset_case_collisions.py"
@@ -61,12 +63,13 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          python -m py_compile tools/validate_whole_game_forensic_artifact.py tests/test_whole_game_forensic_artifact.py tools/restore_verified_gameplay_methods.py tests/test_native_reviewed_restore_specs.py tools/verify_auto_property_accessors.py tests/test_auto_property_accessors.py tools/audit_full_game_restoration.py tests/test_full_game_restoration_audit.py tools/restore_verified_constant_overrides.py tests/test_verified_constant_overrides.py tools/restore_verified_save_progression.py tests/test_verified_save_progression.py
+          python -m py_compile tools/validate_whole_game_forensic_artifact.py tests/test_whole_game_forensic_artifact.py tools/restore_verified_gameplay_methods.py tests/test_native_reviewed_restore_specs.py tools/verify_auto_property_accessors.py tests/test_auto_property_accessors.py tools/audit_full_game_restoration.py tests/test_full_game_restoration_audit.py tools/restore_verified_constant_overrides.py tests/test_verified_constant_overrides.py tools/restore_verified_save_progression.py tests/test_verified_save_progression.py tools/restore_verified_game_state.py tests/test_verified_game_state.py
           python -m unittest discover -s tests -p "test_whole_game_forensic_artifact.py"
           python -m unittest discover -s tests -p "test_native_reviewed_restore_specs.py"
           python -m unittest discover -s tests -p "test_auto_property_accessors.py"
           python -m unittest discover -s tests -p "test_verified_constant_overrides.py"
           python -m unittest discover -s tests -p "test_verified_save_progression.py"
+          python -m unittest discover -s tests -p "test_verified_game_state.py"
           python -m unittest discover -s tests -p "test_full_game_restoration_audit.py"
           if [ "$EVENT_NAME" = "workflow_run" ]; then
             CONCLUSION="${{ github.event.workflow_run.conclusion }}"
@@ -149,6 +152,8 @@ jobs:
           cp diagnostics/verified-constant-overrides.json "$PROJECT/$META_DIR/VerifiedConstantOverrides.json"
           python tools/restore_verified_save_progression.py --root diagnostics
           cp diagnostics/verified-save-progression-restoration.json "$PROJECT/$META_DIR/VerifiedSaveProgressionRestoration.json"
+          python tools/restore_verified_game_state.py --root diagnostics
+          cp diagnostics/verified-game-state-restoration.json "$PROJECT/$META_DIR/VerifiedGameStateRestoration.json"
           python -m py_compile tools/validate_unity_reconstruction_project.py tools/resolve_unity_asset_case_collisions.py tools/check_webgl_readiness.py tools/extract_player_method_evidence.py tools/verify_player_shoot_prefab_wiring.py
           python -m py_compile tools/audit_full_game_restoration.py tests/test_full_game_restoration_audit.py
           python -m unittest discover -s tests -p "test_full_game_restoration_audit.py"
@@ -172,6 +177,7 @@ jobs:
             diagnostics/verified-gameplay-restoration.md
             diagnostics/verified-constant-overrides.json
             diagnostics/verified-save-progression-restoration.json
+            diagnostics/verified-game-state-restoration.json
             diagnostics/cross-system-gameplay-audit/cross-system-gameplay-audit.json
             diagnostics/cross-system-gameplay-audit/cross-system-gameplay-audit.md
             diagnostics/native-review-packet/native-review-packet.json
