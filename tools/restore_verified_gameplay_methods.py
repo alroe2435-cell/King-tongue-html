@@ -57,6 +57,7 @@ METHODS = [
     ("SoundManager", "SetPowerLoveMix", "bool power"),
     ("FMODOneShotEventEmitter", "Init", "EventInstance evt"),
     ("FMODOneShotEventEmitter", "Update", ""),
+    ("Victory", "SetMedalSprite", "Image emptyMedal"),
     # Additional field-only Player methods. Each still passes the same
     # marker-free C#, native byte/instruction, exact-signature, and stub gates.
     ("Player", "GetInteractivity", ""),
@@ -111,6 +112,44 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Victory", "SetMedalSprite", "Image emptyMedal"): {
+        "body": """
+        emptyMedal.sprite = medalSprite;
+        emptyMedal.color = Color.white;
+        Behaviour behaviour = emptyMedal.GetComponent<Behaviour>();
+        behaviour.enabled = true;
+    """,
+        "source_fragments": [
+            "emptyMedal.sprite = medalSprite;",
+            "emptyMedal.color = (Color)1.0;",
+            "Method not found @AE4838",
+            "behaviour.enabled = true;",
+        ],
+        "native_fragments": [
+            "FUN_01a532a8(param_2,*(undefined8 *)(param_1 + 0xc0),0);",
+            "(**(code **)(*param_2 + 0x2a8))",
+            "(0x3f800000,0x3f800000,0x3f800000,0x3f800000,param_2,*(undefined8 *)(*param_2 + 0x2b0));",
+            "lVar2 = FUN_00be4838(param_2,*(undefined8 *)puVar1);",
+            "FUN_019d6d3c(lVar2,1,0);",
+        ],
+        "native_disassembly_fragments": [
+            "ldr\tx1, [x20, #192]",
+            "bl\t19532a8",
+            "fmov\ts0, #1.000000000000000000e+00",
+            "blr\tx9",
+            "bl\tae4838",
+            "mov\tw1, #0x1",
+            "b\t18d6d3c",
+        ],
+        "dump_fragments": [
+            "private Sprite medalSprite; // 0xC0",
+            "public void set_sprite(Sprite value) { }",
+            "public void set_color(Color value) { }",
+            "public T GetComponent<T>() { }",
+            "public void set_enabled(bool value) { }",
+        ],
+        "field_offsets": {},
+    },
     ("FMODOneShotEventEmitter", "Init", "EventInstance evt"): {
         "body": """
         this.evt = evt;
