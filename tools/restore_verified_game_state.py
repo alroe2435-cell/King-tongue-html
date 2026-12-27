@@ -56,6 +56,7 @@ def restore_game_state(root: Path):
 
     def apply(method: str, body: str, fragments: tuple[str, ...], parameters: str, logic: str,
               nested_fragments: tuple[str, ...] = ()):
+        nonlocal source
         evidence = evidence_row(root, summary, native, "GameState", METHODS[method])
         if not evidence or not all(fragment in evidence["text"] for fragment in fragments):
             return
@@ -67,7 +68,6 @@ def restore_game_state(root: Path):
         span = find_class_body(source, "GameState")
         if not span:
             return
-        nonlocal source
         source, changed = replace_method(source, span, method, body)
         if changed:
             report.append({
@@ -83,7 +83,7 @@ def restore_game_state(root: Path):
         "Init",
         """
         infiniteMode = player == 0;
-        music = music;
+        this.music = music;
         this.player = player;
         this.level = level;
         this.scoreMedal = scoreMedal;
@@ -239,10 +239,9 @@ def restore_game_state(root: Path):
         (),
         "",
         "rebuild the original start transition, retry spawn, camera zoom, tutorial-stage branches, player movement/interactivity enablement, and first wave dispatch",
-        ("Camera2D_public_void_UpdateOverride_bool_active", "Camera2D_public_void_SetOrthoSize",
-         "WaitForSeconds", "Player_public_IEnumerator_Spawn", "Player_public_void_StartMove",
-         "Player_public_void_UpdateInteractivity_bool_value", "Tutorial_public_IEnumerator_Display",
-         "GameState_private_void_Next_bool_sync_False"),
+        ("ResetTimeScale", "0x3f800000", "0x3fc00000", "DAT_01bc9e38",
+         "FUN_019d6e20", "Player_public_IEnumerator_Spawn", "DisplayPowerTuto",
+         "DisplayKillBananaTuto", "DisplayMoveTuto", "0x70", "0x72"),
     )
     apply(
         "Next",
@@ -303,8 +302,8 @@ def restore_game_state(root: Path):
             SoundManager.instance.SetLastPunchMix(false);
         }
         """,
-        ("param_1 + 0x68", "param_1 + 0x7c", "param_1 + 0x80", "param_1 + 0x28",
-         "param_1 + 0x30", "waveDatas"),
+        ("param_1 + 0x18", "param_1 + 0x20", "param_1 + 0x68", "param_1 + 0x7c",
+         "param_1 + 0x80", "param_2 & 1", "lVar16 + 0x18"),
         "bool sync = False",
         "select the original normal/infinite wave index, shuffle portal order, prevent portal reuse within a wave, and dispatch every configured WaveMobData count",
     )
@@ -330,7 +329,7 @@ def restore_game_state(root: Path):
                 continue;
             }
 
-            float delay = sync ? 0f : i * 0.1f;
+            float delay = sync ? 0f : alreadyUsedPortalIndexes.Count * 0.1f;
             StartCoroutine(SpawnCoroutine(delay, portal, mob));
             alreadyUsedPortalIndexes.Add(i);
             return;
@@ -338,7 +337,7 @@ def restore_game_state(root: Path):
 
         throw new InvalidOperationException();
         """,
-        ("DAT_01bc5688", "SpawnCoroutine", "flying", "param_6"),
+        ("DAT_01bc5688", "SpawnCoroutine", "lVar8 + 0x18", "param_3 + 0x39", "param_6"),
         "Mob mob, IList<MobPortal> shuffledPortals, IList<int> alreadyUsedPortalIndexes, bool sync",
         "choose an unused portal with matching ground/flying type, apply the original 0.1-second per-index spawn stagger unless synchronous, and schedule the spawn coroutine",
     )
@@ -355,7 +354,7 @@ def restore_game_state(root: Path):
         "float delay, MobPortal mobPortal, Mob mob",
         "instantiate the original mob prefab at the portal position, keep it hidden until its stagger expires, register it in currentMobs, then activate it through MobPortal.Spawn",
         ("FUN_019d4dcc", "FUN_019db8c8", "FUN_00adcfb4", "FUN_019d4e08",
-         "FUN_019d75b0", "WaitForSeconds", "MobPortal_public_void_Spawn_Mob_mob"),
+         "FUN_019d75b0", "FUN_019d6e20", "MobPortal_public_void_Spawn_Mob_mob_8E1F00"),
     )
     apply(
         "NextWave",
@@ -372,7 +371,8 @@ def restore_game_state(root: Path):
         (),
         "",
         "preserve the two original 0.8-second wave-transition waits, clear end-of-wave invulnerability, refresh the combo timer and dispatch the next wave",
-        ("DAT_01bc9e60", "endWaveInvincible", "lastCombo", "GameState_private_void_Next_bool_sync_False"),
+        ("DAT_01bc9e60", "FUN_019d6e20", "param_4 + 0x28", "param_4 + 0x50",
+         "GameState_private_void_Next_bool_sync_False_8DE1B0"),
     )
     apply(
         "Collect",
@@ -433,16 +433,17 @@ def restore_game_state(root: Path):
                 {
                     StartCoroutine(LevelComplete());
                 }
-                else if (!tutoDisplay)
+                if (!tutoDisplay)
                 {
                     StartCoroutine(NextWave());
                 }
             }
         }
         """,
-        ("DAT_01bca050", "DAT_01bca070", "param_4 + 0x48", "param_4 + 0x4c",
-         "param_4 + 0x5c", "param_4 + 0x58", "param_4 + 0x7c", "FUN_009fe364",
-         "FUN_009dce80", "FUN_009dcfd0", "FUN_009dce58"),
+        ("DAT_01bca050", "DAT_01bca070", "param_4 + 0x48", "param_4 + 0x5c",
+         "param_4 + 0x58", "param_4 + 0x7c", "FUN_009fe364", "FUN_009dce80",
+         "FUN_009dcfd0", "GameState_private_IEnumerator_NextWave_8DD0AC",
+         "GameState_private_IEnumerator_LevelComplete_8DC08C"),
         "Mob mob, Mob.DestroyedBy destroydBy",
         "rebuild combo timing and cap, streak/max-streak, original eight killer score/effect tables, score accumulation, HUD and floating MobScore updates, mob removal, wave completion KPI and next-wave/level-complete transition",
     )
