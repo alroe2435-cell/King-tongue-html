@@ -28,6 +28,7 @@ METHODS = [
     ("Shoot", "Awake", ""),
     ("Shoot", "Init", "GameObject source"),
     ("Camera2D", "SetOrthoSize", "float size"),
+    ("Camera2D", "SetAspectRatio", ""),
     ("Banana", "Reset", ""),
     # Cross-system FMOD lifecycle methods recovered from exact native wrappers and field layout.
     ("Bananaballon", "OnDestroy", ""),
@@ -113,6 +114,52 @@ METHOD_RE = re.compile(
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
+    ("Camera2D", "SetAspectRatio", ""): {
+        "body": """
+        float aspect = cam__BackingField.aspect;
+        float num = aspect;
+        aspectRatio = num / 1.33333337f;
+    """,
+        "body_template": """
+        float aspect = cam__BackingField.aspect;
+        float num = aspect;
+        aspectRatio = num / {{aspectDivisor}};
+    """,
+        "required_static_floats": {
+            "DAT_01bc9e44": "aspectDivisor",
+        },
+        "source_fragments": [
+            "cam__BackingField.aspect;",
+            "NoteDecompilerIssue(\"Unmanaged memory load: [1AC9E44]\");",
+            "float num2 = num / 0f;",
+            "aspectRatio = num2;",
+        ],
+        "native_fragments": [
+            "if (*(long *)(param_1 + 0x48) == 0)",
+            "fVar1 = (float)FUN_019d05fc(*(long *)(param_1 + 0x48),0);",
+            "*(float *)(param_1 + 0x80) = fVar1 / DAT_01bc9e44;",
+        ],
+        "native_disassembly_fragments": [
+            "8cac10:\tf9402400 \tldr\tx0, [x0, #72]",
+            "8cac14:\tb4000120 \tcbz\tx0, 8cac38",
+            "8cac1c:\t94401678 \tbl\t18d05fc",
+            "8cac20:\tf0008fe8 \tadrp\tx8, 1ac9000",
+            "8cac24:\tbd4e4501 \tldr\ts1, [x8, #3652]",
+            "8cac28:\t1e211800 \tfdiv\ts0, s0, s1",
+            "8cac2c:\tbd008260 \tstr\ts0, [x19, #128]",
+        ],
+        "dump_fragments": [
+            "private Camera <cam>k__BackingField; // 0x48",
+            "private float aspectRatio; // 0x80",
+            "private void SetAspectRatio() { }",
+        ],
+        "field_offsets": {
+            "Camera2D": {
+                "<cam>k__BackingField": "0x48",
+                "aspectRatio": "0x80",
+            },
+        },
+    },
     ("GameState", "OnQuit", ""): {
         "body": """
         KPI.LevelQuit(level__BackingField, player, currentWave, maxStreak);
