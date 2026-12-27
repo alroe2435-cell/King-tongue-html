@@ -1,9 +1,13 @@
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from tools.restore_verified_gameplay_methods import (
     MANUAL_NATIVE_RESTORATIONS,
     verify_manual_native_candidate,
     is_stub_body,
+    find_method,
 )
 
 
@@ -13,6 +17,47 @@ class NativeReviewedShootTests(unittest.TestCase):
         self.assertTrue(is_stub_body("\n\treturn 0.0f;\n"))
         self.assertTrue(is_stub_body("return null;"))
         self.assertFalse(is_stub_body("return vector1.x * vector2.y;"))
+
+    def test_method_parser_accepts_unsafe_recovered_signatures(self):
+        parsed = find_method(
+            "public unsafe void ResetStreakParameter() { musicLevelState.setValue(0f); }",
+            "ResetStreakParameter",
+            "",
+        )
+        self.assertIsNotNone(parsed)
+
+    def test_game_state_reset_streak_parameter_uses_verified_fmod_field(self):
+        key = ("GameState", "ResetStreakParameter", "")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
+        dump = "\n".join(spec["dump_fragments"])
+
+        self.assertEqual(spec["body"].strip(), "musicLevelState.setValue(0f);")
+        with tempfile.TemporaryDirectory() as directory:
+            dump_path = Path(directory) / "dump.cs"
+            dump_path.write_text(dump, encoding="utf-8")
+            with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                self.assertEqual(
+                    verify_manual_native_candidate(spec, source, native, disassembly),
+                    [],
+                )
+
+    def test_game_state_reset_streak_rejects_wrong_native_offset(self):
+        key = ("GameState", "ResetStreakParameter", "")
+        spec = MANUAL_NATIVE_RESTORATIONS[key]
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"]).replace("#0x90", "#0x88")
+        dump = "\n".join(spec["dump_fragments"])
+
+        with tempfile.TemporaryDirectory() as directory:
+            dump_path = Path(directory) / "dump.cs"
+            dump_path.write_text(dump, encoding="utf-8")
+            with patch("tools.restore_verified_gameplay_methods.DUMP_PATH", dump_path):
+                failures = verify_manual_native_candidate(spec, source, native, disassembly)
+        self.assertTrue(any("disassembly is missing" in item for item in failures))
 
     def test_cross_product_requires_and_matches_native_evidence(self):
         key = ("Shoot", "CrossProduct", "Vector2 vector1, Vector2 vector2")
@@ -67,9 +112,9 @@ class NativeReviewedShootTests(unittest.TestCase):
     def test_grap_initializes_tongue_from_source_and_normalizes_target(self):
         key = ("Shoot", "Grap", "Vector2 target")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
-        source = "\\n".join(spec["source_fragments"])
-        native = "\\n".join(spec["native_fragments"])
-        disassembly = "\\n".join(spec["native_disassembly_fragments"])
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
 
         body = [line.strip() for line in spec["body"].strip().splitlines()]
         self.assertIn("transform.position = sourcePosition;", body)
@@ -86,9 +131,9 @@ class NativeReviewedShootTests(unittest.TestCase):
     def test_project_point_on_line_clamps_to_original_segment(self):
         key = ("Shoot", "ProjectPointOnLine", "Vector2 lineA, Vector2 lineB, Vector2 point")
         spec = MANUAL_NATIVE_RESTORATIONS[key]
-        source = "\\n".join(spec["source_fragments"])
-        native = "\\n".join(spec["native_fragments"])
-        disassembly = "\\n".join(spec["native_disassembly_fragments"])
+        source = "\n".join(spec["source_fragments"])
+        native = "\n".join(spec["native_fragments"])
+        disassembly = "\n".join(spec["native_disassembly_fragments"])
 
         body = [line.strip() for line in spec["body"].strip().splitlines()]
         self.assertIn("float projection = Vector2.Dot(point - lineA, direction);", body)
