@@ -20,7 +20,8 @@ CORE = [
     "LevelData.cs", "WaveData.cs", "WaveMobData.cs", "GameplayTweaker.cs",
     "Bananaballon.cs", "Bananabunker.cs", "Bananacopter.cs", "BananaDino.cs",
     "Bananagrenade.cs", "Bananapichon.cs", "Bananazooka.cs", "Banazai.cs",
-    "Element.cs", "Resetable.cs", "FirePreview.cs"
+    "Element.cs", "Resetable.cs", "FirePreview.cs",
+    "Score.cs", "Timer.cs", "Pause.cs", "PowerFeedback.cs", "MobScore.cs", "KPI.cs"
 ]
 PATTERNS = {
     "decompiler_issue_calls": r"Cpp2ILHelpers\.NoteDecompilerIssue\s*\(",
