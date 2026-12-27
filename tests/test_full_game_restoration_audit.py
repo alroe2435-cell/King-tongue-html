@@ -129,6 +129,30 @@ class WholeGameRestorationAuditTests(unittest.TestCase):
             self.assertEqual(save["pending_count"], 2)
 
 
+    def test_verified_save_progression_methods_count_as_restored(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.write_json(root, "cross-system-gameplay-audit/cross-system-gameplay-audit.json", {
+                "methods": [
+                    {"class": "Save", "method": "GetWorldFor", "parameters": "",
+                     "native_verified": True, "source_audit": "missing_or_ambiguous",
+                     "restoration_status": "not_restored"},
+                ]
+            })
+            self.write_json(root, "verified-gameplay-restoration.json", {"methods": []})
+            self.write_json(root, "verified-save-progression-restoration.json", {
+                "methods": [
+                    {"class": "Save", "method": "GetWorldFor", "parameters": "",
+                     "status": "restored_from_verified_native"}
+                ]
+            })
+            report = build_report(root)
+            save = next(row for row in report["domains"] if row["domain"] == "save_and_progression")
+            self.assertEqual(report["verified_save_progression_method_count"], 1)
+            self.assertEqual(report["method_coverage"]["restored_methods"], 1)
+            self.assertEqual(save["restored_count"], 1)
+
+
     def test_restoration_lookup_keeps_overloads_separate(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
