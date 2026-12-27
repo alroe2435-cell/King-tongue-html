@@ -18,6 +18,7 @@ RESTORED = {
     "already_restored_auto_property",
     "already_restored_constant_override",
     "restored_from_verified_native",
+    "restored_core_from_verified_native",
     "corrected_from_verified_native",
 }
 DOMAINS = {
