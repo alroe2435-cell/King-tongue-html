@@ -78,7 +78,7 @@ METHODS = [
 ]
 METHOD_RE = re.compile(
     r"(?m)^[ \t]*(?P<signature>(?:(?:public|private|protected|internal)\s+)"
-    r"(?:(?:static|override|virtual|new|async|sealed)\s+)*"
+    r"(?:(?:static|override|virtual|new|async|sealed|unsafe)\s+)*"
     r"[\w.<>?\[\],]+\s+(?P<name>\w+)\s*\((?P<params>[^)\n]*)\)\s*)\{"
 )
 MANUAL_NATIVE_RESTORATIONS = {
