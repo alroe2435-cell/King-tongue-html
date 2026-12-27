@@ -125,6 +125,10 @@ def replace_method(text: str, span: tuple[int, int], name: str, body: str):
     replacement = "{\n" + body.strip("\n") + "\n\t}"
     return text[:opening] + replacement + text[closing + 1:], True
 
+def replace_save_method(text: str, name: str, body: str):
+    span = find_class_body(text, "Save")
+    return replace_method(text, span, name, body) if span else (text, False)
+
 
 def restore_save_progression(root: Path):
     native = read_json(root / "native-gameplay-disassembly/native-gameplay-disassembly.json")
@@ -149,23 +153,24 @@ def restore_save_progression(root: Path):
 
     # Exact formulas recovered from native Ghidra pseudocode.
     if has("Save", SAVE_METHODS["GetWorldFor"], ["(param_1 + -1) / 10 + 1"]):
-        text, ok = replace_method(text, save_span, "GetWorldFor",
+        text, ok = replace_save_method(text, "GetWorldFor",
                                   "return (level - 1) / LEVEL_COUNT_PER_WORLD + 1;")
         if ok: report.append({"class":"Save","method":"GetWorldFor","rva":SAVE_METHODS["GetWorldFor"],"status":"restored_from_verified_native","logic":"(level - 1) / LEVEL_COUNT_PER_WORLD + 1"})
 
     if has("Save", SAVE_METHODS["GetAvailableWorldCount"], ["iVar1 = iVar1 / 10", "iVar1 = 3", "return iVar1 + 1"]):
-        text, ok = replace_method(text, save_span, "GetAvailableWorldCount",
+        text, ok = replace_save_method(text, "GetAvailableWorldCount",
                                   "return Math.Min(data.levelCompletedCount / LEVEL_COUNT_PER_WORLD, TOTAL_WORLD - 1) + 1;")
         if ok: report.append({"class":"Save","method":"GetAvailableWorldCount","rva":SAVE_METHODS["GetAvailableWorldCount"],"status":"restored_from_verified_native","logic":"min(levelCompletedCount / 10, 3) + 1"})
 
     if has("Save", SAVE_METHODS["GetNextRewardMedalCount"], ["iVar1 / 10", "iVar1 = 0x78", "return iVar1"]):
-        text, ok = replace_method(text, save_span, "GetNextRewardMedalCount",
+        text, ok = replace_save_method(text, "GetNextRewardMedalCount",
                                   "return Math.Min((data.medalCount / MEDAL_COUNT_FOR_REWARD) * MEDAL_COUNT_FOR_REWARD + MEDAL_COUNT_FOR_REWARD, TOTAL_MEDAL);")
         if ok: report.append({"class":"Save","method":"GetNextRewardMedalCount","rva":SAVE_METHODS["GetNextRewardMedalCount"],"status":"restored_from_verified_native","logic":"next multiple of 10, capped at 120"})
 
     # The nested Data getter reads List<T>.Count at the original +0x18 field.
     if has("Save.Data", DATA_METHODS["get_levelCompletedCount"], ["param_1 + 0x18", "return"]):
-        prop = re.search(r"(?m)^\s*public int levelCompletedCount\s*=>\s*[^;]+;", text[data_span[0]:data_span[1]])
+        data_span = find_class_body(text, "Data", "Save")
+        prop = re.search(r"(?m)^\s*public int levelCompletedCount\s*=>\s*[^;]+;", text[data_span[0]:data_span[1]]) if data_span else None
         if prop:
             s, e = data_span[0] + prop.start(), data_span[0] + prop.end()
             text = text[:s] + "public int levelCompletedCount => levels.Count;" + text[e:]
@@ -177,7 +182,8 @@ def restore_save_progression(root: Path):
     if (has("Save.Data", DATA_METHODS["get_medalCount"], ["Sum"]) and lambda_evidence
             and "param_1 + 0x14" in lambda_evidence["text"]
             and "param_1 + 0x15" in lambda_evidence["text"]):
-        prop = re.search(r"(?m)^\s*public int medalCount\s*=>\s*[^;]+;", text[data_span[0]:data_span[1]])
+        data_span = find_class_body(text, "Data", "Save")
+        prop = re.search(r"(?m)^\s*public int medalCount\s*=>\s*[^;]+;", text[data_span[0]:data_span[1]]) if data_span else None
         if prop:
             s, e = data_span[0] + prop.start(), data_span[0] + prop.end()
             text = text[:s] + "public int medalCount => levels.Sum(level => level.medalCount);" + text[e:]
@@ -186,7 +192,8 @@ def restore_save_progression(root: Path):
     # The original nested Data constructor allocates only empty player/level lists.
     ctor = evidence_row(root, summary, native, "Save.Data", DATA_METHODS[".ctor"])
     if ctor and "0x10" in ctor["text"] and "0x18" in ctor["text"]:
-        if not re.search(r"(?m)^\s*public Data\s*\(", text[data_span[0]:data_span[1]]):
+        data_span = find_class_body(text, "Data", "Save")
+        if data_span and not re.search(r"(?m)^\s*public Data\s*\(", text[data_span[0]:data_span[1]]):
             insert_at = data_span[0]
             text = text[:insert_at] + "\n\t\tpublic Data()\n\t\t{\n\t\t\tavailablePlayers = new List<int>();\n\t\t\tlevels = new List<LevelData>();\n\t\t}\n\n" + text[insert_at:]
             report.append({"class":"Save.Data","method":".ctor","rva":DATA_METHODS[".ctor"],"status":"restored_from_verified_native","logic":"initialize empty availablePlayers and levels lists"})
