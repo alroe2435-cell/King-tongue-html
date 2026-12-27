@@ -30,6 +30,11 @@ on:
       - "tools/restore_verified_game_state.py"
       - "tests/test_verified_game_state.py"
       - ".github/workflows/test-gameplay-restoration.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/restore_verified_gameplay_methods.py"
+      - "tests/test_native_reviewed_restore_specs.py"
 
 
 permissions:
