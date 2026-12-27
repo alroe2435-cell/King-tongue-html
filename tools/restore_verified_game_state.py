@@ -564,8 +564,8 @@ def restore_game_state(root: Path):
             player_source = player_path.read_text(encoding="utf-8")
             import re
             player_source, replacements = re.subn(
-                r"(?m)^(\\s*public bool isInvincible\\s*=>\\s*)false\\s*;",
-                r"\\1invincible || endWaveInvincible || powerInvincible;",
+                r"(?m)^(\s*public bool isInvincible\s*=>\s*)false\s*;",
+                r"\1invincible || endWaveInvincible || powerInvincible;",
                 player_source,
                 count=1,
             )
