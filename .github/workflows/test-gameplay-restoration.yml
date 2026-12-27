@@ -64,6 +64,7 @@ jobs:
             tools/animator_parameters.py \
             tools/export_monobehaviour_data.py \
             tests/test_dynamic_gameplay_restore.py \
+            tests/test_native_reviewed_restore_specs.py \
             tools/audit_full_game_restoration.py \
             tests/test_full_game_restoration_audit.py \
             tools/restore_verified_save_progression.py \
