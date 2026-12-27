@@ -175,6 +175,7 @@ def main() -> None:
         f"- Core methods restored: **{report['method_coverage']['restored_methods']}/{report['method_coverage']['total_core_methods']}**",
         f"- Native-verified methods: **{report['method_coverage']['native_verified_methods']}**",
         f"- Verified auto-property accessors: **{report['auto_property_accessor_count']}**",
+        f"- Verified constant override corrections: **{report['verified_constant_override_count']}**",
         f"- Pending methods: **{report['method_coverage']['pending_methods']}**",
         "",
         "| Game system | Methods | Restored | Native verified | Pending | Coverage |",
