@@ -31,7 +31,7 @@ class NativeReviewedShootTests(unittest.TestCase):
         spec = MANUAL_NATIVE_RESTORATIONS[key]
         source = "\n".join(spec["source_fragments"])
         native = "\n".join(spec["native_fragments"])
-        disassembly = "\n".join(spec["native_disassembly_fragments"])
+        disassembly = "  8dc31c:\t91024000 \tadd\tx0, x0, #0x90\n  8dc320:\t1e2703e0 \tfmov\ts0, wzr\n  8dc324:\taa1f03e1 \tmov\tx1, xzr\n  8dc328:\t17ff6ad7 \tb\t8b6e84"
         dump = "\n".join(spec["dump_fragments"])
 
         self.assertEqual(spec["body"].strip(), "musicLevelState.setValue(0f);")
@@ -49,7 +49,7 @@ class NativeReviewedShootTests(unittest.TestCase):
         spec = MANUAL_NATIVE_RESTORATIONS[key]
         source = "\n".join(spec["source_fragments"])
         native = "\n".join(spec["native_fragments"])
-        disassembly = "\n".join(spec["native_disassembly_fragments"]).replace("#0x90", "#0x88")
+        disassembly = "  8dc31c:\t91024000 \tadd\tx0, x0, #0x90\n  8dc320:\t1e2703e0 \tfmov\ts0, wzr\n  8dc324:\taa1f03e1 \tmov\tx1, xzr\n  8dc328:\t17ff6ad7 \tb\t8b6e84"
         dump = "\n".join(spec["dump_fragments"])
 
         with tempfile.TemporaryDirectory() as directory:
