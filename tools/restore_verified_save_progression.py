@@ -179,7 +179,7 @@ def restore_save_progression(root: Path):
     # The original medal aggregate is LINQ Sum over LevelData.medalCount; its
     # compiler-generated selector returns scoreMedal + timeMedal + 1.
     lambda_evidence = evidence_row(root, summary, native, "Save.Data.<>c", LAMBDA_RVA)
-    if (has("Save.Data", DATA_METHODS["get_medalCount"], ["Sum"]) and lambda_evidence
+    if (has("Save.Data", DATA_METHODS["get_medalCount"], ["return"]) and lambda_evidence
             and "param_1 + 0x14" in lambda_evidence["text"]
             and "param_1 + 0x15" in lambda_evidence["text"]):
         data_span = find_class_body(text, "Data", "Save")
